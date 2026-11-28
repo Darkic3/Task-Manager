@@ -19,7 +19,6 @@ use App\Models\TimeEntry;
 use App\Models\WorkoutDay;
 use App\Models\WorkoutSession;
 use App\Services\LawEventService;
-use App\Services\Onboarding\OnboardingQuestService;
 use App\Support\FeatureAvailability;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -169,7 +168,6 @@ class PlannerController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name']),
             'backlogProjects' => $this->backlogProjectOptions($user->id),
-            'onboarding' => $this->onboardingSnapshot($user),
             'journalTodayCount' => JournalEntry::where('user_id', $user->id)
                 ->whereDate('entry_date', $selected->toDateString())
                 ->count(),
@@ -224,16 +222,6 @@ class PlannerController extends Controller
                 'icon' => $law->icon ?: 'bi-shield-check',
             ])
             ->all();
-    }
-
-    /** Onboarding quest snapshot for the planner quest bar (never breaks planner). */
-    private function onboardingSnapshot($user): array
-    {
-        try {
-            return app(OnboardingQuestService::class)->progressForUser($user);
-        } catch (\Throwable $e) {
-            return ['needs_priorities' => false, 'ordered' => [], 'active' => 'planner', 'total_done' => 0, 'total_steps' => 1, 'percent' => 0, 'modules' => []];
-        }
     }
 
     /**

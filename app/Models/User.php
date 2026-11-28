@@ -36,7 +36,6 @@ class User extends Authenticatable
         'vocab_daily_limit',
         'vocab_session_limit',
         'vocab_remind_enabled',
-        'onboarding_state',
         'is_active',
     ];
 
@@ -63,7 +62,6 @@ class User extends Authenticatable
         'is_admin' => 'boolean',
         'is_active' => 'boolean',
         'deleted_at' => 'datetime',
-        'onboarding_state' => 'array',
     ];
 
     public function isAdministrator(): bool

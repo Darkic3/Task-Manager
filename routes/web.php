@@ -33,7 +33,7 @@ use App\Http\Controllers\NoteExportController;
 use App\Http\Controllers\NoteLabelController;
 use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteQuickCaptureController;
-use App\Http\Controllers\OnboardingController;
+
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
@@ -100,11 +100,6 @@ Route::middleware(['auth', EnsureAccountIsActive::class, EnsureOwnedRouteModels:
     Route::get('profile/password', [ProfileController::class, 'showPasswordForm'])->name('profile.password');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
     Route::delete('profile/avatar', [ProfileController::class, 'deleteAvatar'])->name('profile.avatar.delete');
-
-    // ── Onboarding quests (Phase 2: MVP discovery, game-like) ──
-    Route::post('onboarding/priorities', [OnboardingController::class, 'selectPriorities'])->name('onboarding.priorities');
-    Route::post('onboarding/seed', [OnboardingController::class, 'seedTemplate'])->name('onboarding.seed');
-    Route::post('onboarding/step', [OnboardingController::class, 'completeStep'])->name('onboarding.step');
 
     Route::controller(MailController::class)->prefix('mail')->name('mail.')->group(function () {
         Route::get('/', 'index')->name('inbox');
