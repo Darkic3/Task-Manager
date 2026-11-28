@@ -42,6 +42,7 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoutineController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TimeTrackingController;
+use App\Http\Controllers\StudySessionController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\VocabCardController;
 use App\Http\Controllers\VocabDeckController;
@@ -331,6 +332,10 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/time/reports', [TimeTrackingController::class, 'reports'])->name('time.reports');
     Route::post('/time/entries', [TimeTrackingController::class, 'store'])->name('time.entries.store');
     Route::delete('/time/entries/{entry}', [TimeTrackingController::class, 'destroy'])->name('time.entries.destroy');
+
+    // Study sessions (foundation): stopped study entries with pages/duration.
+    Route::post('/study-sessions', [StudySessionController::class, 'store'])->name('study-sessions.store');
+    Route::patch('/time/entries/{entry}/study', [StudySessionController::class, 'annotate'])->name('time.entries.study');
 
     // AI endpoints remain registered for the administrator preview. The
     // account-aware module gate blocks them for regular users while locked.

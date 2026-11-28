@@ -282,6 +282,14 @@
                     </div>
                 </div>
                 <div class="te-field">
+                    <label for="planned_pages">{{ __('Planned pages (study target)') }}</label>
+                    <input type="number" name="planned_pages" id="planned_pages"
+                           class="te-input {{ $errors->has('planned_pages') ? 'is-invalid' : '' }}"
+                           value="{{ old('planned_pages', $task->planned_pages) }}" min="0" max="9999" step="0.5">
+                    @error('planned_pages')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="te-hint">{{ __('Study target. Actual pages come from study sessions; this value is never overwritten.') }}</div>
+                </div>
+                <div class="te-field">
                     <label>{{ __('Auto weight') }}</label>
                     <div class="form-check" style="padding-top:6px;">
                         <input type="hidden" name="auto_weight" value="0">

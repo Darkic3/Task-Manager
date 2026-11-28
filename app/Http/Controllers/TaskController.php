@@ -250,6 +250,7 @@ class TaskController extends Controller
             'est_minutes' => 'nullable|integer|min:0|max:59',
             'parent_id' => 'nullable|integer|exists:tasks,id',
             'weight' => 'nullable|numeric|min:0|max:99',
+            'planned_pages' => 'nullable|numeric|min:0|max:9999',
             'auto_weight' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0',
         ]);
@@ -427,6 +428,7 @@ class TaskController extends Controller
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
             'parent_id' => 'nullable|integer|exists:tasks,id',
             'weight' => 'nullable|numeric|min:0|max:99',
+            'planned_pages' => 'nullable|numeric|min:0|max:9999',
             'auto_weight' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0',
         ]);

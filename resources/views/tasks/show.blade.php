@@ -264,6 +264,64 @@ a.ts-sub-title:hover { color:#7c3aed; }
         <span class="ts-progress-lbl">{{ $progressPct }}%</span>
     </div>
 
+    @php
+        $studyPlanned = $task->subtreePlannedPages();
+        $studyActual = $task->actualStudyPages();
+        $studyRemaining = $task->remainingStudyPages();
+        $studyProgress = $task->studyProgressPercent();
+        $studyMinutes = (int) floor($task->actualStudySeconds() / 60);
+        $studySessions = $task->studySessions()->limit(20)->get();
+    @endphp
+    <div class="ts-study" style="margin-top:12px;border:1px solid #eef0f2;border-radius:8px;padding:12px 14px;background:#fafbff;">
+        <h2 class="ts-h" style="margin-bottom:8px;">{{ __('Study progress') }}</h2>
+        @if($studyPlanned !== null)
+            <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#3d4149;">
+                <span>{{ __('Planned') }}: <strong>{{ rtrim(rtrim(number_format($studyPlanned, 1), '0'), '.') }}</strong></span>
+                <span>{{ __('Actual') }}: <strong>{{ rtrim(rtrim(number_format($studyActual, 1), '0'), '.') }}</strong></span>
+                <span>{{ __('Remaining') }}: <strong>{{ $studyRemaining !== null ? rtrim(rtrim(number_format($studyRemaining, 1), '0'), '.') : '–' }}</strong></span>
+                <span>{{ __('Time') }}: <strong>{{ $studyMinutes }}m</strong></span>
+                <span>{{ __('Progress') }}: <strong>{{ $studyProgress !== null ? $studyProgress.'%' : __('no target') }}</strong></span>
+            </div>
+            @if($task->hasLegacyParentDirectSessions() && $task->children->isNotEmpty())
+                <div style="font-size:11.5px;color:#ad6800;margin-top:6px;">{{ __('Includes sessions recorded directly on this parent before it had subtasks.') }}</div>
+            @endif
+        @else
+            <div style="font-size:13px;color:#6b6f78;">{{ __('No study target set.') }} {{ __('Actual') }}: <strong>{{ rtrim(rtrim(number_format($studyActual, 1), '0'), '.') }}</strong> · {{ $studyMinutes }}m</div>
+        @endif
+        <form method="POST" action="{{ route('study-sessions.store') }}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-end;">
+            @csrf
+            <input type="hidden" name="task_id" value="{{ $task->id }}">
+            <label style="font-size:11px;color:#8b8d98;">{{ __('Pages') }}<br><input type="number" name="pages_read" min="0" max="9999" step="0.5" class="te-input" style="width:90px;"></label>
+            <label style="font-size:11px;color:#8b8d98;">{{ __('Minutes') }}<br><input type="number" name="duration_minutes" min="0" max="100000" step="1" class="te-input" style="width:90px;"></label>
+            <label style="font-size:11px;color:#8b8d98;">{{ __('Date') }}<br><input type="date" name="studied_at" class="te-input" style="width:150px;"></label>
+            <label style="font-size:11px;color:#8b8d98;">{{ __('Activity') }}<br>
+                <select name="activity_type" class="te-input" style="width:140px;">
+                    <option value="">—</option>
+                    <option value="reading">{{ __('Reading') }}</option>
+                    <option value="review">{{ __('Review') }}</option>
+                    <option value="test_analysis">{{ __('Test analysis') }}</option>
+                    <option value="memorization">{{ __('Memorization') }}</option>
+                </select>
+            </label>
+            <button type="submit" class="ts-cl-btn"><i class="bi bi-plus"></i> {{ __('Record session') }}</button>
+        </form>
+        @if($studySessions->isNotEmpty())
+            <div style="margin-top:10px;display:grid;gap:6px;">
+                @foreach($studySessions as $s)
+                    <div style="font-size:12.5px;color:#3d4149;display:flex;gap:10px;flex-wrap:wrap;">
+                        <span style="color:#8b8d98;">{{ $s->started_at?->format('Y-m-d') }}</span>
+                        <span>{{ __('Pages') }}: <strong>{{ $s->pages_read !== null ? rtrim(rtrim(number_format((float) $s->pages_read, 1), '0'), '.') : '–' }}</strong></span>
+                        <span>{{ (int) floor(((int) ($s->duration_seconds ?? 0)) / 60) }}m</span>
+                        @if($s->activity_type)<span style="color:#7c3aed;">{{ $s->activity_type }}</span>@endif
+                        @if($s->description)<span style="color:#6b6f78;">{{ \Illuminate\Support\Str::limit($s->description, 80) }}</span>@endif
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="ts-empty" style="margin-top:8px;">{{ __('No study sessions yet.') }}</div>
+        @endif
+    </div>
+
     @if($task->description)
         <hr class="ts-divider">
         <div class="ts-description">{!! $task->description !!}</div>

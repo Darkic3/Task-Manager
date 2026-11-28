@@ -88,7 +88,7 @@ final class StudyReportService
         $entries = TimeEntry::where('user_id', $userId)
             ->where('status', TimeEntry::STATUS_STOPPED)
             ->whereBetween('started_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
-            ->get(['id', 'project_id', 'task_id', 'started_at', 'duration_seconds']);
+            ->get(['id', 'project_id', 'task_id', 'started_at', 'duration_seconds', 'is_study', 'pages_read']);
 
         $taskProjectOf = [];
         foreach ($tasks as $t) {
@@ -98,9 +98,13 @@ final class StudyReportService
         $dayKeys = self::dayKeys($from, $to);
         $perDayPages = array_fill_keys($dayKeys, 0.0);
         $perDayMinutes = array_fill_keys($dayKeys, 0);
+        $perDaySessionPages = array_fill_keys($dayKeys, 0.0);
+        $perDaySessionMinutes = array_fill_keys($dayKeys, 0);
 
         $pagesCompleted = 0.0;
         $tasksCompleted = 0;
+        $sessionPagesCompleted = 0.0;
+        $sessionMinutesTotal = 0;
 
         // Per-project accumulators (direct tasks only — no double counting).
         $acc = [];
@@ -114,8 +118,13 @@ final class StudyReportService
                     'pages_total' => 0.0, 'pages_done' => 0.0,
                     'pages_in_range' => 0.0, 'completed_in_range' => 0,
                     'minutes_in_range' => 0, 'overdue' => 0,
+                    'session_pages_in_range' => 0.0, 'session_minutes_in_range' => 0,
                 ];
             }
+
+            // Backward-compat: rows created before session keys still get them.
+            $acc[$pid]['session_pages_in_range'] ??= 0.0;
+            $acc[$pid]['session_minutes_in_range'] ??= 0;
 
             return $acc[$pid];
         };
@@ -170,6 +179,20 @@ final class StudyReportService
             if ($pid !== null && isset($paths[$pid])) {
                 $touch($pid);
                 $acc[$pid]['minutes_in_range'] += $seconds;
+            }
+
+            // Session totals: stopped study entries only (running/paused never reach here).
+            if ((bool) ($e->is_study ?? false)) {
+                $perDaySessionMinutes[$day] += $seconds;
+                $sessionMinutesTotal += $seconds;
+                $sessionPages = $e->pages_read !== null ? max(0.0, (float) $e->pages_read) : 0.0;
+                $perDaySessionPages[$day] += $sessionPages;
+                $sessionPagesCompleted += $sessionPages;
+                if ($pid !== null && isset($paths[$pid])) {
+                    $touch($pid);
+                    $acc[$pid]['session_pages_in_range'] += $sessionPages;
+                    $acc[$pid]['session_minutes_in_range'] += $seconds;
+                }
             }
         }
 
@@ -260,6 +283,8 @@ final class StudyReportService
             $row['pages_total'] = round($row['pages_total'], 1);
             $row['pages_done'] = round($row['pages_done'], 1);
             $row['pages_in_range'] = round($row['pages_in_range'], 1);
+            $row['session_pages_in_range'] = round((float) ($row['session_pages_in_range'] ?? 0.0), 1);
+            $row['session_minutes_in_range'] = (int) ($row['session_minutes_in_range'] ?? 0);
         }
         unset($row);
 
@@ -283,6 +308,12 @@ final class StudyReportService
             'per_day_pages_max' => max(1.0, max($perDayPages)),
             'per_day_minutes' => $perDayMinutes,
             'per_day_minutes_max' => max(1, max($perDayMinutes)),
+            'session_pages_completed' => round($sessionPagesCompleted, 1),
+            'session_minutes_total' => $sessionMinutesTotal,
+            'per_day_session_pages' => $perDaySessionPages,
+            'per_day_session_pages_max' => max(1.0, max($perDaySessionPages)),
+            'per_day_session_minutes' => $perDaySessionMinutes,
+            'per_day_session_minutes_max' => max(1, max($perDaySessionMinutes)),
             'goal_days_met' => $goalDaysMet,
             'goal_days_total' => $goalDaysTotal,
             'goal_rate' => $goalDaysTotal > 0 ? (int) round($goalDaysMet / $goalDaysTotal * 100) : 0,

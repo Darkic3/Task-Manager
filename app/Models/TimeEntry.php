@@ -23,12 +23,17 @@ class TimeEntry extends Model
         'status',
         'description',
         'category',
+        'is_study',
+        'pages_read',
+        'activity_type',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
         'last_pause_at' => 'datetime',
+        'is_study' => 'boolean',
+        'pages_read' => 'decimal:1',
     ];
 
     public const STATUS_RUNNING = 'running';
@@ -36,6 +41,12 @@ class TimeEntry extends Model
     public const STATUS_PAUSED = 'paused';
 
     public const STATUS_STOPPED = 'stopped';
+
+    /** Valid study activity types (nullable; free-form values rejected). */
+    public const STUDY_ACTIVITIES = ['reading', 'review', 'test_analysis', 'memorization'];
+
+    /** Minimum seconds for a session to count as a reading-speed sample. */
+    public const SPEED_MIN_SECONDS = 60;
 
     public function user(): BelongsTo
     {
@@ -50,6 +61,28 @@ class TimeEntry extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    /** Stopped study sessions only (running/paused excluded by design). */
+    public function scopeStoppedStudy($query)
+    {
+        return $query->where('status', self::STATUS_STOPPED)->where('is_study', true);
+    }
+
+    /** Study sessions carrying a usable page count (pages_read > 0). */
+    public function scopeWithPages($query)
+    {
+        return $query->whereNotNull('pages_read')->where('pages_read', '>', 0);
+    }
+
+    /** Whether this entry is a valid speed sample (positive pages + enough duration). */
+    public function isSpeedSample(): bool
+    {
+        return $this->status === self::STATUS_STOPPED
+            && (bool) $this->is_study
+            && $this->pages_read !== null
+            && (float) $this->pages_read > 0
+            && (int) ($this->duration_seconds ?? 0) >= self::SPEED_MIN_SECONDS;
     }
 
     public function isActive(): bool

@@ -30,6 +30,7 @@ class Task extends Model
         'priority',
         'status',
         'weight',
+        'planned_pages',
         'auto_weight',
         'sort_order',
         'completed_at',
@@ -324,6 +325,7 @@ class Task extends Model
 
     /**
      * Progress (0-100): weighted average of subtasks, or own status if leaf.
+     * Legacy behavior preserved: based on weight/status, NOT study sessions.
      */
     public function progressPercent(int $depth = 0): float
     {
@@ -343,6 +345,113 @@ class Task extends Model
         }
 
         return $total > 0 ? round($weighted / $total, 1) : static::statusProgress($this->status);
+    }
+
+    // ── Study foundation (planned vs actual) ─────────────────────
+    //
+    // planned_pages: nullable study target (NULL = unknown, never invented).
+    // actual pages/seconds: SUM over stopped study TimeEntries in subtree.
+    // Parent direct sessions are ALWAYS counted (never silently dropped);
+    // new direct sessions on non-leaf tasks are rejected at the controller
+    // layer to prevent future double-counting.
+
+    public function plannedStudyPages(): ?float
+    {
+        return $this->planned_pages !== null ? max(0.0, (float) $this->planned_pages) : null;
+    }
+
+    /** Subtree task ids including self (cycle-safe, iterative). */
+    public function studySubtreeIds(): array
+    {
+        $ids = [(int) $this->id];
+        $stack = [(int) $this->id];
+        $guard = 0;
+        while (! empty($stack) && $guard++ < 1000) {
+            $children = static::where('user_id', $this->user_id)
+                ->whereIn('parent_id', $stack)->pluck('id')->all();
+            $children = array_values(array_diff(array_map('intval', $children), $ids));
+            if ($children === []) {
+                break;
+            }
+            $ids = array_merge($ids, $children);
+            $stack = $children;
+        }
+
+        return $ids;
+    }
+
+    public function actualStudyPages(): float
+    {
+        $total = (float) TimeEntry::whereIn('task_id', $this->studySubtreeIds())
+            ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('is_study', true)
+            ->whereNotNull('pages_read')
+            ->sum('pages_read');
+
+        return round(max(0.0, $total), 1);
+    }
+
+    public function actualStudySeconds(): int
+    {
+        return (int) TimeEntry::whereIn('task_id', $this->studySubtreeIds())
+            ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('is_study', true)
+            ->sum('duration_seconds');
+    }
+
+    public function subtreePlannedPages(): ?float
+    {
+        $ids = $this->studySubtreeIds();
+        $sum = static::whereIn('id', $ids)->whereNotNull('planned_pages')->sum('planned_pages');
+
+        $hasAny = static::whereIn('id', $ids)->whereNotNull('planned_pages')->exists();
+
+        return $hasAny ? round(max(0.0, (float) $sum), 1) : null;
+    }
+
+    public function remainingStudyPages(): ?float
+    {
+        $planned = $this->subtreePlannedPages();
+        if ($planned === null) {
+            return null;
+        }
+
+        return round(max(0.0, $planned - $this->actualStudyPages()), 1);
+    }
+
+    /** Study progress 0-100 capped; null when target unknown. Extra pages preserved in actual. */
+    public function studyProgressPercent(): ?float
+    {
+        $planned = $this->subtreePlannedPages();
+        if ($planned === null || $planned <= 0) {
+            return null;
+        }
+
+        return round(min(100.0, $this->actualStudyPages() / $planned * 100), 2);
+    }
+
+    /** True when this task has children AND own direct study sessions (legacy overlap flag). */
+    public function hasLegacyParentDirectSessions(): bool
+    {
+        if ($this->children->isEmpty() && ! $this->relationLoaded('childrenRecursive')) {
+            if (static::where('parent_id', $this->id)->exists() === false) {
+                return false;
+            }
+        } else {
+            if ($this->children->isEmpty()) {
+                return false;
+            }
+        }
+
+        return TimeEntry::where('task_id', $this->id)
+            ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('is_study', true)
+            ->exists();
+    }
+
+    public function studySessions()
+    {
+        return $this->hasMany(TimeEntry::class)->where('is_study', true)->orderByDesc('started_at');
     }
 
     public function getStatusColorAttribute()

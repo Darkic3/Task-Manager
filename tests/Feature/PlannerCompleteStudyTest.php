@@ -23,7 +23,7 @@ class PlannerCompleteStudyTest extends TestCase
         ]);
         $task = Task::factory()->create([
             'user_id' => $user->id, 'project_id' => $project->id,
-            'status' => 'in_progress', 'weight' => 3,
+            'status' => 'in_progress', 'weight' => 3, 'planned_pages' => 12,
         ]);
         $entry = TimeEntry::create([
             'user_id' => $user->id, 'project_id' => $project->id, 'task_id' => $task->id,
@@ -35,12 +35,15 @@ class PlannerCompleteStudyTest extends TestCase
         $response->assertOk()->assertJsonPath('ok', true)->assertJsonPath('completed', true);
         $response->assertJsonPath('pages', 12);
 
-        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'completed', 'weight' => 12]);
+        // v2: weight is NEVER overwritten; planned_pages holds the target.
+        $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'completed', 'weight' => 3]);
         $this->assertSame(TimeEntry::STATUS_STOPPED, $entry->fresh()->status);
+        // The timer stopped by this request is deterministically annotated.
+        $this->assertTrue((bool) $entry->fresh()->is_study);
+        $this->assertEquals(12, (float) $entry->fresh()->pages_read);
         $this->assertGreaterThan(0, (int) $response->json('stopped_seconds'));
 
-        // Goal payload reflects the fresh project state (12/5 pages → met).
-        $this->assertTrue((bool) $response->json('goal.met'));
+        // Legacy daily-goal (weight-based) still reflects weight 3, not actual 12.
         $this->assertSame($project->id, $response->json('goal.project_id'));
     }
 

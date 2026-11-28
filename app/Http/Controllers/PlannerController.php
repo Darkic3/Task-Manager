@@ -532,11 +532,17 @@ class PlannerController extends Controller
     }
 
     /**
-     * Finish a study session in one tap: optionally record pages read
-     * (task weight = pages, see Task::WEIGHT_UNIT_PAGES), complete the task,
-     * and stop any running timer on it so the focus minutes land in the
-     * reports. Returns the owning project's fresh daily-goal state so the UI
-     * can reflect it without a reload.
+     * Finish a study session in one tap: optionally record studied pages as a
+     * study TimeEntry (tasks.weight is NEVER overwritten; planned target lives
+     * in tasks.planned_pages), complete the task, and stop any running timer
+     * on it so the focus minutes land in the reports.
+     *
+     * Attribution is deterministic:
+     * - The only entries ever annotated are the ones stopped by THIS request.
+     * - Exactly one stopped entry + study data -> annotate it (duration kept verbatim).
+     * - Zero or 2+ stopped entries + study data -> create one new study entry.
+     * - Timer duration is authoritative: a conflicting manual duration 422s instead
+     *   of silently overwriting actual timer data.
      */
     public function completeStudy(Request $request, Task $task)
     {
@@ -551,11 +557,13 @@ class PlannerController extends Controller
 
         $data = $request->validate([
             'pages' => 'nullable|numeric|min:0|max:99',
+            'duration_minutes' => 'nullable|numeric|min:0|max:100000',
+            'activity_type' => ['nullable', Rule::in(TimeEntry::STUDY_ACTIVITIES)],
         ]);
 
-        if (array_key_exists('pages', $data) && $data['pages'] !== null) {
-            $task->weight = (float) $data['pages'];
-        }
+        $hasStudyData = (array_key_exists('pages', $data) && $data['pages'] !== null)
+            || (array_key_exists('duration_minutes', $data) && $data['duration_minutes'] !== null)
+            || ! empty($data['activity_type']);
 
         $task->status = 'completed';
         $task->completed_at = now();
@@ -566,13 +574,63 @@ class PlannerController extends Controller
         app(LawEventService::class)->syncTaskTree($task);
 
         $stoppedSeconds = 0;
+        $stopped = [];
         $active = TimeEntry::where('user_id', Auth::id())
             ->where('task_id', $task->id)
             ->whereIn('status', [TimeEntry::STATUS_RUNNING, TimeEntry::STATUS_PAUSED])
             ->get();
         foreach ($active as $entry) {
             $entry->stop();
+            $stopped[] = $entry->fresh();
             $stoppedSeconds += (int) ($entry->duration_seconds ?? 0);
+        }
+
+        $studyEntry = null;
+        if ($hasStudyData) {
+            $pages = array_key_exists('pages', $data) && $data['pages'] !== null
+                ? round((float) $data['pages'], 1) : null;
+            $activity = $data['activity_type'] ?? null;
+
+            if (count($stopped) === 1) {
+                // Deterministic reuse: the entry stopped by this request.
+                // Timer duration wins; a conflicting manual duration is rejected.
+                $candidate = $stopped[0];
+                if (array_key_exists('duration_minutes', $data) && $data['duration_minutes'] !== null) {
+                    $supplied = (int) round((float) $data['duration_minutes'] * 60);
+                    $actual = (int) ($candidate->duration_seconds ?? 0);
+                    if (abs($supplied - $actual) > 60) {
+                        return response()->json([
+                            'ok' => false,
+                            'message' => __('The supplied duration conflicts with the recorded timer duration. Record a separate study session instead.'),
+                        ], 422);
+                    }
+                }
+                $candidate->update([
+                    'is_study' => true,
+                    'pages_read' => $pages ?? $candidate->pages_read,
+                    'activity_type' => $activity ?? $candidate->activity_type,
+                ]);
+                $studyEntry = $candidate->fresh();
+            } else {
+                // Zero or ambiguous (2+) timer entries: never guess, create one row.
+                $minutes = array_key_exists('duration_minutes', $data) && $data['duration_minutes'] !== null
+                    ? (float) $data['duration_minutes'] : 0.0;
+                $seconds = (int) round($minutes * 60);
+                $end = now();
+                $studyEntry = TimeEntry::create([
+                    'user_id' => Auth::id(),
+                    'project_id' => $task->project_id,
+                    'task_id' => $task->id,
+                    'started_at' => (clone $end)->subSeconds($seconds),
+                    'ended_at' => $end,
+                    'duration_seconds' => $seconds,
+                    'status' => TimeEntry::STATUS_STOPPED,
+                    'is_study' => true,
+                    'pages_read' => $pages,
+                    'activity_type' => $activity,
+                ]);
+                $stoppedSeconds += $seconds;
+            }
         }
 
         $goal = null;
@@ -593,7 +651,10 @@ class PlannerController extends Controller
             'status' => $task->status,
             'completed' => true,
             'completed_at' => $task->completed_at?->toIso8601String(),
-            'pages' => $task->pages(),
+            'pages' => $task->fresh()->actualStudyPages(),
+            'weight' => $task->weight,
+            'study_entry_id' => $studyEntry?->id,
+            'study' => \App\Http\Controllers\StudySessionController::studyPayload($task->fresh()),
             'stopped_seconds' => $stoppedSeconds,
             'goal' => $goal,
         ]);
