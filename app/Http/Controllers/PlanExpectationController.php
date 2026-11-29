@@ -14,25 +14,30 @@ class PlanExpectationController extends Controller
     /**
      * Metric metadata for form hints and unit suggestions.
      * No conversion is ever applied: the stored unit is shown verbatim.
+     *
+     * @return array<string, array{hint: string, units: string[]}>
      */
-    public const METRIC_META = [
-        'duration' => [
-            'hint' => 'Target in minutes or hours (stored as entered, no conversion).',
-            'units' => ['minutes', 'hours'],
-        ],
-        'quantity' => [
-            'hint' => 'Target in pages, tests, chapters, verses, …',
-            'units' => ['pages', 'tests', 'chapters', 'verses', 'count'],
-        ],
-        'frequency' => [
-            'hint' => 'Target in sessions or occurrences per week.',
-            'units' => ['sessions', 'times'],
-        ],
-        'completion' => [
-            'hint' => 'Target in completed items.',
-            'units' => ['items'],
-        ],
-    ];
+    public static function metricMeta(): array
+    {
+        return [
+            'duration' => [
+                'hint' => __('Target in minutes or hours (stored as entered, no conversion).'),
+                'units' => [__('minutes'), __('hours')],
+            ],
+            'quantity' => [
+                'hint' => __('Target in pages, tests, chapters, verses, …'),
+                'units' => [__('pages'), __('tests'), __('chapters'), __('verses'), __('count')],
+            ],
+            'frequency' => [
+                'hint' => __('Target in sessions or occurrences per week.'),
+                'units' => [__('sessions'), __('times')],
+            ],
+            'completion' => [
+                'hint' => __('Target in completed items.'),
+                'units' => [__('items')],
+            ],
+        ];
+    }
 
     public function index(Request $request, ?string $weekStart = null)
     {
@@ -62,13 +67,16 @@ class PlanExpectationController extends Controller
         return view('plans.expectations.index', [
             'week' => $week,
             'weekEnd' => $week->copy()->addDays(6),
+            'weekLabel' => app()->getLocale() === 'fa'
+                ? app_human_date($week).' تا '.app_human_date($week->copy()->addDays(6))
+                : $week->format('D, M j').' – '.$week->copy()->addDays(6)->format('D, M j, Y'),
             'prevWeek' => $week->copy()->subDays(7),
             'nextWeek' => $week->copy()->addDays(7),
             'isCurrentWeek' => $week->isSameDay($currentWeek),
             'plan' => $plan,
             'expectations' => $plan ? $plan->expectations : collect(),
             'editing' => $editing,
-            'metricMeta' => self::METRIC_META,
+            'metricMeta' => self::metricMeta(),
         ]);
     }
 

@@ -130,7 +130,7 @@
             <a class="pe-nav-btn today" href="{{ route('plans.expectations.index') }}">{{ __('Current week') }}</a>
         @endunless
         <span class="pe-week-range">
-            {{ $week->format('D, M j') }} &ndash; {{ $weekEnd->format('D, M j, Y') }}
+            {{ $weekLabel }}
         </span>
         @if($isCurrentWeek)
             <span class="pe-week-badge">{{ __('Current week') }}</span>
@@ -156,11 +156,11 @@
         {{-- Static target summary (no progress inference) --}}
         @if($expectations->isNotEmpty())
             <div class="pe-summary">
-                <div class="pe-stat"><i class="bi bi-list-check"></i> <strong>{{ $expectations->count() }}</strong> {{ __('expectations') }}</div>
+                <div class="pe-stat"><i class="bi bi-list-check"></i> <strong>{{ app_num($expectations->count()) }}</strong> {{ __('expectations') }}</div>
                 @foreach($expectations->groupBy('metric_type') as $metric => $rows)
                     <div class="pe-stat">
                         <span class="pe-metric {{ $metric }}">{{ __($metric) }}</span>
-                        <strong>{{ rtrim(rtrim(number_format($rows->sum('target_value'), 2, '.', ''), '0'), '.') }}</strong>
+                        <strong>{{ app_num(rtrim(rtrim(number_format($rows->sum('target_value'), 2, '.', ''), '0'), '.')) }}</strong>
                         <span>{{ $rows->first()->unit ?? '' }}</span>
                     </div>
                 @endforeach
@@ -175,7 +175,7 @@
                         </div>
                         <span class="pe-metric {{ $exp->metric_type }}">{{ __($exp->metric_type) }}</span>
                         <span class="pe-target">
-                            {{ rtrim(rtrim(number_format((float) $exp->target_value, 2, '.', ''), '0'), '.') }}
+                            {{ app_num(rtrim(rtrim(number_format((float) $exp->target_value, 2, '.', ''), '0'), '.')) }}
                             <small>{{ $exp->unit ?? '' }}</small>
                         </span>
                         <div class="pe-actions">
