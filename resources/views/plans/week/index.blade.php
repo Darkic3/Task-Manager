@@ -246,6 +246,15 @@
                 <a class="pe-glass-btn" href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString()]) }}">
                     <i class="bi bi-bullseye"></i> {{ __('Weekly Expectations') }}
                 </a>
+                <a class="pe-glass-btn" href="{{ route('plans.day.index') }}">
+                    <i class="bi bi-sun"></i> {{ __('Daily Execution') }}
+                </a>
+                <a class="pe-glass-btn" href="{{ route('plans.needs.index') }}">
+                    <i class="bi bi-exclamation-circle"></i> {{ __('Needs Attention') }}
+                    @if($pendingPastCount > 0)
+                        <span class="pe-week-badge">{{ app_num($pendingPastCount) }}</span>
+                    @endif
+                </a>
             </div>
         </div>
     </div>

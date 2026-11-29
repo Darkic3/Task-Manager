@@ -35,6 +35,8 @@ use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteQuickCaptureController;
 
 use App\Http\Controllers\PlannerController;
+use App\Http\Controllers\PlanDayController;
+use App\Http\Controllers\PlanExecutionController;
 use App\Http\Controllers\PlanExpectationController;
 use App\Http\Controllers\PlanItemController;
 use App\Http\Controllers\PlanWeekController;
@@ -416,6 +418,16 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::delete('/plans/expectations/{expectation}', [PlanExpectationController::class, 'destroy'])->name('plans.expectations.destroy');
 
     // Weekly planning board — manual daily allocation (PlanItem is the source of truth)
+    // NOTE: /plans/needs-attention and /plans/day/* must stay above
+    // /plans/{weekStart?} — a single-segment wildcard would swallow them.
+    Route::get('/plans/needs-attention', [PlanDayController::class, 'needsAttention'])->name('plans.needs.index');
+    Route::get('/plans/day/{date?}', [PlanDayController::class, 'day'])->name('plans.day.index');
+    Route::post('/plans/needs-attention/{item}/backlog', [PlanDayController::class, 'backlog'])->name('plans.needs.backlog');
+    Route::post('/plans/needs-attention/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.needs.cancel');
+    Route::post('/plans/items/{item}/execution', [PlanExecutionController::class, 'update'])->name('plans.items.execution');
+    Route::post('/plans/items/{item}/timer', [PlanExecutionController::class, 'startTimer'])->name('plans.items.timer');
+    Route::post('/plans/day/time', [PlanExecutionController::class, 'storeTime'])->name('plans.day.time');
+    Route::post('/plans/day/daylog', [PlanExecutionController::class, 'storeDayLog'])->name('plans.day.daylog');
     Route::get('/plans/{weekStart?}', [PlanWeekController::class, 'index'])->name('plans.week.index');
     Route::get('/plans-tasks/search', [PlanItemController::class, 'searchTasks'])->name('plans.tasks.search');
     Route::post('/plans/items', [PlanItemController::class, 'store'])->name('plans.items.store');

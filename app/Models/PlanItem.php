@@ -27,6 +27,26 @@ class PlanItem extends Model
         self::DECISION_CANCELLED,
     ];
 
+    /**
+     * Standalone execution state (independent of decision_status).
+     * Task-linked items derive their display state from the task instead,
+     * so the two can never contradict each other.
+     */
+    public const EXEC_NOT_STARTED = 'not_started';
+
+    public const EXEC_IN_PROGRESS = 'in_progress';
+
+    public const EXEC_PARTIAL = 'partial';
+
+    public const EXEC_COMPLETED = 'completed';
+
+    public const EXECUTIONS = [
+        self::EXEC_NOT_STARTED,
+        self::EXEC_IN_PROGRESS,
+        self::EXEC_PARTIAL,
+        self::EXEC_COMPLETED,
+    ];
+
     protected $fillable = [
         'weekly_plan_id',
         'user_id',
@@ -39,6 +59,7 @@ class PlanItem extends Model
         'quantity_unit',
         'sort_order',
         'decision_status',
+        'execution_status',
     ];
 
     protected $casts = [
@@ -82,6 +103,49 @@ class PlanItem extends Model
     public function moves(): HasMany
     {
         return $this->hasMany(PlanMove::class)->orderBy('id');
+    }
+
+    /**
+     * Actual time records linked to this allocation (newest last).
+     */
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(TimeEntry::class);
+    }
+
+    /**
+     * Actual quantity records linked to this allocation (newest last).
+     */
+    public function dayLogs(): HasMany
+    {
+        return $this->hasMany(DayLog::class);
+    }
+
+    /**
+     * Execution display state.
+     *
+     * Task-linked items derive it from the task (single source of truth —
+     * completing the task never writes to decision_status or execution_status).
+     * Standalone items use their own persisted execution_status.
+     *
+     * @return array{key: string, label: string}
+     */
+    public function executionState(): array
+    {
+        if ($this->task) {
+            return match ($this->task->status) {
+                'completed' => ['key' => 'completed', 'label' => __('Completed')],
+                'in_progress', 'in_review' => ['key' => 'in_progress', 'label' => __('In progress')],
+                default => ['key' => 'not_started', 'label' => __('Not started')],
+            };
+        }
+
+        return match ($this->execution_status) {
+            self::EXEC_IN_PROGRESS => ['key' => 'in_progress', 'label' => __('In progress')],
+            self::EXEC_PARTIAL => ['key' => 'partial', 'label' => __('Partially done')],
+            self::EXEC_COMPLETED => ['key' => 'completed', 'label' => __('Completed')],
+            default => ['key' => 'not_started', 'label' => __('Not started')],
+        };
     }
 
     public function scopeForUser($query, int $userId)

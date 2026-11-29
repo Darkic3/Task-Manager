@@ -15,6 +15,7 @@ class TimeEntry extends Model
         'user_id',
         'project_id',
         'task_id',
+        'plan_item_id',
         'started_at',
         'ended_at',
         'duration_seconds',
@@ -61,6 +62,14 @@ class TimeEntry extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    /**
+     * The allocation this entry was started/recorded from, if any.
+     */
+    public function planItem(): BelongsTo
+    {
+        return $this->belongsTo(PlanItem::class);
     }
 
     /** Stopped study sessions only (running/paused excluded by design). */

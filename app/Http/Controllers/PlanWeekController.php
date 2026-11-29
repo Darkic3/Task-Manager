@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 
 class PlanWeekController extends Controller
 {
+    use Concerns\GroupsPlanItems;
     public function index(Request $request, ?string $weekStart = null)
     {
         $user = Auth::user();
@@ -45,13 +46,16 @@ class PlanWeekController extends Controller
             $days[] = [
                 'date' => $date,
                 'items' => $dayItems,
-                'groups' => $this->groupByPeriod($dayItems),
+                'groups' => $this->groupItemsByPeriod($dayItems),
                 'isToday' => $date->isSameDay(now()),
             ];
         }
 
         // Static planned totals (labelled planned, never actual).
         $plannedMinutes = (int) $items->sum('expected_minutes');
+        $pendingPastCount = $plan
+            ? \App\Models\PlanItem::forUser($user->id)->where('weekly_plan_id', $plan->id)->unresolved()->count()
+            : 0;
 
         return view('plans.week.index', [
             'week' => $week,
@@ -66,64 +70,9 @@ class PlanWeekController extends Controller
             'days' => $days,
             'expectations' => $plan ? $plan->expectations : collect(),
             'plannedMinutes' => $plannedMinutes,
-            'periodMeta' => $this->periodMeta(),
-            'periodOrder' => $this->periodOrder(),
+            'pendingPastCount' => $pendingPastCount,
+            'periodMeta' => $this->planPeriodMeta(),
+            'periodOrder' => $this->planPeriodOrder(),
         ]);
-    }
-
-    /**
-     * Group a day's items by period; null-period items form the
-     * "unassigned" group shown last.
-     *
-     * @return array<int, array{key: ?string, label: string, icon: string, color: string, items: \Illuminate\Support\Collection}>
-     */
-    private function groupByPeriod($dayItems): array
-    {
-        $meta = $this->periodMeta();
-        $byPeriod = $dayItems->groupBy(fn ($item) => $item->period ?: '__none');
-        $groups = [];
-
-        foreach ($this->periodOrder() as $key) {
-            if ($key === '__none' || ! $byPeriod->has($key)) {
-                continue;
-            }
-            $groups[] = [
-                'key' => $key,
-                'label' => $meta[$key]['label'],
-                'icon' => $meta[$key]['icon'],
-                'color' => $meta[$key]['color'],
-                'items' => $byPeriod->get($key)->values(),
-            ];
-        }
-
-        if ($byPeriod->has('__none')) {
-            $groups[] = [
-                'key' => null,
-                'label' => $meta['__none']['label'],
-                'icon' => $meta['__none']['icon'],
-                'color' => $meta['__none']['color'],
-                'items' => $byPeriod->get('__none')->values(),
-            ];
-        }
-
-        return $groups;
-    }
-
-    private function periodMeta(): array
-    {
-        $meta = collect(config('routines.periods', []))
-            ->mapWithKeys(fn ($p, $k) => [$k => [
-                'label' => __($p['label'] ?? $k),
-                'icon' => $p['icon'] ?? 'bi-clock',
-                'color' => $p['color'] ?? '#64748b',
-            ]])->all();
-        $meta['__none'] = ['label' => __('Anytime'), 'icon' => 'bi-inbox', 'color' => '#64748b'];
-
-        return $meta;
-    }
-
-    private function periodOrder(): array
-    {
-        return array_values(array_merge(array_keys(config('routines.periods', [])), ['__none']));
     }
 }

@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\GroupsPlanItems;
+use App\Models\PlanItem;
+use App\Models\PlanMove;
+use App\Models\WeeklyPlan;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class PlanDayController extends Controller
+{
+    use GroupsPlanItems;
+
+    /**
+     * Daily execution page for one date (today by default).
+     */
+    public function day(Request $request, ?string $date = null)
+    {
+        $user = Auth::user();
+
+        try {
+            $day = $date === null ? today()->startOfDay() : Carbon::parse($date)->startOfDay();
+        } catch (\Throwable $e) {
+            return redirect()->route('plans.day.index');
+        }
+
+        $plan = WeeklyPlan::where('user_id', $user->id)
+            ->whereDate('week_start', WeeklyPlan::weekStartFor($day)->toDateString())
+            ->first();
+
+        $items = $plan
+            ? PlanItem::forUser($user->id)
+                ->where('weekly_plan_id', $plan->id)
+                ->whereDate('date', $day->toDateString())
+                ->with([
+                    'task' => fn ($q) => $q->select('id', 'user_id', 'project_id', 'title', 'status', 'priority', 'due_date', 'completed_at'),
+                    'task.project' => fn ($q) => $q->select('id', 'name'),
+                    'timeEntries' => fn ($q) => $q->orderBy('started_at'),
+                    'dayLogs' => fn ($q) => $q->orderBy('id'),
+                    'moves' => fn ($q) => $q->orderByDesc('id')->limit(1),
+                ])
+                ->orderBy('sort_order')->orderBy('id')
+                ->get()
+            : collect();
+
+        $pendingPastCount = $plan
+            ? PlanItem::forUser($user->id)
+                ->where('weekly_plan_id', $plan->id)
+                ->whereDate('date', '<', today()->toDateString())
+                ->pending()->count()
+            : 0;
+
+        // Actuals already recorded against this day's allocations.
+        $actualSeconds = (int) $items->flatMap->timeEntries
+            ->where('status', \App\Models\TimeEntry::STATUS_STOPPED)
+            ->sum('duration_seconds');
+        $actualQuantity = (float) $items->flatMap->dayLogs->sum('amount');
+
+        return view('plans.day.index', [
+            'day' => $day,
+            'dayLabel' => app()->getLocale() === 'fa'
+                ? app_human_date($day)
+                : $day->format('l, F j, Y'),
+            'isToday' => $day->isSameDay(now()),
+            'isPast' => $day->lt(today()->startOfDay()),
+            'prevDay' => $day->copy()->subDay(),
+            'nextDay' => $day->copy()->addDay(),
+            'plan' => $plan,
+            'weekStart' => WeeklyPlan::weekStartFor($day),
+            'items' => $items,
+            'groups' => $this->groupItemsByPeriod($items),
+            'pendingPastCount' => $pendingPastCount,
+            'actualSeconds' => $actualSeconds,
+            'actualQuantity' => $actualQuantity,
+            'periodMeta' => $this->planPeriodMeta(),
+            'periodOrder' => $this->planPeriodOrder(),
+        ]);
+    }
+
+    /**
+     * Persistent Needs Attention queue: pending items whose date is in the
+     * past. Never auto-moved, never auto-deleted — the user decides.
+     */
+    public function needsAttention()
+    {
+        $user = Auth::user();
+
+        $items = PlanItem::forUser($user->id)
+            ->unresolved()
+            ->with([
+                'plan:id,user_id,week_start',
+                'task' => fn ($q) => $q->select('id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'completed_at'),
+                'task.project' => fn ($q) => $q->select('id', 'name'),
+                'timeEntries' => fn ($q) => $q->orderBy('started_at'),
+                'dayLogs' => fn ($q) => $q->orderBy('id'),
+            ])
+            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
+            ->get();
+
+        return view('plans.needs.index', [
+            'items' => $items,
+            'today' => today()->startOfDay(),
+        ]);
+    }
+
+    /**
+     * Mark an unresolved allocation as "kept in backlog".
+     * The item is preserved; a history record keeps the decision trace.
+     */
+    public function backlog(Request $request, PlanItem $item)
+    {
+        $this->authorizeItem($item);
+        abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+
+        DB::transaction(function () use ($item, $data) {
+            $item->moves()->create([
+                'from_date' => $item->date->toDateString(),
+                'to_date' => $item->date->toDateString(),
+                'from_period' => $item->period,
+                'to_period' => $item->period,
+                'move_type' => PlanMove::TYPE_BACKLOG,
+                'reason' => $data['reason'] ?? null,
+            ]);
+            $item->update(['decision_status' => PlanItem::DECISION_BACKLOG]);
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('success', __('Moved to backlog.'));
+    }
+
+    /**
+     * Cancel an unresolved allocation. History is preserved, nothing is deleted.
+     */
+    public function cancel(Request $request, PlanItem $item)
+    {
+        $this->authorizeItem($item);
+        abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+
+        DB::transaction(function () use ($item, $data) {
+            $item->moves()->create([
+                'from_date' => $item->date->toDateString(),
+                'to_date' => $item->date->toDateString(),
+                'from_period' => $item->period,
+                'to_period' => $item->period,
+                'move_type' => PlanMove::TYPE_CANCEL,
+                'reason' => $data['reason'] ?? null,
+            ]);
+            $item->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('success', __('Allocation cancelled.'));
+    }
+
+    private function authorizeItem(PlanItem $item): void
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if($item->plan === null || $item->plan->user_id !== Auth::id(), 403);
+    }
+}

@@ -3060,6 +3060,21 @@ body:has(.pl-task-menu.is-open)::before {
              never wipes it; <template> never renders on its own. --}}
         <template id="plEmptyTpl">@include('planner._empty-day')</template>
 
+        {{-- Weekly-plan indication: read-only count + link to Daily Execution. --}}
+        @if(($planDayCount ?? 0) > 0)
+            <div class="pl-section" style="border-color:#a7f3d0;">
+                <div class="pl-section-head" style="background:linear-gradient(135deg,#f0fdf4 0%,#ecfeff 100%);border-bottom:1px solid #d1fae5;">
+                    <i class="bi bi-calendar-week" style="color:#059669;"></i>
+                    <span class="pl-section-title">{{ __('Weekly plan for this day') }}</span>
+                    <span class="pl-section-count" style="background:#d1fae5;color:#065f46;">{{ app_num($planDayCount) }}</span>
+                    <a href="{{ route('plans.day.index', ['date' => $date->toDateString()]) }}"
+                       style="margin-inline-start:auto;font-size:12px;font-weight:700;color:#059669;text-decoration:none;">
+                        {{ __('Open Daily Execution') }} <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        @endif
+
         {{-- Routines second: repeating habits, visually calmer than tasks --}}
         <div class="pl-section pl-section-habit">
             <div class="pl-section-head">

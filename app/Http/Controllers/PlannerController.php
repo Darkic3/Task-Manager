@@ -175,6 +175,10 @@ class PlannerController extends Controller
                 ->whereDate('entry_date', $selected->toDateString())
                 ->latest('id')
                 ->first(['id', 'title']),
+            // Read-only weekly-plan indication for this day (Daily Execution link).
+            'planDayCount' => \App\Models\PlanItem::forUser($user->id)
+                ->whereDate('date', $selected->toDateString())
+                ->count(),
         ]);
     }
 

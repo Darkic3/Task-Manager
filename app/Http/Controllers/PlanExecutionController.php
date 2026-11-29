@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\DayLog;
+use App\Models\PlanItem;
+use App\Models\Task;
+use App\Models\TimeEntry;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/**
+ * Execution writes for weekly-plan allocations.
+ *
+ * Reads the existing timer/TimeEntry/DayLog systems; never duplicates them.
+ * Task completion itself is left to the existing task routes — completing a
+ * task never writes to decision_status or execution_status here.
+ */
+class PlanExecutionController extends Controller
+{
+    /**
+     * Update a standalone item's execution state and/or record actuals.
+     *
+     * - execution_status is only stored for standalone items; task-linked
+     *   items derive their display state from the task.
+     * - actual_minutes creates a stopped TimeEntry linked to the item.
+     * - actual_quantity creates a DayLog linked to the item.
+     */
+    public function update(Request $request, PlanItem $item)
+    {
+        $this->authorizeItem($item);
+
+        $data = $request->validate([
+            'execution_status' => ['sometimes', Rule::in(PlanItem::EXECUTIONS)],
+            'actual_minutes' => 'nullable|integer|min:1|max:1440',
+            'actual_quantity' => 'nullable|numeric|gt:0|max:99999999.99',
+            'quantity_unit' => 'nullable|string|max:30',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        DB::transaction(function () use ($item, $data) {
+            if ($item->task_id === null && isset($data['execution_status'])) {
+                $item->execution_status = $data['execution_status'];
+                $item->save();
+            }
+
+            if (! empty($data['actual_minutes'])) {
+                $seconds = (int) $data['actual_minutes'] * 60;
+                $end = now();
+                $item->timeEntries()->create([
+                    'user_id' => $item->user_id,
+                    'project_id' => $item->task?->project_id,
+                    'task_id' => $item->task_id,
+                    'started_at' => $end->copy()->subSeconds($seconds),
+                    'ended_at' => $end,
+                    'duration_seconds' => $seconds,
+                    'status' => TimeEntry::STATUS_STOPPED,
+                    'description' => $item->task ? null : $item->title,
+                ]);
+            }
+
+            if (! empty($data['actual_quantity'])) {
+                $item->dayLogs()->create([
+                    'user_id' => $item->user_id,
+                    'date' => $item->date->toDateString(),
+                    'kind' => DayLog::KIND_ACTIVITY,
+                    'title' => $item->task?->title ?? $item->title,
+                    'note' => $data['note'] ?? null,
+                    'period' => $item->period,
+                    'amount' => $data['actual_quantity'],
+                    'amount_unit' => $data['quantity_unit'] ?? $item->quantity_unit,
+                    'logged_at' => now()->format('H:i'),
+                ]);
+            } elseif (! empty($data['note']) && empty($data['actual_minutes'])) {
+                // A bare note is kept as a journal-free activity line without amounts.
+                $item->dayLogs()->create([
+                    'user_id' => $item->user_id,
+                    'date' => $item->date->toDateString(),
+                    'kind' => DayLog::KIND_ACTIVITY,
+                    'title' => $item->task?->title ?? $item->title,
+                    'note' => $data['note'],
+                    'period' => $item->period,
+                    'logged_at' => now()->format('H:i'),
+                ]);
+            }
+        });
+
+        $item->refresh()->load(['task:id,title,status,completed_at', 'timeEntries', 'dayLogs']);
+
+        return response()->json([
+            'ok' => true,
+            'execution' => $item->executionState(),
+            'actual_seconds' => (int) $item->timeEntries
+                ->where('status', TimeEntry::STATUS_STOPPED)->sum('duration_seconds'),
+            'actual_quantity' => (float) $item->dayLogs->sum('amount'),
+        ]);
+    }
+
+    /**
+     * Start the global timer linked to this allocation.
+     * Uses the existing single-timer mechanism (auto-stops the current one).
+     */
+    public function startTimer(PlanItem $item)
+    {
+        $this->authorizeItem($item);
+
+        $task = $item->task;
+        if ($task) {
+            abort_if($task->user_id !== Auth::id(), 422, 'Invalid task.');
+        }
+
+        $current = TimeEntry::where('user_id', Auth::id())
+            ->whereIn('status', [TimeEntry::STATUS_RUNNING, TimeEntry::STATUS_PAUSED])
+            ->latest()->first();
+        if ($current) {
+            $current->stop();
+        }
+
+        $entry = Auth::user()->timeEntries()->create([
+            'project_id' => $task?->project_id,
+            'task_id' => $task?->id,
+            'plan_item_id' => $item->id,
+            'description' => $task ? null : $item->title,
+            'status' => TimeEntry::STATUS_RUNNING,
+            'started_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true, 'active' => [
+            'id' => $entry->id,
+            'status' => $entry->status,
+            'started_at' => $entry->started_at->toIso8601String(),
+            'elapsed' => 0,
+        ]], 201);
+    }
+
+    /**
+     * Manual time record without any plan link (work outside the plan).
+     * The weekly plan is never touched by extra work.
+     */
+    public function storeTime(Request $request)
+    {
+        $data = $request->validate([
+            'task_id' => ['nullable', 'integer', Rule::exists('tasks', 'id')->where('user_id', Auth::id())],
+            'description' => 'nullable|string|max:500',
+            'started_at' => 'required|date',
+            'ended_at' => 'required|date|after_or_equal:started_at',
+        ]);
+
+        $task = null;
+        if (! empty($data['task_id'])) {
+            $task = Task::where('id', $data['task_id'])->where('user_id', Auth::id())->first();
+            abort_if(! $task, 422, 'Invalid task.');
+        }
+
+        $start = Carbon::parse($data['started_at']);
+        $end = Carbon::parse($data['ended_at']);
+
+        $entry = Auth::user()->timeEntries()->create([
+            'project_id' => $task?->project_id,
+            'task_id' => $task?->id,
+            'description' => $data['description'] ?? null,
+            'status' => TimeEntry::STATUS_STOPPED,
+            'started_at' => $start,
+            'ended_at' => $end,
+            'duration_seconds' => (int) max(0, $end->diffInSeconds($start, true)),
+        ]);
+
+        return response()->json(['ok' => true, 'entry_id' => $entry->id], 201);
+    }
+
+    /**
+     * Quick DayLog without any plan link (quantity outside the plan).
+     */
+    public function storeDayLog(Request $request)
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'amount' => 'nullable|numeric|min:0|max:100000',
+            'amount_unit' => ['nullable', Rule::in(DayLog::UNITS)],
+            'date' => 'sometimes|date|before_or_equal:today',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        $log = Auth::user()->dayLogs()->create([
+            'date' => isset($data['date']) ? Carbon::parse($data['date'])->toDateString() : today()->toDateString(),
+            'kind' => DayLog::KIND_ACTIVITY,
+            'title' => trim($data['title']),
+            'note' => $data['note'] ?? null,
+            'amount' => $data['amount'] ?? null,
+            'amount_unit' => $data['amount_unit'] ?? null,
+            'logged_at' => now()->format('H:i'),
+        ]);
+
+        return response()->json(['ok' => true, 'entry_id' => $log->id], 201);
+    }
+
+    private function authorizeItem(PlanItem $item): void
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if($item->plan === null || $item->plan->user_id !== Auth::id(), 403);
+    }
+}

@@ -31,6 +31,7 @@ class DayLog extends Model
         'mood_picked',
         'is_quit',
         'time_entry_id',
+        'plan_item_id',
         'law_id',
         'law_direction',
     ];
@@ -66,6 +67,14 @@ class DayLog extends Model
     public function timeEntry()
     {
         return $this->belongsTo(TimeEntry::class);
+    }
+
+    /**
+     * The allocation these actuals were recorded for, if any.
+     */
+    public function planItem()
+    {
+        return $this->belongsTo(PlanItem::class);
     }
 
     /**
