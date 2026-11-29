@@ -9,6 +9,7 @@ use App\Models\JournalEntryRevision;
 use App\Models\LawLink;
 use App\Models\NoteAttachment;
 use App\Models\NoteLink;
+use App\Models\WeeklyExpectation;
 use App\Models\WorkoutDay;
 use App\Models\WorkoutExercise;
 use App\Models\WorkoutExerciseLog;
@@ -66,6 +67,7 @@ class EnsureOwnedRouteModels
             $model instanceof WorkoutRule => $model->plan?->user_id,
             $model instanceof WorkoutExerciseLog => $model->session?->user_id,
             $model instanceof WorkoutSetLog => $model->exerciseLog?->session?->user_id,
+            $model instanceof WeeklyExpectation => $model->plan?->user_id,
             default => null,
         };
 

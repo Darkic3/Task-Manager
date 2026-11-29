@@ -35,6 +35,7 @@ use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteQuickCaptureController;
 
 use App\Http\Controllers\PlannerController;
+use App\Http\Controllers\PlanExpectationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReminderController;
@@ -404,6 +405,13 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/ai/conversations/{conversation}/clear', [AiChatController::class, 'clearConversation'])->name('ai.conversations.clear');
     // Unified reports (tasks · routines · avoid habits · workouts · time)
     Route::get('/reports', [ReportsController::class, 'overview'])->name('reports.overview');
+
+    // Weekly planning — expectations (manual targets, independent of tasks)
+    Route::get('/plans/expectations/{weekStart?}', [PlanExpectationController::class, 'index'])->name('plans.expectations.index');
+    Route::post('/plans/weeks', [PlanExpectationController::class, 'storeWeek'])->name('plans.weeks.store');
+    Route::post('/plans/expectations', [PlanExpectationController::class, 'store'])->name('plans.expectations.store');
+    Route::put('/plans/expectations/{expectation}', [PlanExpectationController::class, 'update'])->name('plans.expectations.update');
+    Route::delete('/plans/expectations/{expectation}', [PlanExpectationController::class, 'destroy'])->name('plans.expectations.destroy');
 
     // Dashboard routes
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');

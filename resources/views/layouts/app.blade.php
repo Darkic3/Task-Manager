@@ -1139,6 +1139,7 @@
                 ['feature' => 'projects', 'match' => 'projects*', 'icon' => 'bi-folder-fill', 'label' => __('Projects'), 'url' => route('projects.index'), 'badge' => $navUser->projects_count],
                 ['feature' => 'tasks', 'match' => 'tasks*', 'icon' => 'bi-check2-square', 'label' => __('Tasks'), 'url' => route('tasks.index'), 'badge' => $navUser->open_tasks_count],
                 ['feature' => 'planner', 'match' => 'planner*', 'icon' => 'bi-sun-fill', 'label' => __('My Day'), 'url' => route('planner.index')],
+                ['match' => 'plans*', 'icon' => 'bi-calendar-week', 'label' => __('Weekly Plans'), 'url' => route('plans.expectations.index')],
             ],
         ],
         [
