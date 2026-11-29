@@ -53,9 +53,9 @@ class PlanWeekController extends Controller
 
         // Static planned totals (labelled planned, never actual).
         $plannedMinutes = (int) $items->sum('expected_minutes');
-        $pendingPastCount = $plan
-            ? \App\Models\PlanItem::forUser($user->id)->where('weekly_plan_id', $plan->id)->unresolved()->count()
-            : 0;
+        // User-wide unresolved count: allocations from older weeks stay
+        // visible here until the user decides, independently of this board.
+        $pendingPastCount = \App\Models\PlanItem::forUser($user->id)->unresolved()->count();
 
         return view('plans.week.index', [
             'week' => $week,

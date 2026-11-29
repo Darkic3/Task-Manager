@@ -259,8 +259,9 @@ class PlanItemController extends Controller
     {
         $this->authorizeItem($item);
         $week = $item->plan->week_start->toDateString();
-        // Deleting an allocation never deletes the task, time entries or day logs
-        // (task FK is nullOnDelete in the other direction; nothing references items).
+        // Deleting an allocation never deletes the task (FK is nullOnDelete
+        // in the other direction). Linked time entries and day logs survive
+        // too — their plan_item_id is nulled, preserving the actuals.
         $item->delete();
 
         if ($request->expectsJson()) {

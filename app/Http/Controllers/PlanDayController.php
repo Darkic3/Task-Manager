@@ -47,11 +47,10 @@ class PlanDayController extends Controller
                 ->get()
             : collect();
 
+        // User-wide unresolved count: banner must not miss allocations
+        // whose week differs from the viewed day's plan.
         $pendingPastCount = $plan
-            ? PlanItem::forUser($user->id)
-                ->where('weekly_plan_id', $plan->id)
-                ->whereDate('date', '<', today()->toDateString())
-                ->pending()->count()
+            ? PlanItem::forUser($user->id)->unresolved()->count()
             : 0;
 
         // Actuals already recorded against this day's allocations.

@@ -41,6 +41,16 @@ class PlanExecutionController extends Controller
             'note' => 'nullable|string|max:2000',
         ]);
 
+        // Actuals are work that already happened: they can never be recorded
+        // against a future-dated allocation (the manual DayLog flow enforces
+        // the same date <= today rule). Status-only changes stay allowed.
+        $hasActuals = ! empty($data['actual_minutes']) || ! empty($data['actual_quantity']);
+        abort_if(
+            $hasActuals && $item->date->toDateString() > today()->toDateString(),
+            422,
+            __('Actual work cannot be recorded for a future date.')
+        );
+
         DB::transaction(function () use ($item, $data) {
             if ($item->task_id === null && isset($data['execution_status'])) {
                 $item->execution_status = $data['execution_status'];

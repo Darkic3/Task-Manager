@@ -2643,5 +2643,6 @@
     "Moved to backlog.": "به بک‌لاگ منتقل شد.",
     "Allocation cancelled.": "تخصیص لغو شد.",
     "Weekly plan for this day": "برنامه هفتگی این روز",
-    "Open Daily Execution": "باز کردن اجرای روزانه"
+    "Open Daily Execution": "باز کردن اجرای روزانه",
+    "Actual work cannot be recorded for a future date.": "کار واقعی را نمی‌توان برای تاریخ آینده ثبت کرد."
 }
