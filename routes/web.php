@@ -36,6 +36,8 @@ use App\Http\Controllers\NoteQuickCaptureController;
 
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\PlanExpectationController;
+use App\Http\Controllers\PlanItemController;
+use App\Http\Controllers\PlanWeekController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReminderController;
@@ -412,6 +414,16 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/expectations', [PlanExpectationController::class, 'store'])->name('plans.expectations.store');
     Route::put('/plans/expectations/{expectation}', [PlanExpectationController::class, 'update'])->name('plans.expectations.update');
     Route::delete('/plans/expectations/{expectation}', [PlanExpectationController::class, 'destroy'])->name('plans.expectations.destroy');
+
+    // Weekly planning board — manual daily allocation (PlanItem is the source of truth)
+    Route::get('/plans/{weekStart?}', [PlanWeekController::class, 'index'])->name('plans.week.index');
+    Route::get('/plans-tasks/search', [PlanItemController::class, 'searchTasks'])->name('plans.tasks.search');
+    Route::post('/plans/items', [PlanItemController::class, 'store'])->name('plans.items.store');
+    Route::post('/plans/items/reorder', [PlanItemController::class, 'reorder'])->name('plans.items.reorder');
+    Route::put('/plans/items/{item}', [PlanItemController::class, 'update'])->name('plans.items.update');
+    Route::delete('/plans/items/{item}', [PlanItemController::class, 'destroy'])->name('plans.items.destroy');
+    Route::post('/plans/items/{item}/move', [PlanItemController::class, 'move'])->name('plans.items.move');
+    Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
 
     // Dashboard routes
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
