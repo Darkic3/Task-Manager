@@ -183,6 +183,8 @@ class PlanExecutionController extends Controller
 
     /**
      * Quick DayLog without any plan link (quantity outside the plan).
+     * Optional clock fields let the A3 timeline quick-form record
+     * start/end or a duration; amount-only callers are unchanged.
      */
     public function storeDayLog(Request $request)
     {
@@ -193,6 +195,9 @@ class PlanExecutionController extends Controller
             'date' => 'sometimes|date|before_or_equal:today',
             'note' => 'nullable|string|max:2000',
             'goal_class' => ['nullable', Rule::in(DayLog::GOAL_CLASSES)],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'end_time' => ['nullable', 'date_format:H:i'],
+            'duration_seconds' => ['nullable', 'integer', 'min:1', 'max:86400'],
         ]);
 
         $log = Auth::user()->dayLogs()->create([
@@ -203,6 +208,9 @@ class PlanExecutionController extends Controller
             'amount' => $data['amount'] ?? null,
             'amount_unit' => $data['amount_unit'] ?? null,
             'goal_class' => $data['goal_class'] ?? null,
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'duration_seconds' => $data['duration_seconds'] ?? null,
             'logged_at' => now()->format('H:i'),
         ]);
 

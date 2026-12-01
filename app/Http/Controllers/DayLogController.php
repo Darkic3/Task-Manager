@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateDayLogGoalClassRequest;
 use App\Models\DayLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -129,6 +130,21 @@ class DayLogController extends Controller
         $dayLog->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * One-tap goal classification for an activity log (A3 day timeline chips).
+     * Null clears the class. Only activity logs carry a class.
+     */
+    public function updateGoalClass(UpdateDayLogGoalClassRequest $request, DayLog $dayLog)
+    {
+        $this->owned($dayLog);
+        abort_unless($dayLog->kind === DayLog::KIND_ACTIVITY, 422, __('Only activity logs can be classified.'));
+
+        $dayLog->goal_class = $request->validated()['goal_class'] ?? null;
+        $dayLog->save();
+
+        return response()->json(['ok' => true, 'goal_class' => $dayLog->goal_class]);
     }
 
     /**
@@ -271,6 +287,7 @@ class DayLogController extends Controller
             'mood_picked' => ['nullable', 'boolean'],
             'is_quit' => ['nullable', 'boolean'],
             'time_entry_id' => ['nullable', 'integer', Rule::exists('time_entries', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
+            'plan_item_id' => ['nullable', 'integer', Rule::exists('plan_items', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
             'law_id' => ['nullable', 'integer', 'min:1'],
             'law_direction' => ['nullable', 'integer', Rule::in([1, -1])],
             'goal_class' => ['nullable', Rule::in(DayLog::GOAL_CLASSES), 'prohibited_if:kind,journal'],

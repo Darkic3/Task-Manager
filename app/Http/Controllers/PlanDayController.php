@@ -17,6 +17,9 @@ class PlanDayController extends Controller
 
     /**
      * Daily execution page for one date (today by default).
+     * A3 renders the DayTimelineService timeline; ?legacy=1 keeps the
+     * pre-A3 board until A6. All legacy view data is still passed so
+     * existing consumers/tests keep working.
      */
     public function day(Request $request, ?string $date = null)
     {
@@ -28,6 +31,34 @@ class PlanDayController extends Controller
             return redirect()->route('plans.day.index');
         }
 
+        if ($request->boolean('legacy', false)) {
+            return $this->legacyDay($user, $day);
+        }
+
+        $timeline = app(\App\Services\DayTimelineService::class)->day($user, $day, [
+            'gaps' => $request->boolean('gaps', true),
+        ]);
+
+        return view('plans.day.timeline', array_merge($this->dayData($user, $day), [
+            'timeline' => $timeline,
+            'gapsOn' => $request->boolean('gaps', true),
+        ]));
+    }
+
+    /**
+     * Pre-A3 board (period groups). Kept for ?legacy=1 until A6.
+     */
+    private function legacyDay($user, Carbon $day)
+    {
+        return view('plans.day.index', $this->dayData($user, $day));
+    }
+
+    /**
+     * Shared day payload: plan + items + groups + counters.
+     * View-data keys are frozen (WeeklyExecutionTest asserts them).
+     */
+    private function dayData($user, Carbon $day): array
+    {
         $plan = WeeklyPlan::where('user_id', $user->id)
             ->whereDate('week_start', WeeklyPlan::weekStartFor($day)->toDateString())
             ->first();
@@ -59,7 +90,7 @@ class PlanDayController extends Controller
             ->sum('duration_seconds');
         $actualQuantity = (float) $items->flatMap->dayLogs->sum('amount');
 
-        return view('plans.day.index', [
+        return [
             'day' => $day,
             'dayLabel' => app()->getLocale() === 'fa'
                 ? app_human_date($day)
@@ -77,7 +108,7 @@ class PlanDayController extends Controller
             'actualQuantity' => $actualQuantity,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
-        ]);
+        ];
     }
 
     /**
