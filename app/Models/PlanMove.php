@@ -48,4 +48,14 @@ class PlanMove extends Model
     {
         return $this->belongsTo(PlanItem::class, 'plan_item_id');
     }
+
+    public function fromZone(): BelongsTo
+    {
+        return $this->belongsTo(DayZone::class, 'from_zone_id');
+    }
+
+    public function toZone(): BelongsTo
+    {
+        return $this->belongsTo(DayZone::class, 'to_zone_id');
+    }
 }

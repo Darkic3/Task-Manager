@@ -9,6 +9,7 @@ $compact = $compact ?? false;
 $goal = $row['goal_class'] ?? null;
 $dot = ['aligned' => '#65a30d', 'neutral' => '#94a3b8', 'leak' => '#d9a441'][$goal] ?? null;
 $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress', 'partial'], true);
+$moves = (int) ($row['moves_count'] ?? 0);
 @endphp
 
 @if($isRoutine)
@@ -19,7 +20,7 @@ $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress',
         @if($isDone)<span style="color:#15803d;font-weight:800;">✓</span>@endif
     </div>
 @else
-    <div data-row data-standalone="{{ $isPlan && empty($row['ids']['task_id']) ? '1' : '0' }}"
+    <div data-row data-standalone="{{ $isPlan && empty($row['ids']['task_id']) ? '1' : '0' }}" @if($isPlan) draggable="true" data-item="{{ $row['plan_item_id'] }}" data-planned="{{ $row['planned_minutes'] }}" @endif
         style="border-radius:10px;padding:10px 12px;display:flex;gap:9px;align-items:flex-start;background:{{ $isDone ? '#f0fdf4' : '#fff' }};border:1px {{ $isUnplanned ? 'dashed #c4b5fd' : 'solid '.($isDone ? '#bbf7d0' : '#e2e8f0') }};{{ $isGhost ? 'opacity:.72;' : '' }}{{ $compact ? 'padding-top:8px;padding-bottom:8px;' : '' }}">
         <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -50,7 +51,26 @@ $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress',
                 @if($isGhost && $row['start'] && $row['end'])
                     <span style="font-size:10.5px;font-weight:700;color:#92400e;background:#fef3c7;border-radius:12px;padding:2px 9px;">{{ __('Slot') }} {{ $row['start'] }}–{{ $row['end'] }}</span>
                 @endif
+                @if($moves >= 3)
+                    <span style="font-size:10.5px;font-weight:700;color:#64748b;background:#f1f5f9;border-radius:12px;padding:2px 9px;">{{ __('Moved :n times', ['n' => app_num($moves)]) }}</span>
+                @endif
             </div>
+            @if($moves >= 3 && $isPlan)
+                <div style="margin-top:6px;">
+                    <button type="button" data-toggle-form="shrink-{{ $row['plan_item_id'] }}" style="font-size:11.5px;font-weight:700;color:#047857;background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;">{{ __('Make it smaller') }}</button>
+                    <div id="shrink-{{ $row['plan_item_id'] }}" hidden style="margin-top:6px;">
+                        <form data-json data-method="PUT" method="POST" action="{{ route('plans.items.update', $row['plan_item_id']) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                            @csrf
+                            <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+                            @if(!empty($row['ids']['task_id']))<input type="hidden" name="task_id" value="{{ $row['ids']['task_id'] }}">@else<input type="hidden" name="title" value="{{ $row['title'] }}">@endif
+                            <label style="font-size:11.5px;color:#64748b;">{{ __('Minutes') }}</label>
+                            <input type="number" name="expected_minutes" min="1" max="10080" value="{{ $row['planned_minutes'] > 0 ? $row['planned_minutes'] : '' }}" placeholder="30" style="width:90px;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px;">
+                            <button type="submit" style="background:#059669;border:none;color:#fff;border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">{{ __('Save') }}</button>
+                        </form>
+                        <p style="font-size:11px;color:#94a3b8;margin:4px 0 0;">{{ __('Smaller steps are easier to start.') }}</p>
+                    </div>
+                </div>
+            @endif
             @if(!empty($row['ids']['daylog_id']))
                 <div style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;" data-goal-chips>
                     @foreach(['aligned' => __('On track'), 'neutral' => __('Neutral'), 'leak' => __('Off track')] as $g => $label)
@@ -62,7 +82,17 @@ $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress',
                     @endif
                 </div>
             @endif
-            @if($isPlan)
+            @if($isPlan && $canDecide)
+                <div data-time-form hidden style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:8px;">
+                    <form data-json method="POST" action="{{ route('plans.items.move', $row['plan_item_id']) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        @csrf
+                        <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+                        <input type="time" name="to_start_time" value="{{ $row['start'] }}" data-tstart style="flex:1;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px;">
+                        <input type="time" name="to_end_time" value="{{ $row['end'] }}" data-tend style="flex:1;border:1.5px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:13px;">
+                        <button type="submit" style="background:#059669;border:none;color:#fff;border-radius:8px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">{{ __('Save') }}</button>
+                    </form>
+                    <p style="font-size:11px;color:#94a3b8;margin:4px 0 0;">{{ __('Empty both to clear the time.') }}</p>
+                </div>
                 <div data-replace-form hidden style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:8px;">
                     <form data-json method="POST" action="{{ route('day-logs.store') }}">
                         @csrf
@@ -86,10 +116,16 @@ $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress',
                     <button type="button" data-action="timer" data-url="{{ route('plans.items.timer', $row['plan_item_id']) }}" title="{{ __('Start timer') }}" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:13px;cursor:pointer;">▶</button>
                 @endunless
                 <button type="button" data-action="log" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" title="{{ __('Log actuals') }}" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:13px;cursor:pointer;">✎</button>
-                @if($canDecide)
-                    <button type="button" data-action="cancel-item" data-url="{{ route('plans.items.cancel', $row['plan_item_id']) }}" title="{{ __('Not done — replace') }}" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#b45309;font-size:13px;cursor:pointer;">↩</button>
-                @endif
             </div>
         @endif
     </div>
+    @if($isPlan && $canDecide)
+        <div style="display:flex;gap:6px;margin-top:-2px;">
+            <button type="button" data-toggle-time style="font-size:11.5px;font-weight:700;color:#0369a1;background:none;border:none;padding:2px 0;cursor:pointer;">{{ __('Set time') }}</button>
+            <span style="color:#e2e8f0;">·</span>
+            <button type="button" data-action="carry" data-url="{{ route('plans.items.carry', $row['plan_item_id']) }}" style="font-size:11.5px;font-weight:700;color:#6d28d9;background:none;border:none;padding:2px 0;cursor:pointer;">{{ __('Tomorrow') }}</button>
+            <span style="color:#e2e8f0;">·</span>
+            <button type="button" data-action="cancel-item" data-url="{{ route('plans.items.cancel', $row['plan_item_id']) }}" style="font-size:11.5px;font-weight:700;color:#b45309;background:none;border:none;padding:2px 0;cursor:pointer;">{{ __('Skip') }}</button>
+        </div>
+    @endif
 @endif

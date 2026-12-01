@@ -6,6 +6,7 @@ use App\Http\Requests\MovePlanItemRequest;
 use App\Http\Requests\StorePlanItemRequest;
 use App\Http\Requests\UpdatePlanItemRequest;
 use App\Models\PlanItem;
+use App\Models\DayZone;
 use App\Models\PlanMove;
 use App\Models\Project;
 use App\Models\Task;
@@ -166,8 +167,10 @@ class PlanItemController extends Controller
     }
 
     /**
-     * Move an item to another date/period (drag & drop or date picker).
-     * No-op moves (same date and period) create no history.
+     * Move an item to another date/period/zone with optional clock times.
+     * No-op moves (same date, period, times and zone) create no history.
+     * Every real change writes one PlanMove with from/to date, period,
+     * time and zone. Times never cross midnight (validated).
      */
     public function move(MovePlanItemRequest $request, PlanItem $item)
     {
@@ -176,8 +179,28 @@ class PlanItemController extends Controller
 
         $date = Carbon::parse($data['date'])->toDateString();
         $period = $data['period'] ?? null;
+        $zone = null;
+        if (array_key_exists('to_zone_id', $data)) {
+            if ($data['to_zone_id'] !== null) {
+                $zone = DayZone::where('id', $data['to_zone_id'])->where('user_id', $item->user_id)->first();
+                abort_if(! $zone, 422, __('Invalid day zone.'));
+                // Zone is the source of truth; the legacy period mirrors it read-only.
+                $period = $zone->legacy_period;
+            }
+            $zoneId = $data['to_zone_id'];
+        } else {
+            $zone = $item->day_zone_id ? DayZone::where('id', $item->day_zone_id)->where('user_id', $item->user_id)->first() : null;
+            $zoneId = $item->day_zone_id;
+            $period = array_key_exists('period', $data) ? $data['period'] : $item->period;
+        }
 
-        if ($date === $item->date->toDateString() && $period === $item->period) {
+        [$start, $end] = $this->resolveMoveTimes($item, $data, $zone, $zoneId);
+
+        if ($date === $item->date->toDateString()
+            && $period === $item->period
+            && $this->clock($start) === $this->clock($item->start_time)
+            && $this->clock($end) === $this->clock($item->end_time)
+            && (int) ($zoneId ?? 0) === (int) ($item->day_zone_id ?? 0)) {
             return response()->json(['ok' => true, 'moved' => false]);
         }
 
@@ -185,7 +208,7 @@ class PlanItemController extends Controller
         $targetPlanId = $item->weekly_plan_id;
         $sourcePlanId = $item->weekly_plan_id;
 
-        DB::transaction(function () use ($item, $date, $period, $data, &$move, &$targetPlanId) {
+        DB::transaction(function () use ($item, $date, $period, $start, $end, $zoneId, $data, &$move, &$targetPlanId) {
             $targetWeek = WeeklyPlan::weekStartFor($date)->toDateString();
             if ($targetWeek !== $item->plan->week_start->toDateString()) {
                 $targetPlanId = WeeklyPlan::firstOrCreate(
@@ -199,6 +222,10 @@ class PlanItemController extends Controller
                 'to_date' => $date,
                 'from_period' => $item->period,
                 'to_period' => $period,
+                'from_time' => $this->clock($item->start_time),
+                'to_time' => $this->clock($start),
+                'from_zone_id' => $item->day_zone_id,
+                'to_zone_id' => $zoneId,
                 'move_type' => $data['move_type'] ?? PlanMove::TYPE_MOVE,
                 'reason' => $data['reason'] ?? null,
             ]);
@@ -207,6 +234,9 @@ class PlanItemController extends Controller
                 'weekly_plan_id' => $targetPlanId,
                 'date' => $date,
                 'period' => $period,
+                'start_time' => $start,
+                'end_time' => $end,
+                'day_zone_id' => $zoneId,
                 'sort_order' => $this->nextSortOrder($targetPlanId, $date, $period, $item->id),
             ]);
         });
@@ -220,13 +250,173 @@ class PlanItemController extends Controller
             'weekStart' => $item->plan->week_start->toDateString(),
             'date' => $item->date->toDateString(),
             'period' => $item->period,
+            'start_time' => $this->clock($item->start_time),
+            'end_time' => $this->clock($item->end_time),
+            'day_zone_id' => $item->day_zone_id,
             'move_id' => $move?->id,
         ]);
     }
 
     /**
-     * Persist drag & drop order inside one date+period group.
-     * Reordering never touches the task and creates no move history.
+     * One-click carry to the next actionable day (tomorrow at the earliest).
+     * Mirrors the needs-attention backlog pattern: history + carried state.
+     */
+    public function carry(Request $request, PlanItem $item)
+    {
+        $this->authorizeItem($item);
+        abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        $data = $request->validate(['reason' => 'nullable|string|max:2000']);
+
+        $target = max($item->date->toDateString(), today()->toDateString());
+        $date = Carbon::parse($target)->addDay()->toDateString();
+
+        $this->rehome($item, $date, PlanMove::TYPE_CARRY, $data['reason'] ?? 'carry');
+        $item->update(['decision_status' => PlanItem::DECISION_CARRIED]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'date' => $item->fresh()->date->toDateString()]);
+        }
+
+        return back()->with('success', __('Carried to tomorrow.'));
+    }
+
+    /**
+     * Pull a pending future item into today (optional zone/times allowed).
+     * Only the move is recorded; no over-plan metric is derived here.
+     */
+    public function pullForward(Request $request, PlanItem $item)
+    {
+        $this->authorizeItem($item);
+        abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        abort_unless($item->date->toDateString() > today()->toDateString(), 422, __('Only future items can be pulled forward.'));
+        $data = $request->validate([
+            'period' => ['nullable', \Illuminate\Validation\Rule::in(StorePlanItemRequest::periodKeys())],
+            'to_start_time' => ['nullable', 'date_format:H:i'],
+            'to_end_time' => ['nullable', 'date_format:H:i', 'after:to_start_time'],
+            'to_zone_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('day_zones', 'id')->where('user_id', Auth::id())],
+            'reason' => 'nullable|string|max:2000',
+        ]);
+
+        $zone = null;
+        if (! empty($data['to_zone_id'])) {
+            $zone = DayZone::where('id', $data['to_zone_id'])->where('user_id', $item->user_id)->first();
+            abort_if(! $zone, 422, __('Invalid day zone.'));
+        }
+        $zoneId = array_key_exists('to_zone_id', $data) ? $data['to_zone_id'] : $item->day_zone_id;
+        $period = $zone ? $zone->legacy_period : (array_key_exists('period', $data) ? $data['period'] : $item->period);
+        [$start, $end] = $this->resolveMoveTimes($item, $data, $zone, $zoneId);
+
+        $date = today()->toDateString();
+        $this->rehome($item, $date, PlanMove::TYPE_MOVE, $data['reason'] ?? 'pull_forward', [
+            'period' => $period, 'start_time' => $start, 'end_time' => $end, 'day_zone_id' => $zoneId,
+        ]);
+
+        return response()->json(['ok' => true, 'date' => $item->fresh()->date->toDateString()]);
+    }
+
+    /**
+     * Move an item across weeks: history row + re-homed allocation.
+     */
+    private function rehome(PlanItem $item, string $date, string $moveType, ?string $reason, array $extra = []): PlanMove
+    {
+        $targetPlanId = $item->weekly_plan_id;
+        $targetWeek = WeeklyPlan::weekStartFor($date)->toDateString();
+        if ($targetWeek !== $item->plan->week_start->toDateString()) {
+            $targetPlanId = WeeklyPlan::firstOrCreate(
+                ['user_id' => $item->user_id, 'week_start' => $targetWeek],
+                ['status' => WeeklyPlan::STATUS_DRAFT]
+            )->id;
+        }
+
+        $move = null;
+        DB::transaction(function () use ($item, $date, $moveType, $reason, $extra, $targetPlanId, &$move) {
+            $move = $item->moves()->create([
+                'from_date' => $item->date->toDateString(),
+                'to_date' => $date,
+                'from_period' => $item->period,
+                'to_period' => $extra['period'] ?? $item->period,
+                'from_time' => $this->clock($item->start_time),
+                'to_time' => $this->clock($extra['start_time'] ?? $item->start_time),
+                'from_zone_id' => $item->day_zone_id,
+                'to_zone_id' => $extra['day_zone_id'] ?? $item->day_zone_id,
+                'move_type' => $moveType,
+                'reason' => $reason,
+            ]);
+
+            $item->update(array_merge([
+                'weekly_plan_id' => $targetPlanId,
+                'date' => $date,
+                'sort_order' => $this->nextSortOrder($targetPlanId, $date, $extra['period'] ?? $item->period, $item->id),
+            ], $extra));
+        });
+
+        return $move;
+    }
+
+    /**
+     * Resolve the post-move clock times:
+     * - explicit to_* wins; otherwise the current times are kept;
+     * - entering a new zone without explicit times drops times that fall
+     *   outside the zone;
+     * - an explicit start without end extends by expected_minutes
+     *   (midnight crossing is rejected, zones never span midnight).
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function resolveMoveTimes(PlanItem $item, array $data, ?DayZone $zone, mixed $zoneId): array
+    {
+        $startGiven = array_key_exists('to_start_time', $data) && $data['to_start_time'] !== null;
+        $endGiven = array_key_exists('to_end_time', $data) && $data['to_end_time'] !== null;
+
+        $start = $startGiven ? $data['to_start_time'] : $this->clock($item->start_time);
+        $end = $endGiven ? $data['to_end_time'] : $this->clock($item->end_time);
+
+        $zoneChanged = (int) ($zoneId ?? 0) !== (int) ($item->day_zone_id ?? 0);
+        if ($zoneChanged && ! $startGiven && ! $endGiven && $zone && $start !== null) {
+            $zStart = $this->clock($zone->start_time);
+            $zEnd = $this->clock($zone->end_time);
+            if ($zStart !== null && $zEnd !== null && ($start < $zStart || $start >= $zEnd)) {
+                $start = null;
+                $end = null;
+            }
+        }
+
+        if ($startGiven && ! $endGiven && $item->expected_minutes) {
+            $derived = $this->addMinutes($start, (int) $item->expected_minutes);
+            abort_if($derived === null, 422, __('The derived end time crosses midnight. Set an explicit end time.'));
+            $end = $derived;
+        }
+
+        return [$start, $end];
+    }
+
+    private function addMinutes(string $clock, int $minutes): ?string
+    {
+        $total = ((int) substr($clock, 0, 2)) * 60 + ((int) substr($clock, 3, 2)) + $minutes;
+        if ($total >= 24 * 60) {
+            return null;
+        }
+
+        return sprintf('%02d:%02d', intdiv($total, 60), $total % 60);
+    }
+
+    private function clock(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('H:i');
+        }
+
+        return substr(trim((string) $value), 0, 5);
+    }
+
+    /**
+     * Persist drag & drop order inside one date+zone group.
+     * Zone grouping is primary; the legacy date+period grouping still
+     * passes so old boards keep working. Reordering never touches the
+     * task and creates no move history.
      */
     public function reorder(Request $request)
     {
@@ -244,10 +434,11 @@ class PlanItemController extends Controller
             return response()->json(['ok' => false], 422);
         }
 
-        // All reordered items must already share one date+period group.
+        // One date is mandatory; the group may be one zone or one period.
         $dates = $items->map(fn ($i) => $i->date->toDateString())->unique();
         $periods = $items->map(fn ($i) => (string) ($i->period ?? ''))->unique();
-        abort_if($dates->count() > 1 || $periods->count() > 1, 422, __('Reordering is only allowed within one day and period.'));
+        $zones = $items->map(fn ($i) => (string) ($i->day_zone_id ?? ''))->unique();
+        abort_if($dates->count() > 1 || ($zones->count() > 1 && $periods->count() > 1), 422, __('Reordering is only allowed within one day and zone.'));
 
         $updated = 0;
         foreach ($data['items'] as $row) {
@@ -283,6 +474,7 @@ class PlanItemController extends Controller
 
     /**
      * Append-only movement history of one item, newest last.
+     * Includes clock times and zone endpoints (A4).
      */
     public function history(PlanItem $item)
     {
@@ -290,12 +482,16 @@ class PlanItemController extends Controller
 
         return response()->json([
             'ok' => true,
-            'moves' => $item->moves()->orderBy('id')->get()->map(fn (PlanMove $m) => [
+            'moves' => $item->moves()->with(['fromZone:id,name', 'toZone:id,name'])->orderBy('id')->get()->map(fn (PlanMove $m) => [
                 'id' => $m->id,
                 'from_date' => $m->from_date?->toDateString(),
                 'to_date' => $m->to_date?->toDateString(),
                 'from_period' => $m->from_period,
                 'to_period' => $m->to_period,
+                'from_time' => $m->from_time ? substr((string) $m->from_time, 0, 5) : null,
+                'to_time' => $m->to_time ? substr((string) $m->to_time, 0, 5) : null,
+                'from_zone' => $m->fromZone ? ['id' => $m->fromZone->id, 'name' => $m->fromZone->name] : null,
+                'to_zone' => $m->toZone ? ['id' => $m->toZone->id, 'name' => $m->toZone->name] : null,
                 'move_type' => $m->move_type,
                 'reason' => $m->reason,
                 'at' => $m->created_at?->toIso8601String(),

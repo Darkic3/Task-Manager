@@ -24,6 +24,7 @@
 .tl-stat{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;font-size:12px;color:#64748b;font-weight:600}
 .tl-stat strong{font-size:15px;color:#0f172a;font-weight:800}
 .tl-gaps-toggle{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:600}
+[data-zone-drop].tl-over{outline:2px dashed #059669;outline-offset:-2px;}
 @media(max-width:640px){.tl-stat{flex:1 1 30%}}
 </style>
 @endpush
@@ -82,11 +83,31 @@ $s = $timeline['summary'];
     @endforelse
 
     @if(count($timeline['unzoned']))
-        <div style="margin-top:4px;">
-            @foreach($timeline['unzoned'] as $row)
-                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm])
-            @endforeach
-        </div>
+        <section data-zone-drop="" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px dashed #c4b5fd;border-radius:14px;margin-bottom:12px;overflow:hidden;">
+            <div style="padding:8px 14px;font-size:12.5px;font-weight:800;color:#6d28d9;">{{ __('No zone') }}</div>
+            <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+                <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
+                    @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
+                        @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm])
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    @if(($upcoming ?? collect())->count())
+        <details style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
+            <summary style="padding:10px 14px;font-size:13px;font-weight:800;color:#334155;cursor:pointer;">{{ __('Coming up') }} · {{ $upcoming->count() }}</summary>
+            <div style="padding:0 10px 10px;display:flex;flex-direction:column;gap:8px;">
+                @foreach($upcoming as $up)
+                    <div style="display:flex;align-items:center;gap:8px;font-size:13px;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px 12px;">
+                        <span style="font-weight:700;color:#0f172a;">{{ $up->task?->title ?? $up->title }}</span>
+                        <span style="font-size:11px;color:#94a3b8;">{{ $up->date->toDateString() }}</span>
+                        <button type="button" data-action="pull" data-url="{{ route('plans.items.pull-forward', $up) }}" style="margin-inline-start:auto;font-size:12px;font-weight:700;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:5px 12px;cursor:pointer;">{{ __('Today') }}</button>
+                    </div>
+                @endforeach
+            </div>
+        </details>
     @endif
 </div></div>
 
@@ -176,6 +197,25 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.target.id === 'tlModal') e.target.hidden = true;
     });
 
+    /* inline forms: time popover toggle (prefills end from planned length) */
+    document.addEventListener('click', function (e) {
+        var tt = e.target.closest('[data-toggle-time]');
+        if (!tt) return;
+        var card = tt.closest('[data-row]');
+        var f = card ? card.querySelector('[data-time-form]') : null;
+        if (!f) return;
+        f.hidden = !f.hidden;
+        if (!f.hidden) {
+            var s = f.querySelector('[data-tstart]'), en = f.querySelector('[data-tend]');
+            var planned = parseInt((card && card.dataset.planned) || '0', 10);
+            if (s && en && s.value && !en.value && planned > 0) {
+                var parts = s.value.split(':');
+                var total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + planned;
+                if (total < 1440) en.value = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+            }
+        }
+    });
+
     /* card actions */
     var execUrl = null, execStandalone = true;
     document.addEventListener('click', function (e) {
@@ -209,6 +249,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 else { location.reload(); }
             });
         }
+        if (btn.dataset.action === 'carry' || btn.dataset.action === 'pull') {
+            post(btn.dataset.url, {}).then(function (res) {
+                if (!res.body.ok) { alert(failMsg); return; }
+                location.reload();
+            });
+        }
         var chip = e.target.closest('[data-goal]');
         if (chip) {
             patch(chip.dataset.url, { goal_class: chip.dataset.goal === '' ? null : chip.dataset.goal }).then(function (res) {
@@ -231,16 +277,66 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /* inline quick forms submit as JSON then reload */
+    /* inline quick forms submit as JSON then reload (supports data-method) */
     document.addEventListener('submit', function (e) {
         var form = e.target.closest('form[data-json]');
         if (!form) return;
         e.preventDefault();
         var data = {};
-        new FormData(form).forEach(function (v, k) { data[k] = v === '' ? null : v; });
-        post(form.action, data).then(function (res) {
-            if (!res.body.ok) { alert(failMsg); return; }
-            location.reload();
+        new FormData(form).forEach(function (v, k) { if (k !== '_token' && k !== '_method') data[k] = v === '' ? null : v; });
+        var method = (form.getAttribute('data-method') || 'POST').toUpperCase();
+        var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' };
+        fetch(form.action, { method: method, headers: headers, body: JSON.stringify(data) })
+            .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+            .then(function (res) {
+                if (!res.body.ok) { alert(failMsg); return; }
+                location.reload();
+            });
+    });
+
+    /* drag & drop: card onto a zone band moves (zone change), inside a band reorders */
+    var dragged = null, draggedZone = null;
+    document.addEventListener('dragstart', function (e) {
+        var card = e.target.closest ? e.target.closest('[data-item]') : null;
+        if (!card) return;
+        dragged = card;
+        var band = card.closest('[data-zone-drop]');
+        draggedZone = band ? band.getAttribute('data-zone-drop') : null;
+        card.style.opacity = '.45';
+        try { e.dataTransfer.setData('text/plain', card.dataset.item); e.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+    });
+    document.addEventListener('dragend', function () {
+        if (dragged) dragged.style.opacity = '';
+        dragged = null; draggedZone = null;
+        document.querySelectorAll('[data-zone-drop].tl-over').forEach(function (el) { el.classList.remove('tl-over'); });
+    });
+    document.querySelectorAll('[data-zone-drop]').forEach(function (band) {
+        band.addEventListener('dragover', function (e) { e.preventDefault(); band.classList.add('tl-over'); });
+        band.addEventListener('dragleave', function () { band.classList.remove('tl-over'); });
+        band.addEventListener('drop', function (e) {
+            e.preventDefault();
+            band.classList.remove('tl-over');
+            if (!dragged) return;
+            var zoneId = band.getAttribute('data-zone-drop');
+            var date = band.getAttribute('data-date');
+            var box = band.querySelector('[data-reorder]');
+            if (zoneId === draggedZone && box) {
+                box.appendChild(dragged);
+                var ids = Array.prototype.map.call(box.querySelectorAll('[data-item]'), function (el, i) {
+                    return { id: parseInt(el.dataset.item, 10), sort_order: i };
+                });
+                if (!ids.length) return;
+                post(@json(route('plans.items.reorder')), { items: ids }).then(function (res) {
+                    if (!res.body.ok) { alert(failMsg); location.reload(); }
+                });
+                return;
+            }
+            var payload = { date: date, to_zone_id: zoneId === '' ? null : parseInt(zoneId, 10) };
+            var itemId = dragged.dataset.item;
+            post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', itemId), payload).then(function (res) {
+                if (!res.body.ok) { alert(failMsg); }
+                location.reload();
+            });
         });
     });
 });

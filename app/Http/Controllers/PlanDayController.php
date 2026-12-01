@@ -39,9 +39,19 @@ class PlanDayController extends Controller
             'gaps' => $request->boolean('gaps', true),
         ]);
 
+        // Pending allocations of the next 3 days for the pull-forward drawer.
+        $upcoming = PlanItem::forUser($user->id)->pending()
+            ->whereDate('date', '>', $day->toDateString())
+            ->whereDate('date', '<=', $day->copy()->addDays(3)->toDateString())
+            ->with(['task:id,title'])
+            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
+            ->limit(30)
+            ->get();
+
         return view('plans.day.timeline', array_merge($this->dayData($user, $day), [
             'timeline' => $timeline,
             'gapsOn' => $request->boolean('gaps', true),
+            'upcoming' => $upcoming,
         ]));
     }
 

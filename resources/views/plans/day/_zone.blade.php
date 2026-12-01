@@ -7,7 +7,7 @@ $cap = $zone['capacity_minutes'];
 $pct = ($cap && $cap > 0) ? min(100, (int) round($zone['planned_minutes'] / $cap * 100)) : null;
 $isFixed = ($zone['kind'] ?? null) === 'fixed';
 @endphp
-<section style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
+<section data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
     <div style="background:{{ $tint }};border-bottom:1px solid {{ $border }};padding:10px 14px;{{ $isFixed ? 'padding-top:8px;padding-bottom:8px;' : '' }}">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="font-size:13.5px;color:#0f172a;">{{ $zone['name'] }}</strong>
@@ -28,9 +28,23 @@ $isFixed = ($zone['kind'] ?? null) === 'fixed';
         @endif
     </div>
     <div style="padding:10px;display:flex;flex-direction:column;gap:8px;{{ $isFixed ? 'padding-top:8px;padding-bottom:8px;gap:6px;' : '' }}">
+        @php
+        $clocked = collect($zone['rows'])->filter(fn($r) => !empty($r['start']) && !empty($r['end']))->values();
+        $overlap = false;
+        for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
+            for ($oj = $oi + 1; $oj < count($clocked); $oj++) {
+                if ($clocked[$oi]['start'] < $clocked[$oj]['end'] && $clocked[$oj]['start'] < $clocked[$oi]['end']) { $overlap = true; break; }
+            }
+        }
+        @endphp
+        @if($overlap)
+            <div style="font-size:11.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;">{{ __('Two timed activities overlap — consider moving one.') }}</div>
+        @endif
+        <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="{{ $zone['id'] }}" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
         @foreach($rows as $row)
             @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed])
         @endforeach
+        </div>
 
         @if($gapsOn)
             @foreach(($zone['gaps'] ?? []) as $gi => $gap)

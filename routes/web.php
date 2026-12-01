@@ -444,6 +444,8 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::put('/plans/items/{item}', [PlanItemController::class, 'update'])->name('plans.items.update');
     Route::delete('/plans/items/{item}', [PlanItemController::class, 'destroy'])->name('plans.items.destroy');
     Route::post('/plans/items/{item}/move', [PlanItemController::class, 'move'])->name('plans.items.move');
+    Route::post('/plans/items/{item}/carry', [PlanItemController::class, 'carry'])->name('plans.items.carry');
+    Route::post('/plans/items/{item}/pull-forward', [PlanItemController::class, 'pullForward'])->name('plans.items.pull-forward');
     Route::post('/plans/items/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.items.cancel');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
