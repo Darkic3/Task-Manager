@@ -9,7 +9,9 @@ use App\Models\PlanItem;
 use App\Models\Routine;
 use App\Models\TimeEntry;
 use App\Models\User;
+use App\Models\WorkoutExerciseLog;
 use App\Models\WorkoutSession;
+use App\Models\WorkoutSetLog;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -89,7 +91,27 @@ class DayTimelineService
         $sessions = WorkoutSession::where('user_id', $user->id)
             ->whereBetween('workout_date', [$fromKey, $toKey])
             ->with(['day:id,title'])
+            ->withCount('exerciseLogs')
             ->get();
+
+        // Set totals per session (one grouped query, no per-session queries).
+        $setsBySession = [];
+        if ($sessions->isNotEmpty()) {
+            $logSession = WorkoutExerciseLog::whereIn('workout_session_id', $sessions->pluck('id'))->pluck('workout_session_id', 'id');
+            if ($logSession->isNotEmpty()) {
+                $setsBySession = WorkoutSetLog::whereIn('workout_exercise_log_id', $logSession->keys())
+                    ->selectRaw('workout_exercise_log_id, COUNT(*) as c')
+                    ->groupBy('workout_exercise_log_id')
+                    ->pluck('c', 'workout_exercise_log_id')
+                    ->reduce(function ($carry, $count, $logId) use ($logSession) {
+                        $sid = $logSession[$logId];
+                        $carry[$sid] = ($carry[$sid] ?? 0) + (int) $count;
+
+                        return $carry;
+                    }, []);
+            }
+            $sessions->each(fn ($s) => $s->setAttribute('sets_total', (int) ($setsBySession[$s->id] ?? 0)));
+        }
 
         $planner = app(RoutinePlannerService::class);
         $routines = $planner->fetchRoutines($user);
@@ -202,7 +224,10 @@ class DayTimelineService
         $actualMinutes = (int) floor(($actualSeconds + $logSeconds) / 60);
 
         // Workout merge: same workout_day on this date folds into this block.
+        // Status and actuals always derive from the session (never stored);
+        // elapsedSeconds() keeps paused time out, live or frozen.
         $sessionId = null;
+        $workout = null;
         if ($item->workout_day_id !== null && $sessionsByDay->has($item->workout_day_id)) {
             $session = $sessionsByDay->get($item->workout_day_id);
             $usedSessionIds[] = $session->id;
@@ -214,10 +239,12 @@ class DayTimelineService
             if ($session->ended_at) {
                 $actualEnd = $this->inAppTz($session->ended_at, $tz);
             }
-            $sessionMinutes = $session->duration_seconds !== null
-                ? (int) floor(((int) $session->duration_seconds) / 60)
-                : ($session->started_at && $session->ended_at ? (int) floor($session->started_at->diffInSeconds($session->ended_at) / 60) : 0);
+            $sessionMinutes = (int) floor($session->elapsedSeconds() / 60);
             $actualMinutes = max($actualMinutes, $sessionMinutes);
+            $workout = [
+                'exercises' => (int) ($session->exercise_logs_count ?? 0),
+                'sets' => (int) ($session->getAttribute('sets_total') ?? 0),
+            ];
         }
 
         $start = $this->clock($item->start_time);
@@ -245,6 +272,7 @@ class DayTimelineService
             'ids' => ['task_id' => $item->task_id, 'workout_day_id' => $item->workout_day_id, 'session_id' => $sessionId, 'time_entry_id' => null, 'daylog_id' => null],
             'moves_count' => (int) ($item->moves_count ?? 0),
             'is_ghost' => $this->isGhost($start, $end, $actualStart?->format('H:i'), $actualEnd?->format('H:i')),
+            'workout' => $workout,
         ];
     }
 
@@ -321,7 +349,7 @@ class DayTimelineService
     {
         $s = $session->started_at ? $this->inAppTz($session->started_at, $tz)->format('H:i') : null;
         $e = $session->ended_at ? $this->inAppTz($session->ended_at, $tz)->format('H:i') : null;
-        $minutes = $session->duration_seconds !== null ? (int) floor(((int) $session->duration_seconds) / 60) : 0;
+        $minutes = (int) floor($session->elapsedSeconds() / 60);
 
         return [
             'key' => "ws:{$session->id}",
@@ -345,6 +373,10 @@ class DayTimelineService
             'ids' => ['task_id' => null, 'workout_day_id' => $session->workout_day_id, 'session_id' => $session->id, 'time_entry_id' => null, 'daylog_id' => null],
             'moves_count' => 0,
             'is_ghost' => false,
+            'workout' => [
+                'exercises' => (int) ($session->exercise_logs_count ?? 0),
+                'sets' => (int) ($session->getAttribute('sets_total') ?? 0),
+            ],
         ];
     }
 

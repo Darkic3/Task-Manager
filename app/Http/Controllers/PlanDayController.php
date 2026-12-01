@@ -35,6 +35,8 @@ class PlanDayController extends Controller
             return $this->legacyDay($user, $day);
         }
 
+        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
+
         $timeline = app(\App\Services\DayTimelineService::class)->day($user, $day, [
             'gaps' => $request->boolean('gaps', true),
         ]);

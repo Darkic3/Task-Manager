@@ -10,6 +10,8 @@ $goal = $row['goal_class'] ?? null;
 $dot = ['aligned' => '#65a30d', 'neutral' => '#94a3b8', 'leak' => '#d9a441'][$goal] ?? null;
 $canDecide = $isPlan && in_array($row['state'] ?? '', ['pending', 'in_progress', 'partial'], true);
 $moves = (int) ($row['moves_count'] ?? 0);
+$isWorkout = $isPlan && !empty($row['ids']['workout_day_id']);
+$workout = $row['workout'] ?? null;
 @endphp
 
 @if($isRoutine)
@@ -24,6 +26,7 @@ $moves = (int) ($row['moves_count'] ?? 0);
         style="border-radius:10px;padding:10px 12px;display:flex;gap:9px;align-items:flex-start;background:{{ $isDone ? '#f0fdf4' : '#fff' }};border:1px {{ $isUnplanned ? 'dashed #c4b5fd' : 'solid '.($isDone ? '#bbf7d0' : '#e2e8f0') }};{{ $isGhost ? 'opacity:.72;' : '' }}{{ $compact ? 'padding-top:8px;padding-bottom:8px;' : '' }}">
         <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                @if($isWorkout)<span style="font-size:15px;">🏋️</span>@endif
                 @if($dot)<span title="{{ __($goal) }}" style="width:9px;height:9px;border-radius:50%;background:{{ $dot }};flex-shrink:0;"></span>@endif
                 <p style="margin:0;font-size:13.5px;font-weight:800;color:#0f172a;{{ $isDone ? 'text-decoration:line-through;' : '' }}">{{ $row['title'] }}</p>
                 @if($isDone)<span style="color:#15803d;font-weight:800;">✓</span>@endif
@@ -44,6 +47,9 @@ $moves = (int) ($row['moves_count'] ?? 0);
                 @endif
                 @if(!empty($row['quantity']))
                     <span style="font-size:10.5px;font-weight:700;color:#475569;background:#eef2f7;border-radius:12px;padding:2px 9px;">{{ $row['quantity'] }} {{ $row['quantity_unit'] }}</span>
+                @endif
+                @if(!empty($workout) && (($workout['exercises'] ?? 0) > 0 || ($workout['sets'] ?? 0) > 0))
+                    <span style="font-size:10.5px;font-weight:700;color:#0c4a6e;background:#e0f2fe;border-radius:12px;padding:2px 9px;">{{ app_num($workout['exercises']) }} {{ __('moves') }} · {{ app_num($workout['sets']) }} {{ __('sets') }}</span>
                 @endif
                 @if($isUnplanned)
                     <span style="font-size:10.5px;font-weight:800;color:#6d28d9;background:#ede9fe;border-radius:12px;padding:2px 9px;">{{ __('Unplanned') }}</span>
@@ -82,6 +88,20 @@ $moves = (int) ($row['moves_count'] ?? 0);
                     @endif
                 </div>
             @endif
+            @if($isWorkout)
+                <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+                    @if($row['state'] === 'completed')
+                        <span style="font-size:12px;font-weight:800;color:#15803d;">✓ {{ $hm(max($row['actual_minutes'], 1)) }} · {{ app_num($workout['exercises'] ?? 0) }} {{ __('moves') }} · {{ app_num($workout['sets'] ?? 0) }} {{ __('sets') }}</span>
+                    @elseif($row['state'] === 'in_progress' && !empty($row['ids']['session_id']))
+                        <a href="{{ route('workouts.sessions.show', $row['ids']['session_id']) }}" style="font-size:12.5px;font-weight:800;color:#fff;background:#059669;border-radius:8px;padding:7px 16px;text-decoration:none;">{{ __('Continue workout') }}</a>
+                    @else
+                        <a href="{{ route('workouts.days.show', $row['ids']['workout_day_id']) }}" style="font-size:12.5px;font-weight:800;color:#fff;background:#059669;border-radius:8px;padding:7px 16px;text-decoration:none;">{{ __('Start workout') }}</a>
+                    @endif
+                </div>
+                @if(empty($row['start']))
+                    <p style="font-size:11px;color:#94a3b8;margin:6px 0 0;">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:#059669;font-weight:700;">{{ __('Workout plans') }}</a></p>
+                @endif
+            @endif
             @if($isPlan && $canDecide)
                 <div data-time-form hidden style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:8px;">
                     <form data-json method="POST" action="{{ route('plans.items.move', $row['plan_item_id']) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -111,7 +131,7 @@ $moves = (int) ($row['moves_count'] ?? 0);
         </div>
         @if($isPlan)
             <div style="display:flex;gap:5px;flex-shrink:0;">
-                @unless($isDone)
+                @unless($isDone || $isWorkout)
                     <button type="button" data-action="done" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" title="{{ __('Done') }}" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#059669;font-size:14px;cursor:pointer;">✓</button>
                     <button type="button" data-action="timer" data-url="{{ route('plans.items.timer', $row['plan_item_id']) }}" title="{{ __('Start timer') }}" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:13px;cursor:pointer;">▶</button>
                 @endunless
@@ -125,7 +145,7 @@ $moves = (int) ($row['moves_count'] ?? 0);
             <span style="color:#e2e8f0;">·</span>
             <button type="button" data-action="carry" data-url="{{ route('plans.items.carry', $row['plan_item_id']) }}" style="font-size:11.5px;font-weight:700;color:#6d28d9;background:none;border:none;padding:2px 0;cursor:pointer;">{{ __('Tomorrow') }}</button>
             <span style="color:#e2e8f0;">·</span>
-            <button type="button" data-action="cancel-item" data-url="{{ route('plans.items.cancel', $row['plan_item_id']) }}" style="font-size:11.5px;font-weight:700;color:#b45309;background:none;border:none;padding:2px 0;cursor:pointer;">{{ __('Skip') }}</button>
+            <button type="button" data-action="cancel-item" data-url="{{ route('plans.items.cancel', $row['plan_item_id']) }}" style="font-size:11.5px;font-weight:700;color:#b45309;background:none;border:none;padding:2px 0;cursor:pointer;">{{ $isWorkout ? __('Not today — replace') : __('Skip') }}</button>
         </div>
     @endif
 @endif

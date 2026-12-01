@@ -457,6 +457,36 @@ class PlanItemController extends Controller
     public function destroy(Request $request, PlanItem $item)
     {
         $this->authorizeItem($item);
+
+        if ($item->workout_day_id !== null) {
+            // Workout blocks are never hard-deleted: cancelling keeps the
+            // history and stops ensureBlocks from regenerating the slot.
+            $reason = $request->input('reason');
+            DB::transaction(function () use ($item, $reason) {
+                $item->moves()->create([
+                    'from_date' => $item->date->toDateString(),
+                    'to_date' => $item->date->toDateString(),
+                    'from_period' => $item->period,
+                    'to_period' => $item->period,
+                    'from_time' => $item->start_time ? substr((string) $item->start_time, 0, 5) : null,
+                    'to_time' => $item->start_time ? substr((string) $item->start_time, 0, 5) : null,
+                    'from_zone_id' => $item->day_zone_id,
+                    'to_zone_id' => $item->day_zone_id,
+                    'move_type' => PlanMove::TYPE_CANCEL,
+                    'reason' => $reason,
+                ]);
+                $item->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
+            });
+
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => true, 'cancelled' => true]);
+            }
+
+            return redirect()
+                ->route('plans.week.index', ['weekStart' => $item->plan->week_start->toDateString()])
+                ->with('success', __('Workout block cancelled.'));
+        }
+
         $week = $item->plan->week_start->toDateString();
         // Deleting an allocation never deletes the task (FK is nullOnDelete
         // in the other direction). Linked time entries and day logs survive

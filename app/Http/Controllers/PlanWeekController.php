@@ -22,6 +22,11 @@ class PlanWeekController extends Controller
             return redirect()->route('plans.week.index');
         }
 
+        // Workout blocks for today..weekEnd (past days are skipped inside).
+        // Runs before the plan load so fresh blocks are already included.
+        $weekEnd = $week->copy()->addDays(6);
+        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $week, $weekEnd);
+
         $plan = WeeklyPlan::where('user_id', $user->id)
             ->whereDate('week_start', $week->toDateString())
             ->with([
@@ -33,7 +38,6 @@ class PlanWeekController extends Controller
             ->first();
 
         $items = $plan ? $plan->items : collect();
-        $weekEnd = $week->copy()->addDays(6);
         $currentWeek = WeeklyPlan::weekStartFor(today());
 
         // Seven day columns (Saturday → Friday).
