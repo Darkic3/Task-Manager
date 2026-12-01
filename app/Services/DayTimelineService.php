@@ -1,0 +1,645 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DayLog;
+use App\Models\DayZone;
+use App\Models\DayZoneOverride;
+use App\Models\PlanItem;
+use App\Models\Routine;
+use App\Models\TimeEntry;
+use App\Models\User;
+use App\Models\WorkoutSession;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * A2 read-only day/week timeline.
+ *
+ * Single source for A3/A6: one structured shape per day, built with a
+ * fixed number of queries (eager loads + group-by, never queries in loops).
+ * The legacy `period` string is only a zone fallback inside DayZoneService.
+ */
+class DayTimelineService
+{
+    public function __construct(private readonly DayZoneService $zones) {}
+
+    /**
+     * Structured timeline for one date.
+     *
+     * @param  array{ gaps?: bool }  $opts
+     */
+    public function day(User $user, Carbon $date, array $opts = []): array
+    {
+        $day = $date->copy()->startOfDay();
+        $bundle = $this->fetchRange($user, $day, $day->copy()->endOfDay());
+
+        return $this->buildDay($user, $day, $bundle, $opts);
+    }
+
+    /**
+     * Same shape for 7 days (Saturday..Friday) from ONE fetch round,
+     * not 7 × day(). Query count stays flat regardless of day count.
+     *
+     * @return array{week_start: string, days: array<string, array>}
+     */
+    public function week(User $user, Carbon $weekStart): array
+    {
+        $start = $weekStart->copy()->startOfDay();
+        $end = $start->copy()->addDays(6)->endOfDay();
+        $bundle = $this->fetchRange($user, $start, $end);
+
+        $days = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day = $start->copy()->addDays($i);
+            $days[$day->toDateString()] = $this->buildDay($user, $day, $bundle, []);
+        }
+
+        return ['week_start' => $start->toDateString(), 'days' => $days];
+    }
+
+    // ── Fetch (fixed query count per range) ──────────────────────────
+
+    /**
+     * @return array{items: Collection, entries: Collection, logs: Collection, sessions: Collection, routines: Collection, zones: Collection, overrides: Collection, pending: int}
+     */
+    private function fetchRange(User $user, Carbon $from, Carbon $to): array
+    {
+        $fromKey = $from->copy()->startOfDay()->toDateString();
+        $toKey = $to->copy()->startOfDay()->toDateString();
+
+        $items = PlanItem::forUser($user->id)
+            ->whereBetween('plan_items.date', [$fromKey, $toKey])
+            ->with(['task:id,user_id,project_id,title,status', 'task.project:id,name', 'timeEntries', 'dayLogs', 'zone:id,name', 'workoutDay:id,title'])
+            ->withCount('moves')
+            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
+            ->get();
+
+        $entries = TimeEntry::where('user_id', $user->id)
+            ->whereBetween('started_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
+            ->with(['task:id,user_id,project_id,title', 'task.project:id,name'])
+            ->orderBy('started_at')
+            ->get();
+
+        $logs = DayLog::where('user_id', $user->id)
+            ->where('kind', DayLog::KIND_ACTIVITY)
+            ->whereBetween('date', [$fromKey, $toKey])
+            ->get();
+
+        $sessions = WorkoutSession::where('user_id', $user->id)
+            ->whereBetween('workout_date', [$fromKey, $toKey])
+            ->with(['day:id,title'])
+            ->get();
+
+        $planner = app(RoutinePlannerService::class);
+        $routines = $planner->fetchRoutines($user);
+        $planner->preloadRoutineCompletions($user->id, $routines, $from->copy()->startOfDay(), $to->copy()->startOfDay());
+
+        $zones = DayZone::forUser($user->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $overrides = DayZoneOverride::forUser($user->id)->whereBetween('date', [$fromKey, $toKey])->get();
+
+        $pending = PlanItem::forUser($user->id)->unresolved()->count();
+
+        return compact('items', 'entries', 'logs', 'sessions', 'routines', 'zones', 'overrides', 'pending');
+    }
+
+    // ── Build one day from the prefetched bundle ─────────────────────
+
+    private function buildDay(User $user, Carbon $day, array $bundle, array $opts): array
+    {
+        $dayKey = $day->copy()->toDateString();
+        $tz = config('app.timezone', 'UTC');
+
+        $resolved = $this->resolvedFromPrefetch($bundle['zones'], $bundle['overrides'], $day);
+
+        $items = $bundle['items']->where(fn ($i) => $i->date?->toDateString() === $dayKey)->values();
+        $entries = $bundle['entries']->filter(fn ($e) => $this->inAppTz($e->started_at, $tz)->toDateString() === $dayKey)->values();
+        $logs = $bundle['logs']->where(fn ($l) => $l->date?->toDateString() === $dayKey)->values();
+        $sessions = $bundle['sessions']->filter(fn ($s) => ($s->workout_date instanceof Carbon ? $s->workout_date->toDateString() : substr((string) $s->workout_date, 0, 10)) === $dayKey)->values();
+
+        // Index linked actuals by plan item (dedupe: linked rows never stand alone).
+        $entriesByItem = $entries->where(fn ($e) => $e->plan_item_id !== null)->groupBy('plan_item_id');
+        $logsByItem = $logs->where(fn ($l) => $l->plan_item_id !== null)->groupBy('plan_item_id');
+        $freeEntries = $entries->where(fn ($e) => $e->plan_item_id === null)->values();
+        $logTimeEntryIds = $logs->where(fn ($l) => $l->time_entry_id !== null)->pluck('time_entry_id')->flip();
+        $freeLogs = $logs->where(fn ($l) => $l->plan_item_id === null && $l->time_entry_id === null)->values();
+
+        $sessionsByDay = $sessions->keyBy('workout_day_id');
+        $usedSessionIds = [];
+
+        $rows = [];
+        foreach ($items as $item) {
+            $rows[] = $this->planRow($item, $entriesByItem->get($item->id, collect()), $logsByItem->get($item->id, collect()), $sessionsByDay, $usedSessionIds, $resolved, $tz);
+        }
+
+        foreach ($freeEntries as $entry) {
+            $rows[] = $this->timeRow($entry, $tz, $resolved);
+        }
+        foreach ($freeLogs as $log) {
+            $rows[] = $this->dayLogRow($log, $resolved);
+        }
+        foreach ($sessions as $session) {
+            if (in_array($session->id, $usedSessionIds, true)) {
+                continue;
+            }
+            $rows[] = $this->standaloneWorkoutRow($session, $tz, $resolved);
+        }
+        foreach ($this->timedRoutineRows($bundle['routines'], $day, $resolved) as $row) {
+            $rows[] = $row;
+        }
+
+        return $this->assemble($user, $day, $resolved, $rows, (int) $bundle['pending'], $opts);
+    }
+
+    // ── Row builders (fixed shape) ───────────────────────────────────
+
+    private function planRow(PlanItem $item, Collection $entries, Collection $logs, Collection $sessionsByDay, array &$usedSessionIds, array $resolved, string $tz): array
+    {
+        $state = $this->planState($item);
+
+        $actualSeconds = 0;
+        $actualStart = null;
+        $actualEnd = null;
+        $pages = 0.0;
+        foreach ($entries as $entry) {
+            $seconds = $entry->status === TimeEntry::STATUS_STOPPED
+                ? (int) ($entry->duration_seconds ?? 0)
+                : $entry->elapsedSeconds();
+            $actualSeconds += $seconds;
+            $s = $this->inAppTz($entry->started_at, $tz);
+            $e = $entry->ended_at ? $this->inAppTz($entry->ended_at, $tz) : null;
+            if ($actualStart === null || $s->lt($actualStart)) {
+                $actualStart = $s->copy();
+            }
+            if ($e !== null && ($actualEnd === null || $e->gt($actualEnd))) {
+                $actualEnd = $e->copy();
+            }
+            $pages += max(0.0, (float) ($entry->pages_read ?? 0));
+        }
+
+        $logSeconds = 0;
+        $quantity = 0.0;
+        $unit = null;
+        $goalClass = null;
+        foreach ($logs as $log) {
+            // A log anchored to a time entry is display-only here: the
+            // TimeEntry is the duration reference, never double-counted.
+            if ($log->time_entry_id !== null) {
+                $goalClass ??= $log->goal_class;
+                continue;
+            }
+            $logSeconds += (int) ($log->duration_seconds ?? 0);
+            if ($log->amount !== null) {
+                if (in_array($log->amount_unit, ['minute', 'hour'], true)) {
+                    $logSeconds += $log->amount_unit === 'hour' ? (int) round((float) $log->amount * 3600) : (int) round((float) $log->amount * 60);
+                } else {
+                    $quantity += (float) $log->amount;
+                    $unit ??= $log->amount_unit;
+                }
+            }
+            $goalClass ??= $log->goal_class;
+        }
+        $actualMinutes = (int) floor(($actualSeconds + $logSeconds) / 60);
+
+        // Workout merge: same workout_day on this date folds into this block.
+        $sessionId = null;
+        if ($item->workout_day_id !== null && $sessionsByDay->has($item->workout_day_id)) {
+            $session = $sessionsByDay->get($item->workout_day_id);
+            $usedSessionIds[] = $session->id;
+            $sessionId = $session->id;
+            $state = $this->sessionState($session);
+            if ($session->started_at) {
+                $actualStart = $this->inAppTz($session->started_at, $tz);
+            }
+            if ($session->ended_at) {
+                $actualEnd = $this->inAppTz($session->ended_at, $tz);
+            }
+            $sessionMinutes = $session->duration_seconds !== null
+                ? (int) floor(((int) $session->duration_seconds) / 60)
+                : ($session->started_at && $session->ended_at ? (int) floor($session->started_at->diffInSeconds($session->ended_at) / 60) : 0);
+            $actualMinutes = max($actualMinutes, $sessionMinutes);
+        }
+
+        $start = $this->clock($item->start_time);
+        $end = $this->clock($item->end_time);
+
+        return [
+            'key' => "plan:{$item->id}",
+            'source' => 'plan',
+            'origin' => 'planned',
+            'state' => $state,
+            'title' => $item->task?->title ?? $item->title ?? __('Workout'),
+            'subtitle' => $item->task?->project?->name,
+            'start' => $start,
+            'end' => $end,
+            'planned_minutes' => (int) ($item->expected_minutes ?? 0),
+            'actual_minutes' => $actualMinutes,
+            'actual_start' => $actualStart?->format('H:i'),
+            'actual_end' => $actualEnd?->format('H:i'),
+            'pages' => round($pages, 1),
+            'quantity' => $quantity > 0 ? round($quantity, 2) : null,
+            'quantity_unit' => $unit,
+            'zone_id' => $this->zones->zoneFor($item, $resolved)?->id,
+            'goal_class' => $goalClass,
+            'plan_item_id' => $item->id,
+            'ids' => ['task_id' => $item->task_id, 'workout_day_id' => $item->workout_day_id, 'session_id' => $sessionId, 'time_entry_id' => null, 'daylog_id' => null],
+            'moves_count' => (int) ($item->moves_count ?? 0),
+            'is_ghost' => $this->isGhost($start, $end, $actualStart?->format('H:i'), $actualEnd?->format('H:i')),
+        ];
+    }
+
+    private function timeRow(TimeEntry $entry, string $tz, array $resolved): array
+    {
+        $s = $this->inAppTz($entry->started_at, $tz);
+        $e = $entry->ended_at ? $this->inAppTz($entry->ended_at, $tz) : null;
+        $seconds = $entry->status === TimeEntry::STATUS_STOPPED ? (int) ($entry->duration_seconds ?? 0) : $entry->elapsedSeconds();
+
+        return [
+            'key' => "te:{$entry->id}",
+            'source' => 'time',
+            'origin' => 'unplanned',
+            'state' => $entry->status === TimeEntry::STATUS_STOPPED ? 'completed' : 'in_progress',
+            'title' => $entry->description ?: ($entry->task?->title ?? __('Time entry')),
+            'subtitle' => $entry->task?->project?->name,
+            'start' => $s->format('H:i'),
+            'end' => $e?->format('H:i'),
+            'planned_minutes' => 0,
+            'actual_minutes' => (int) floor($seconds / 60),
+            'actual_start' => $s->format('H:i'),
+            'actual_end' => $e?->format('H:i'),
+            'pages' => round(max(0.0, (float) ($entry->pages_read ?? 0)), 1),
+            'quantity' => null,
+            'quantity_unit' => null,
+            'zone_id' => $this->clockZoneId($s->format('H:i'), $resolved),
+            'goal_class' => null,
+            'plan_item_id' => null,
+            'ids' => ['task_id' => $entry->task_id, 'workout_day_id' => null, 'session_id' => null, 'time_entry_id' => $entry->id, 'daylog_id' => null],
+            'moves_count' => 0,
+            'is_ghost' => false,
+        ];
+    }
+
+    private function dayLogRow(DayLog $log, array $resolved): array
+    {
+        $seconds = (int) ($log->duration_seconds ?? 0);
+        $quantity = 0.0;
+        $unit = $log->amount_unit;
+        if ($log->amount !== null) {
+            if (in_array($log->amount_unit, ['minute', 'hour'], true)) {
+                $seconds += $log->amount_unit === 'hour' ? (int) round((float) $log->amount * 3600) : (int) round((float) $log->amount * 60);
+            } else {
+                $quantity = (float) $log->amount;
+            }
+        }
+
+        return [
+            'key' => "dl:{$log->id}",
+            'source' => 'daylog',
+            'origin' => 'unplanned',
+            'state' => 'completed',
+            'title' => $log->title,
+            'subtitle' => null,
+            'start' => $this->clock($log->start_time),
+            'end' => $this->clock($log->end_time),
+            'planned_minutes' => 0,
+            'actual_minutes' => (int) floor($seconds / 60),
+            'actual_start' => $this->clock($log->start_time),
+            'actual_end' => $this->clock($log->end_time),
+            'pages' => 0.0,
+            'quantity' => $quantity > 0 ? round($quantity, 2) : null,
+            'quantity_unit' => $unit,
+            'zone_id' => $this->zones->zoneFor($log, $resolved)?->id,
+            'goal_class' => $log->goal_class,
+            'plan_item_id' => null,
+            'ids' => ['task_id' => null, 'workout_day_id' => null, 'session_id' => null, 'time_entry_id' => null, 'daylog_id' => $log->id],
+            'moves_count' => 0,
+            'is_ghost' => false,
+        ];
+    }
+
+    private function standaloneWorkoutRow(WorkoutSession $session, string $tz, array $resolved): array
+    {
+        $s = $session->started_at ? $this->inAppTz($session->started_at, $tz)->format('H:i') : null;
+        $e = $session->ended_at ? $this->inAppTz($session->ended_at, $tz)->format('H:i') : null;
+        $minutes = $session->duration_seconds !== null ? (int) floor(((int) $session->duration_seconds) / 60) : 0;
+
+        return [
+            'key' => "ws:{$session->id}",
+            'source' => 'workout',
+            'origin' => 'unplanned',
+            'state' => $this->sessionState($session),
+            'title' => $session->displayDayTitle(),
+            'subtitle' => $session->displayPlanTitle(),
+            'start' => $s,
+            'end' => $e,
+            'planned_minutes' => 0,
+            'actual_minutes' => $minutes,
+            'actual_start' => $s,
+            'actual_end' => $e,
+            'pages' => 0.0,
+            'quantity' => null,
+            'quantity_unit' => null,
+            'zone_id' => $s !== null ? $this->clockZoneId($s, $resolved) : null,
+            'goal_class' => null,
+            'plan_item_id' => null,
+            'ids' => ['task_id' => null, 'workout_day_id' => $session->workout_day_id, 'session_id' => $session->id, 'time_entry_id' => null, 'daylog_id' => null],
+            'moves_count' => 0,
+            'is_ghost' => false,
+        ];
+    }
+
+    /**
+     * Read-only info rows for routines with exact clock times.
+     * Uses the preloaded `completions` relation (no queries in loop).
+     *
+     * @return array<int, array>
+     */
+    private function timedRoutineRows(Collection $routines, Carbon $day, array $resolved): array
+    {
+        $rows = [];
+        foreach ($routines as $routine) {
+            if (empty($routine->start_time) || empty($routine->end_time)) {
+                continue; // timeless routines never appear
+            }
+            if (! $routine->occursOn($day)) {
+                continue;
+            }
+            $start = $this->clock($routine->start_time);
+            $end = $this->clock($routine->end_time);
+            $rows[] = [
+                'key' => "rt:{$routine->id}",
+                'source' => 'routine',
+                'origin' => 'planned',
+                'state' => $routine->completedOn($day) ? 'completed' : 'pending',
+                'title' => $routine->title,
+                'subtitle' => null,
+                'start' => $start,
+                'end' => $end,
+                'planned_minutes' => 0,
+                'actual_minutes' => 0,
+                'actual_start' => null,
+                'actual_end' => null,
+                'pages' => 0.0,
+                'quantity' => null,
+                'quantity_unit' => null,
+                'zone_id' => $start !== null ? $this->clockZoneId($start, $resolved) : null,
+                'goal_class' => null,
+                'plan_item_id' => null,
+                'ids' => ['task_id' => null, 'workout_day_id' => null, 'session_id' => null, 'time_entry_id' => null, 'daylog_id' => null],
+                'moves_count' => 0,
+                'is_ghost' => false,
+            ];
+        }
+
+        return $rows;
+    }
+
+    // ── Zones + summary ──────────────────────────────────────────────
+
+    private function assemble(User $user, Carbon $day, array $resolved, array $rows, int $pendingPastCount, array $opts): array
+    {
+        $byZone = [];
+        foreach ($resolved as $row) {
+            $zone = $row['zone'];
+            $byZone[$zone->id] = [
+                'zone' => ['id' => $zone->id, 'name' => $row['name'], 'kind' => $zone->kind, 'start_time' => $row['start_time'], 'end_time' => $row['end_time'], 'capacity_minutes' => $zone->capacity_minutes ?? $this->spanMinutes($row['start_time'], $row['end_time'])],
+                'rows' => [],
+            ];
+        }
+
+        $unzoned = [];
+        foreach ($rows as $row) {
+            if ($row['zone_id'] !== null && isset($byZone[$row['zone_id']])) {
+                $byZone[$row['zone_id']]['rows'][] = $row;
+            } else {
+                $unzoned[] = $row;
+            }
+        }
+
+        $withGaps = ($opts['gaps'] ?? true) && $this->gapsAllowed($day);
+        $zoneOut = [];
+        foreach ($byZone as $zid => $bucket) {
+            $planned = array_sum(array_column($bucket['rows'], 'planned_minutes'));
+            $actual = array_sum(array_column($bucket['rows'], 'actual_minutes'));
+            $zoneOut[] = $bucket['zone'] + [
+                'rows' => $bucket['rows'],
+                'planned_minutes' => $planned,
+                'actual_minutes' => $actual,
+                'item_count' => count($bucket['rows']),
+                'unplanned_minutes' => array_sum(array_map(fn ($r) => $r['origin'] === 'unplanned' ? $r['actual_minutes'] : 0, $bucket['rows'])),
+                'gaps' => $withGaps && ($bucket['zone']['kind'] ?? null) !== 'fixed'
+                    ? $this->gaps($bucket['zone'], $bucket['rows'], $day)
+                    : [],
+            ];
+        }
+
+        $planned = array_sum(array_column($rows, 'planned_minutes'));
+        $byGoal = ['aligned' => 0, 'neutral' => 0, 'leak' => 0, 'unclassified' => 0];
+        $done = 0;
+        $unplanned = 0;
+        foreach ($rows as $row) {
+            $byGoal[$row['goal_class'] ?? 'unclassified'] = ($byGoal[$row['goal_class'] ?? 'unclassified'] ?? 0) + $row['actual_minutes'];
+            if ($row['state'] === 'completed') {
+                $done += $row['actual_minutes'];
+            }
+            if ($row['origin'] === 'unplanned') {
+                $unplanned += $row['actual_minutes'];
+            }
+        }
+
+        return [
+            'date' => $day->toDateString(),
+            'zones' => $zoneOut,
+            'unzoned' => $unzoned,
+            'summary' => [
+                'planned_minutes' => $planned,
+                'done_minutes' => $done,
+                'unplanned_minutes' => $unplanned,
+                'by_goal_class' => $byGoal,
+            ],
+            'pending_past_count' => $pendingPastCount,
+        ];
+    }
+
+    /**
+     * Free sub-intervals (≥20min) with no clocked row inside a zone.
+     * Today is clipped at now; future days return none.
+     *
+     * @return array<int, array{start: string, end: string, minutes: int}>
+     */
+    private function gaps(array $zone, array $rows, Carbon $day): array
+    {
+        if ($zone['start_time'] === null || $zone['end_time'] === null) {
+            return [];
+        }
+        $cursor = $this->minutes($zone['start_time']);
+        $end = $this->minutes($zone['end_time']);
+        if ($end <= $cursor) {
+            return [];
+        }
+
+        if ($day->isSameDay(now())) {
+            $now = (int) now()->format('H') * 60 + (int) now()->format('i');
+            $end = min($end, $now);
+        }
+
+        $busy = [];
+        foreach ($rows as $row) {
+            foreach ([[$row['start'], $row['end']], [$row['actual_start'], $row['actual_end']]] as [$s, $e]) {
+                if ($s === null || $e === null) {
+                    continue;
+                }
+                $a = max($cursor, min($this->minutes($s), $end));
+                $b = max($cursor, min($this->minutes($e), $end));
+                if ($b > $a) {
+                    $busy[] = [$a, $b];
+                }
+            }
+        }
+        usort($busy, fn ($a, $b) => $a[0] <=> $b[0]);
+
+        $merged = [];
+        foreach ($busy as [$a, $b]) {
+            if ($merged && $a <= $merged[count($merged) - 1][1]) {
+                $merged[count($merged) - 1][1] = max($merged[count($merged) - 1][1], $b);
+            } else {
+                $merged[] = [$a, $b];
+            }
+        }
+
+        $gaps = [];
+        $pos = $cursor;
+        foreach (array_merge($merged, [[$end, $end]]) as [$a, $b]) {
+            if ($a - $pos >= 20) {
+                $gaps[] = ['start' => $this->hm($pos), 'end' => $this->hm($a), 'minutes' => $a - $pos];
+            }
+            $pos = max($pos, $b);
+        }
+
+        return $gaps;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────
+
+    /**
+     * Zones + that date's overrides from the prefetched collections (no queries).
+     */
+    private function resolvedFromPrefetch(Collection $zones, Collection $overrides, Carbon $day): array
+    {
+        $dayKey = $day->toDateString();
+        $byZone = $overrides->filter(fn ($o) => ($o->date instanceof Carbon ? $o->date->toDateString() : substr((string) $o->date, 0, 10)) === $dayKey)->keyBy('day_zone_id');
+
+        $resolved = [];
+        foreach ($zones as $zone) {
+            if (! $zone->applicableOn($day)) {
+                continue;
+            }
+            $override = $byZone->get($zone->id);
+            if ($override && $override->is_hidden) {
+                continue;
+            }
+            $resolved[] = [
+                'zone' => $zone,
+                'name' => $override?->name ?? $zone->name,
+                'start_time' => $this->clock($override?->start_time ?? $zone->start_time),
+                'end_time' => $this->clock($override?->end_time ?? $zone->end_time),
+                'is_hidden' => false,
+            ];
+        }
+        usort($resolved, fn ($a, $b) => strcmp((string) $a['start_time'], (string) $b['start_time']));
+
+        return array_values($resolved);
+    }
+
+    private function planState(PlanItem $item): string
+    {
+        return match ($item->decision_status) {
+            PlanItem::DECISION_CANCELLED => 'cancelled',
+            PlanItem::DECISION_BACKLOG => 'backlog',
+            PlanItem::DECISION_CARRIED => 'carried',
+            default => match ($item->executionState()['key']) {
+                'completed' => 'completed',
+                'in_progress' => 'in_progress',
+                'partial' => 'partial',
+                default => 'pending',
+            },
+        };
+    }
+
+    private function sessionState(WorkoutSession $session): string
+    {
+        return match ($session->status) {
+            WorkoutSession::COMPLETED => 'completed',
+            WorkoutSession::SKIPPED => 'cancelled',
+            default => 'in_progress',
+        };
+    }
+
+    private function isGhost(?string $plannedStart, ?string $plannedEnd, ?string $actualStart, ?string $actualEnd): bool
+    {
+        if ($plannedStart === null || $plannedEnd === null || $actualStart === null || $actualEnd === null) {
+            return false;
+        }
+        // No overlap at all → ghost.
+        if ($actualEnd <= $plannedStart || $actualStart >= $plannedEnd) {
+            return true;
+        }
+        // Same slot but started >30min off → ghost.
+        return abs($this->minutes($actualStart) - $this->minutes($plannedStart)) > 30;
+    }
+
+    private function clockZoneId(string $clock, array $resolved): ?int
+    {
+        foreach ($resolved as $row) {
+            if ($row['start_time'] !== null && $row['end_time'] !== null
+                && $clock >= $row['start_time'] && $clock < $row['end_time']) {
+                return $row['zone']->id;
+            }
+        }
+
+        return null;
+    }
+
+    private function gapsAllowed(Carbon $day): bool
+    {
+        return ! $day->copy()->startOfDay()->gt(today()->startOfDay());
+    }
+
+    private function spanMinutes(?string $start, ?string $end): ?int
+    {
+        if ($start === null || $end === null) {
+            return null;
+        }
+        $span = $this->minutes($end) - $this->minutes($start);
+
+        return $span > 0 ? $span : null;
+    }
+
+    private function minutes(string $hm): int
+    {
+        return ((int) substr($hm, 0, 2)) * 60 + ((int) substr($hm, 3, 2));
+    }
+
+    private function hm(int $minutes): string
+    {
+        return sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+    }
+
+    private function clock(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('H:i');
+        }
+        $text = trim((string) $value);
+
+        return strlen($text) >= 5 ? substr($text, 0, 5) : $text;
+    }
+
+    private function inAppTz(mixed $value, string $tz): Carbon
+    {
+        return $value instanceof Carbon ? $value->copy()->timezone($tz) : Carbon::parse($value)->timezone($tz);
+    }
+}
