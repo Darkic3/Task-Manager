@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DayZone;
 use App\Models\WeeklyPlan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class PlanWeekController extends Controller
         }
 
         // Workout blocks for today..weekEnd (past days are skipped inside).
-        // Runs before the plan load so fresh blocks are already included.
+        // Runs before the loads so fresh blocks are already included.
         $weekEnd = $week->copy()->addDays(6);
         app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $week, $weekEnd);
 
@@ -61,7 +62,7 @@ class PlanWeekController extends Controller
         // visible here until the user decides, independently of this board.
         $pendingPastCount = \App\Models\PlanItem::forUser($user->id)->unresolved()->count();
 
-        return view('plans.week.index', [
+        $shared = [
             'week' => $week,
             'weekEnd' => $weekEnd,
             'weekLabel' => app()->getLocale() === 'fa'
@@ -77,6 +78,15 @@ class PlanWeekController extends Controller
             'pendingPastCount' => $pendingPastCount,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
-        ]);
+        ];
+
+        // A6 grid: one week() fetch + the zone template (both fixed count).
+        $shared['timelineWeek'] = app(\App\Services\DayTimelineService::class)->week($user, $week);
+        $shared['zoneTemplate'] = DayZone::forUser($user->id)
+            ->where('is_active', true)
+            ->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name', 'kind', 'color', 'icon', 'start_time', 'end_time', 'capacity_minutes', 'legacy_period']);
+
+        return view('plans.week.timeline', $shared);
     }
 }

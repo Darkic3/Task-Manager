@@ -83,7 +83,7 @@ $s = $timeline['summary'];
     @endforelse
 
     @if(count($timeline['unzoned']))
-        <section data-zone-drop="" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px dashed #c4b5fd;border-radius:14px;margin-bottom:12px;overflow:hidden;">
+        <section id="zone-none" data-zone-drop="" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px dashed #c4b5fd;border-radius:14px;margin-bottom:12px;overflow:hidden;">
             <div style="padding:8px 14px;font-size:12.5px;font-weight:800;color:#6d28d9;">{{ __('No zone') }}</div>
             <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
                 <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">

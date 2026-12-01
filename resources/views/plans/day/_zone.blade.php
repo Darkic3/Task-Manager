@@ -7,7 +7,7 @@ $cap = $zone['capacity_minutes'];
 $pct = ($cap && $cap > 0) ? min(100, (int) round($zone['planned_minutes'] / $cap * 100)) : null;
 $isFixed = ($zone['kind'] ?? null) === 'fixed';
 @endphp
-<section data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
+<section id="zone-{{ $zone['id'] }}" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
     <div style="background:{{ $tint }};border-bottom:1px solid {{ $border }};padding:10px 14px;{{ $isFixed ? 'padding-top:8px;padding-bottom:8px;' : '' }}">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="font-size:13.5px;color:#0f172a;">{{ $zone['name'] }}</strong>
