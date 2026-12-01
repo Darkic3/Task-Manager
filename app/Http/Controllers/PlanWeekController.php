@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DayZone;
 use App\Models\WeeklyPlan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -80,13 +79,9 @@ class PlanWeekController extends Controller
             'periodOrder' => $this->planPeriodOrder(),
         ];
 
-        // A6 grid: one week() fetch + the zone template (both fixed count).
+        // A6: week() powers the per-day workout block (state from sessions).
         $shared['timelineWeek'] = app(\App\Services\DayTimelineService::class)->week($user, $week);
-        $shared['zoneTemplate'] = DayZone::forUser($user->id)
-            ->where('is_active', true)
-            ->orderBy('sort_order')->orderBy('id')
-            ->get(['id', 'name', 'kind', 'color', 'icon', 'start_time', 'end_time', 'capacity_minutes', 'legacy_period']);
 
-        return view('plans.week.timeline', $shared);
+        return view('plans.week.index', $shared);
     }
 }
