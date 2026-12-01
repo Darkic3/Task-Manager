@@ -2,6 +2,8 @@
 
 @section('title', __('Weekly Planning'))
 
+@include('plans._ui')
+
 @push('styles')
 <style>
 .main-content { padding: 18px 20px 60px; background: #f8fafc; min-height: 100vh; }
@@ -98,36 +100,6 @@
     color: #94a3b8; margin: 2px 2px 5px;
 }
 .pw-group-lbl i { font-size: 12px; }
-
-/* ── Workout block (own section of the day) ── */
-.pw-workout {
-    background: linear-gradient(135deg, #f0fdf4, #ecfeff);
-    border: 1.5px solid #6ee7b7; border-radius: 12px;
-    padding: 9px 11px; margin-bottom: 2px;
-}
-.pw-workout-head {
-    display: flex; align-items: center; gap: 7px;
-    font-size: 12.5px; font-weight: 800; color: #065f46; margin-bottom: 6px;
-}
-.pw-workout-head .open-day {
-    margin-inline-start: auto; font-size: 11px; font-weight: 700; color: #059669; text-decoration: none;
-    border: 1px solid #a7f3d0; border-radius: 8px; padding: 2px 10px; background: #fff;
-}
-.pw-workout-row {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    font-size: 12.5px; color: #0f172a;
-}
-.pw-workout-row .t { font-weight: 800; }
-.pw-workout-row .slot { color: #047857; font-weight: 700; font-size: 11.5px; }
-.pw-workout-row .st-done { color: #15803d; font-weight: 800; }
-.pw-workout-row .st-prog { color: #1d4ed8; font-weight: 800; }
-.pw-workout-row .st-cancel { color: #94a3b8; font-weight: 700; }
-.pw-workout-sets { font-size: 11px; font-weight: 700; color: #0c4a6e; background: #e0f2fe; border-radius: 12px; padding: 2px 9px; }
-.pw-workout-go {
-    display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; color: #fff;
-    background: #059669; border-radius: 8px; padding: 6px 14px; text-decoration: none;
-}
-.pw-workout-go:hover { color: #fff; filter: brightness(1.07); }
 .pw-drop {
     display: flex; flex-direction: column; gap: 6px; min-height: 34px;
     border-radius: 9px; padding: 3px; transition: background .12s, outline .12s;
@@ -172,6 +144,18 @@
 }
 .pw-mini-btn:hover { border-color: #059669; color: #059669; }
 .pw-mini-btn.danger:hover { border-color: #fca5a5; color: #dc2626; }
+.pw-mini-btn:focus-visible, .pw-add-btn:focus-visible, .pw-day-toggle:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+.pw-day-toggle { display: none; margin-inline-start: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; width: 40px; height: 40px; font-size: 15px; color: #475569; cursor: pointer; flex-shrink: 0; }
+
+/* ── Mobile: single column accordion, today open ── */
+@media (max-width: 720px) {
+    .pw-board { display: flex; flex-direction: column; overflow-x: visible; }
+    .pw-day { min-width: 0; max-height: none; }
+    .pw-day-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .pw-day.is-collapsed .pw-day-body, .pw-day.is-collapsed .pw-day-foot { display: none; }
+    .pw-day.is-collapsed .pw-day-toggle i { transform: rotate(-90deg); }
+    .pw-day-toggle i { transition: transform .15s ease; display: inline-flex; }
+}
 
 /* ── Empty plan ── */
 .pe-empty {
@@ -330,6 +314,7 @@
                             <div class="pw-day-date">{{ app()->getLocale() === 'fa' ? app_date($day['date']) : $day['date']->format('M j') }}</div>
                         </div>
                         <span class="pw-day-count" data-day-count>{{ app_num($day['items']->count()) }}</span>
+                        <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pw-day-body">
                         {{-- Workout: its own block of the day (state comes from the session) --}}
@@ -341,11 +326,8 @@
                                 ->values();
                         @endphp
                         @if($wrows->count())
-                            <section class="pw-workout">
-                                <div class="pw-workout-head">
-                                    <span>🏋️ {{ __('Workout') }}</span>
-                                    <a class="open-day" href="{{ route('plans.day.index', ['date' => $day['date']->toDateString()]) }}">{{ __('Open day') }}</a>
-                                </div>
+                            <section class="pl-wstrip" aria-label="{{ __('Workout') }}">
+                                <span aria-hidden="true">🏋️</span>
                                 @foreach($wrows as $wr)
                                     @php
                                         $wid = $wr['ids']['workout_day_id'] ?? null;
@@ -355,28 +337,26 @@
                                             ? route('workouts.sessions.show', $wsid)
                                             : ($wid ? route('workouts.days.show', $wid) : null);
                                     @endphp
-                                    <div class="pw-workout-row">
-                                        <span class="t">{{ $wr['title'] }}</span>
-                                        @if(!empty($wr['start']) && !empty($wr['end']))
-                                            <span class="slot">{{ $wr['start'] }}–{{ $wr['end'] }}</span>
-                                        @endif
-                                        @if(($wr['actual_minutes'] ?? 0) > 0)
-                                            <span class="slot">{{ sprintf('%d:%02d', intdiv($wr['actual_minutes'], 60), $wr['actual_minutes'] % 60) }}</span>
-                                        @endif
-                                        @if(!empty($wr['workout']) && (($wr['workout']['exercises'] ?? 0) > 0 || ($wr['workout']['sets'] ?? 0) > 0))
-                                            <span class="pw-workout-sets">{{ app_num($wr['workout']['exercises']) }} {{ __('moves') }} · {{ app_num($wr['workout']['sets']) }} {{ __('sets') }}</span>
-                                        @endif
-                                        @if($wstate === 'completed')
-                                            <span class="st-done">✓ {{ __('Done') }}</span>
-                                        @elseif($wstate === 'in_progress')
-                                            <span class="st-prog">● {{ __('In progress') }}</span>
-                                        @elseif($wstate === 'cancelled')
-                                            <span class="st-cancel">{{ __('Skipped') }}</span>
-                                        @endif
-                                        @if($wgo && $wstate !== 'completed' && $wstate !== 'cancelled')
-                                            <a class="pw-workout-go" href="{{ $wgo }}">{{ $wstate === 'in_progress' ? __('Continue') : __('Start') }}</a>
-                                        @endif
-                                    </div>
+                                    <span class="t">{{ $wr['title'] }}</span>
+                                    @if(!empty($wr['start']) && !empty($wr['end']))
+                                        <span class="s pl-tnum">{{ $wr['start'] }}–{{ $wr['end'] }}</span>
+                                    @endif
+                                    @if(($wr['actual_minutes'] ?? 0) > 0)
+                                        <span class="s pl-tnum">{{ sprintf('%d:%02d', intdiv($wr['actual_minutes'], 60), $wr['actual_minutes'] % 60) }}</span>
+                                    @endif
+                                    @if(!empty($wr['workout']) && (($wr['workout']['exercises'] ?? 0) > 0 || ($wr['workout']['sets'] ?? 0) > 0))
+                                        <span class="s">{{ app_num($wr['workout']['exercises']) }} {{ __('moves') }} · {{ app_num($wr['workout']['sets']) }} {{ __('sets') }}</span>
+                                    @endif
+                                    @if($wstate === 'completed')
+                                        <span class="st-done">✓ {{ __('Done') }}</span>
+                                    @elseif($wstate === 'in_progress')
+                                        <span class="st-prog">● {{ __('In progress') }}</span>
+                                    @elseif($wstate === 'cancelled')
+                                        <span style="color:var(--pl-faint);font-weight:700;">{{ __('Skipped') }}</span>
+                                    @endif
+                                    @if($wgo && $wstate !== 'completed' && $wstate !== 'cancelled')
+                                        <a class="open" href="{{ $wgo }}">{{ $wstate === 'in_progress' ? __('Continue') : __('Start') }}</a>
+                                    @endif
                                 @endforeach
                             </section>
                         @endif
@@ -522,6 +502,23 @@
 document.addEventListener('DOMContentLoaded', function () {
     var board = document.getElementById('pwBoard');
     if (!board) return;
+
+    /* mobile accordion: today starts open, other days collapsed */
+    board.querySelectorAll('.pw-day').forEach(function (sec) {
+        var btn = sec.querySelector('[data-day-toggle]');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            var collapsed = sec.classList.toggle('is-collapsed');
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+    });
+    if (window.innerWidth <= 720) {
+        board.querySelectorAll('.pw-day:not(.is-today)').forEach(function (sec) {
+            sec.classList.add('is-collapsed');
+            var btn = sec.querySelector('[data-day-toggle]');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+    }
 
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var searchUrl = @json(route('plans.tasks.search'));

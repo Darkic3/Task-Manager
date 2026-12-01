@@ -61,7 +61,7 @@ class WeekTimelineTest extends TestCase
 
         $html = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('pw-workout', $html);
+        $this->assertStringContainsString('pl-wstrip', $html);
         $this->assertStringContainsString('Legs', $html);
         $this->assertStringContainsString(route('workouts.days.show', $day), $html);
         // The allocation row itself stays in the board too.

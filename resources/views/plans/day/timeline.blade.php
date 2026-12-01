@@ -2,90 +2,59 @@
 
 @section('title', __('Daily Timeline'))
 
-@push('styles')
-<style>
-.tl-wrap{padding:16px 14px 70px;background:#f8fafc;min-height:100vh}
-.tl-inner{max-width:760px;margin:0 auto}
-.tl-hero{background:linear-gradient(135deg,#059669 0%,#0d9488 55%,#0891b2 100%);border-radius:16px;padding:18px 20px;margin-bottom:12px;color:#fff;box-shadow:0 8px 20px rgba(5,150,105,.25)}
-.tl-hero h1{font-size:19px;font-weight:800;margin:0}
-.tl-hero .sub{font-size:12px;opacity:.9;margin:2px 0 0}
-.tl-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:8px 12px}
-.tl-nav .date{font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px}
-.tl-badge{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:#fef08a;color:#713f12;border-radius:20px;padding:3px 12px}
-.tl-glass{padding:6px 13px;border-radius:8px;font-size:12px;font-weight:700;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);white-space:nowrap}
-.tl-glass:hover{background:rgba(255,255,255,.28);color:#fff}
-.tl-glass.solid{background:#fff;color:#047857;border-color:#fff}
-.tl-date-input{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:8px;color:#fff;font-size:12px;padding:6px 10px;color-scheme:dark}
-.tl-links{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
-.tl-link{font-size:12px;font-weight:700;color:#059669;text-decoration:none;border:1px solid #d1e7dd;background:#fff;border-radius:9px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
-.tl-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#92400e;font-weight:600}
-.tl-banner a{margin-inline-start:auto;font-weight:800;color:#b45309;text-decoration:none;border:1px solid #fcd34d;border-radius:8px;padding:5px 12px;background:#fff}
-.tl-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.tl-stat{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 14px;font-size:12px;color:#64748b;font-weight:600}
-.tl-stat strong{font-size:15px;color:#0f172a;font-weight:800}
-.tl-gaps-toggle{margin-inline-start:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:#475569;font-weight:600}
-[data-zone-drop].tl-over{outline:2px dashed #059669;outline-offset:-2px;}
-@media(max-width:640px){.tl-stat{flex:1 1 30%}}
-</style>
-@endpush
+@include('plans._ui')
 
 @section('content')
-<div class="tl-wrap"><div class="tl-inner">
+<div class="pl-wrap"><div class="pl-inner">
 @php
 $hm = fn($m) => sprintf('%d:%02d', intdiv((int) $m, 60), ((int) $m) % 60);
 $s = $timeline['summary'];
 @endphp
 
-    <div class="tl-hero">
-        <h1>{{ __('Daily Timeline') }}</h1>
-        <p class="sub">{{ __('One day, zone by zone — plan and reality side by side') }}</p>
-        <div class="tl-nav">
-            <span class="date"><i class="bi bi-calendar-day"></i> {{ $dayLabel }}</span>
-            @if($isToday)<span class="tl-badge">{{ __('Today') }}</span>@endif
-            <span style="display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap;">
-                <a class="tl-glass" href="{{ route('plans.day.index', ['date' => $prevDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}">{{ __('Prev') }}</a>
-                @unless($isToday)<a class="tl-glass solid" href="{{ route('plans.day.index') }}">{{ __('Today') }}</a>@endunless
-                <a class="tl-glass" href="{{ route('plans.day.index', ['date' => $nextDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}">{{ __('Next') }}</a>
-                <input type="date" class="tl-date-input" value="{{ $day->toDateString() }}" data-day-picker>
-            </span>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <div style="min-width:0;">
+            <h1 style="margin:0;font-size:17px;font-weight:800;color:var(--pl-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $dayLabel }}</h1>
+            <p class="pl-tnum" style="margin:2px 0 0;font-size:var(--pl-fs-meta);color:var(--pl-sub);font-weight:600;">{{ __('Planned') }} <b>{{ $hm($s['planned_minutes']) }}</b> · {{ __('Done') }} <b>{{ $hm($s['done_minutes']) }}</b> · {{ __('Unplanned') }} <b>{{ $hm($s['unplanned_minutes']) }}</b></p>
         </div>
-    </div>
-
-    <div class="tl-links">
-        <a class="tl-link" href="{{ route('plans.zones.index', ['date' => $day->toDateString()]) }}"><i class="bi bi-sliders"></i> {{ __('Day zones') }}</a>
-        <a class="tl-link" href="{{ route('plans.week.index', ['weekStart' => $weekStart->toDateString()]) }}"><i class="bi bi-calendar-week"></i> {{ __('Weekly Planning') }}</a>
-        <a class="tl-link" href="{{ route('plans.day.index', ['date' => $day->toDateString(), 'legacy' => 1]) }}"><i class="bi bi-clock-history"></i> {{ __('Legacy view') }}</a>
+        @if($isToday)<span class="pl-chip" style="background:#fef08a;color:#713f12;">{{ __('Today') }}</span>@endif
+        <span style="margin-inline-start:auto;display:flex;gap:6px;align-items:center;">
+            <a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index', ['date' => $prevDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Previous day') }}">‹</a>
+            @unless($isToday)<a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index') }}" aria-label="{{ __('Today') }}">●</a>@endunless
+            <a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index', ['date' => $nextDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Next day') }}">›</a>
+            <details class="pl-menu">
+                <summary class="pl-ibtn" aria-label="{{ __('More options') }}"><span aria-hidden="true">⋯</span></summary>
+                <div class="pl-menu-list">
+                    <a href="{{ route('plans.zones.index', ['date' => $day->toDateString()]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Day zones') }}</a>
+                    <a href="{{ route('plans.week.index', ['weekStart' => $weekStart->toDateString()]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Weekly Planning') }}</a>
+                    <a href="{{ route('plans.day.index', ['date' => $day->toDateString(), 'legacy' => 1]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Legacy view') }}</a>
+                    <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;"><input type="checkbox" data-gaps-toggle @checked($gapsOn)> {{ __('Show gaps') }}</label>
+                    <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;">{{ __('Date') }} <input type="date" value="{{ $day->toDateString() }}" data-day-picker style="flex:1;border:1px solid var(--pl-border);border-radius:8px;padding:8px;font-size:13px;min-width:0;"></label>
+                </div>
+            </details>
+        </span>
     </div>
 
     @if($pendingPastCount > 0)
-        <div class="tl-banner">
-            <i class="bi bi-exclamation-triangle"></i>
-            {{ __(':count unfinished activities from earlier days still need a decision.', ['count' => app_num($pendingPastCount)]) }}
-            <a href="{{ route('plans.needs.index') }}">{{ __('Review now') }}</a>
+        <div class="pl-chip warn" style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:9px 12px;font-size:12.5px;">
+            <span>⚠ {{ __(':count unfinished activities from earlier days still need a decision.', ['count' => app_num($pendingPastCount)]) }}</span>
+            <a href="{{ route('plans.needs.index') }}" style="margin-inline-start:auto;font-weight:800;color:var(--pl-warn);">{{ __('Review now') }}</a>
         </div>
     @endif
-
-    <div class="tl-summary">
-        <div class="tl-stat"><i class="bi bi-list-check" style="color:#059669;"></i> {{ __('Planned') }} <strong>{{ $hm($s['planned_minutes']) }}</strong></div>
-        <div class="tl-stat"><i class="bi bi-check-circle" style="color:#2563eb;"></i> {{ __('Done') }} <strong>{{ $hm($s['done_minutes']) }}</strong></div>
-        <div class="tl-stat"><i class="bi bi-plus-circle-dotted" style="color:#9333ea;"></i> {{ __('Unplanned') }} <strong>{{ $hm($s['unplanned_minutes']) }}</strong></div>
-        <label class="tl-gaps-toggle"><input type="checkbox" data-gaps-toggle @checked($gapsOn)> {{ __('Show gaps') }}</label>
-    </div>
 
     @forelse($timeline['zones'] as $zone)
         @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm])
     @empty
-        <div class="tl-banner" style="background:#fff;border-color:#e2e8f0;color:#475569;">
-            <i class="bi bi-sliders"></i>
-            {{ __('No zones yet — set up your day zones first.') }}
-            <a href="{{ route('plans.zones.index') }}" style="color:#059669;border-color:#d1e7dd;">{{ __('Set up zones') }}</a>
+        <div class="pl-card" style="align-items:center;">
+            <span aria-hidden="true">🗓️</span>
+            <div class="pl-card-main"><p style="margin:0;font-size:13px;color:var(--pl-sub);">{{ __('No zones yet — set up your day zones first.') }}</p></div>
+            <a class="pl-btn-primary" style="text-decoration:none;padding:9px 16px;" href="{{ route('plans.zones.index') }}">{{ __('Set up zones') }}</a>
         </div>
     @endforelse
 
     @if(count($timeline['unzoned']))
-        <section id="zone-none" data-zone-drop="" data-date="{{ $day->toDateString() }}" style="background:#fff;border:1px dashed #c4b5fd;border-radius:14px;margin-bottom:12px;overflow:hidden;">
-            <div style="padding:8px 14px;font-size:12.5px;font-weight:800;color:#6d28d9;">{{ __('No zone') }}</div>
-            <div style="padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <section class="pl-zone" id="zone-none" data-zone-drop="" data-date="{{ $day->toDateString() }}" aria-label="{{ __('No zone') }}" style="border-style:dashed;border-color:var(--pl-violet-border);">
+            <div class="pl-zone-head"><div class="row1"><span class="zname" style="color:var(--pl-violet);">{{ __('No zone') }}</span></div></div>
+            <div class="pl-zone-body">
                 <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
                     @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
                         @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm])
@@ -96,14 +65,16 @@ $s = $timeline['summary'];
     @endif
 
     @if(($upcoming ?? collect())->count())
-        <details style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:12px;overflow:hidden;">
-            <summary style="padding:10px 14px;font-size:13px;font-weight:800;color:#334155;cursor:pointer;">{{ __('Coming up') }} · {{ $upcoming->count() }}</summary>
+        <details class="pl-zone">
+            <summary style="padding:12px 14px;font-size:13px;font-weight:800;color:var(--pl-ink);cursor:pointer;list-style:none;">{{ __('Coming up') }} · {{ $upcoming->count() }}</summary>
             <div style="padding:0 10px 10px;display:flex;flex-direction:column;gap:8px;">
                 @foreach($upcoming as $up)
-                    <div style="display:flex;align-items:center;gap:8px;font-size:13px;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px 12px;">
-                        <span style="font-weight:700;color:#0f172a;">{{ $up->task?->title ?? $up->title }}</span>
-                        <span style="font-size:11px;color:#94a3b8;">{{ $up->date->toDateString() }}</span>
-                        <button type="button" data-action="pull" data-url="{{ route('plans.items.pull-forward', $up) }}" style="margin-inline-start:auto;font-size:12px;font-weight:700;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:5px 12px;cursor:pointer;">{{ __('Today') }}</button>
+                    <div class="pl-card" style="padding:9px 12px;">
+                        <div class="pl-card-main">
+                            <p class="pl-title">{{ $up->task?->title ?? $up->title }}</p>
+                            <div class="pl-sub pl-tnum">{{ $up->date->toDateString() }}</div>
+                        </div>
+                        <button type="button" class="pl-btn-primary" data-action="pull" data-url="{{ route('plans.items.pull-forward', $up) }}" style="padding:9px 14px;">{{ __('Today') }}</button>
                     </div>
                 @endforeach
             </div>
@@ -111,35 +82,59 @@ $s = $timeline['summary'];
     @endif
 </div></div>
 
-{{-- Execution modal (actual minutes / quantity) --}}
-<div class="pw-modal-backdrop" id="tlModal" hidden style="position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:1050;display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;overflow-y:auto;">
-    <div style="background:#fff;border-radius:16px;width:100%;max-width:480px;overflow:hidden;">
-        <div style="padding:13px 18px;background:linear-gradient(135deg,#f0fdf4,#ecfeff);border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:800;display:flex;gap:8px;align-items:center;">
-            <i class="bi bi-journal-plus"></i> {{ __('Log actual work') }}
-            <button type="button" data-close style="margin-inline-start:auto;border:none;background:none;font-size:16px;color:#94a3b8;cursor:pointer;">✕</button>
+<button type="button" class="pl-fab" data-toggle-form="plFabSheet" aria-label="{{ __('Add') }}">+</button>
+<div id="plFabSheet" class="pl-sheet" hidden>
+    <div class="pl-sheet-body">
+        <div style="display:flex;gap:8px;margin-bottom:12px;" role="tablist">
+            <button type="button" class="pl-btn-primary" data-sheet-tab="fabplan" style="flex:1;">{{ __('Plan') }}</button>
+            <button type="button" class="pl-btn-ghost" data-sheet-tab="fablog" style="flex:1;">{{ __('Log what I did') }}</button>
         </div>
-        <div style="padding:18px;">
-            <div style="margin-bottom:12px;" id="tlStatusWrap">
-                <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">{{ __('Execution state') }}</label>
-                <select id="tlStatus" style="width:100%;border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 12px;font-size:13px;">
-                    <option value="not_started">{{ __('Not started') }}</option>
-                    <option value="in_progress">{{ __('In progress') }}</option>
-                    <option value="partial">{{ __('Partially done') }}</option>
-                    <option value="completed">{{ __('Completed') }}</option>
-                </select>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-                <div><label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">{{ __('Actual minutes') }}</label><input type="number" id="tlMinutes" min="1" max="1440" placeholder="45" style="width:100%;border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 12px;font-size:13px;"></div>
-                <div><label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">{{ __('Actual quantity') }}</label><input type="number" id="tlQty" step="0.01" min="0.01" placeholder="20" style="width:100%;border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 12px;font-size:13px;"></div>
-            </div>
-            <div style="margin-bottom:12px;"><label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:5px;">{{ __('Note') }}</label><textarea id="tlNote" rows="2" maxlength="2000" style="width:100%;border:1.5px solid #e2e8f0;border-radius:9px;padding:8px 12px;font-size:13px;"></textarea></div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-                <button type="button" data-close style="border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer;">{{ __('Cancel') }}</button>
-                <button type="button" id="tlSave" style="background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-size:13px;font-weight:700;padding:8px 20px;cursor:pointer;">{{ __('Save') }}</button>
-            </div>
+        <div id="fabplan">
+            <form data-json method="POST" action="{{ route('plans.items.store') }}">
+                @csrf
+                <input type="hidden" name="week_start" value="{{ $weekStart->toDateString() }}">
+                <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+                <div class="pl-field"><label>{{ __('Activity') }}</label><input name="title" class="pl-input" maxlength="255" required placeholder="{{ __('Activity title') }}"></div>
+                <div class="pl-field"><label>{{ __('Start / End') }}</label>
+                    <div style="display:flex;gap:8px;"><input type="time" class="pl-input" name="start_time"><input type="time" class="pl-input" name="end_time"></div>
+                </div>
+                <button type="submit" class="pl-btn-primary" style="width:100%;">{{ __('Add') }}</button>
+            </form>
         </div>
+        <div id="fablog" hidden>
+            <form data-json method="POST" action="{{ route('plans.day.daylog') }}">
+                @csrf
+                <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+                <div class="pl-field"><label>{{ __('What did you do?') }}</label><input name="title" class="pl-input" maxlength="255" required placeholder="{{ __('What did you do?') }}"></div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="submit" class="pl-btn-primary" style="width:100%;">{{ __('Save') }}</button></div>
+            </form>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Close') }}</button></div>
     </div>
 </div>
+
+{{-- Execution modal --}}
+<div class="pl-sheet" id="tlModal" hidden>
+    <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">
+        <h2 style="margin:0 0 12px;font-size:15px;font-weight:800;">{{ __('Log actual work') }}</h2>
+        <div class="pl-field" id="tlStatusWrap">
+            <label for="tlStatus">{{ __('Execution state') }}</label>
+            <select id="tlStatus" class="pl-select">
+                <option value="not_started">{{ __('Not started') }}</option>
+                <option value="in_progress">{{ __('In progress') }}</option>
+                <option value="partial">{{ __('Partially done') }}</option>
+                <option value="completed">{{ __('Completed') }}</option>
+            </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="pl-field"><label for="tlMinutes">{{ __('Actual minutes') }}</label><input type="number" id="tlMinutes" class="pl-input" min="1" max="1440" placeholder="45" inputmode="numeric"></div>
+            <div class="pl-field"><label for="tlQty">{{ __('Actual quantity') }}</label><input type="number" id="tlQty" class="pl-input" step="0.01" min="0.01" placeholder="20" inputmode="decimal"></div>
+        </div>
+        <div class="pl-field"><label for="tlNote">{{ __('Note') }}</label><textarea id="tlNote" class="pl-input" rows="2" maxlength="2000"></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Cancel') }}</button><button type="button" id="tlSave" class="pl-btn-primary">{{ __('Save') }}</button></div>
+    </div>
+</div>
+<div class="pl-toast" id="plToast" hidden><span></span></div>
 @endsection
 
 @push('scripts')
@@ -147,20 +142,46 @@ $s = $timeline['summary'];
 document.addEventListener('DOMContentLoaded', function () {
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var failMsg = @json(__('Something went wrong. Please try again.'));
-    function post(url, data) {
-        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data || {}) })
-            .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+    var doneMsg = @json(__('Done'));
+    function toast(msg) {
+        var box = document.getElementById('plToast');
+        box.hidden = false;
+        box.firstElementChild.textContent = msg;
+        clearTimeout(box._t);
+        box._t = setTimeout(function () { box.hidden = true; }, 2400);
     }
-    function patch(url, data) {
+    function post(url, data, btn) {
+        if (btn) { btn.disabled = true; btn.closest('[data-row]')?.classList.add('is-busy'); }
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data || {}) })
+            .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+            .finally(function () { if (btn) { btn.disabled = false; btn.closest('[data-row]')?.classList.remove('is-busy'); } });
+    }
+    function patch(url, data, btn) {
+        if (btn) btn.disabled = true;
         return fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data || {}) })
-            .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+            .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+            .finally(function () { if (btn) btn.disabled = false; });
     }
 
-    /* gaps toggle: URL param drives the service, choice persists locally */
+    /* close open ⋯ menus on outside click / Escape */
+    document.addEventListener('click', function (e) {
+        document.querySelectorAll('details.pl-menu[open]').forEach(function (d) {
+            if (!d.contains(e.target)) d.removeAttribute('open');
+        });
+        if (e.key === undefined && e.target.closest && e.target.closest('[data-close-sheet]')) {
+            var sh = e.target.closest('.pl-sheet');
+            if (sh) sh.hidden = true;
+        }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') document.querySelectorAll('.pl-sheet:not([hidden])').forEach(function (s) { s.hidden = true; });
+    });
+
+    /* gaps toggle */
     var gapsToggle = document.querySelector('[data-gaps-toggle]');
     try {
         if (gapsToggle && !/[?&]gaps=/.test(location.search) && localStorage.getItem('px-gaps') === '0') {
-            var u = new URL(location.href); u.searchParams.set('gaps', '0'); location.replace(u.toString()); return;
+            var u0 = new URL(location.href); u0.searchParams.set('gaps', '0'); location.replace(u0.toString()); return;
         }
     } catch (_) {}
     if (gapsToggle) {
@@ -177,42 +198,52 @@ document.addEventListener('DOMContentLoaded', function () {
     if (picker) {
         picker.addEventListener('change', function () {
             if (!picker.value) return;
-            var u = new URL(@json(route('plans.day.index')), location.origin);
-            u.pathname += '/' + picker.value;
-            location.href = u.toString();
+            location.href = @json(route('plans.day.index')) + '/' + picker.value;
         });
     }
 
-    /* collapsible inline forms */
+    /* collapsible inline forms + sheet tabs */
     document.addEventListener('click', function (e) {
         var t = e.target.closest('[data-toggle-form]');
         if (t) {
             var f = document.getElementById(t.getAttribute('data-toggle-form'));
             if (f) f.hidden = !f.hidden;
+            return;
         }
-        var c = e.target.closest('#tlModal [data-close]');
-        if (c) document.getElementById('tlModal').hidden = true;
-    });
-    document.getElementById('tlModal').addEventListener('click', function (e) {
-        if (e.target.id === 'tlModal') e.target.hidden = true;
-    });
-
-    /* inline forms: time popover toggle (prefills end from planned length) */
-    document.addEventListener('click', function (e) {
+        var tab = e.target.closest('[data-sheet-tab]');
+        if (tab) {
+            var showId = tab.getAttribute('data-sheet-tab');
+            var sheet = tab.closest('.pl-sheet-body') || document;
+            ['bandlog-', 'bandplan-', 'fablog', 'fabplan'].forEach(function (prefix) {
+                sheet.querySelectorAll('[id^="' + prefix + '"]').forEach(function (p) {
+                    p.hidden = (p.id !== showId);
+                });
+            });
+            var show = document.getElementById(showId);
+            if (show) show.hidden = false;
+            tab.closest('.pl-sheet, .pl-zone-body, .pl-zone')?.querySelectorAll('[data-sheet-tab]').forEach(function (b) {
+                b.classList.toggle('pl-btn-primary', b === tab);
+                b.classList.toggle('pl-btn-ghost', b !== tab);
+            });
+            return;
+        }
         var tt = e.target.closest('[data-toggle-time]');
-        if (!tt) return;
-        var card = tt.closest('[data-row]');
-        var f = card ? card.querySelector('[data-time-form]') : null;
-        if (!f) return;
-        f.hidden = !f.hidden;
-        if (!f.hidden) {
-            var s = f.querySelector('[data-tstart]'), en = f.querySelector('[data-tend]');
-            var planned = parseInt((card && card.dataset.planned) || '0', 10);
-            if (s && en && s.value && !en.value && planned > 0) {
-                var parts = s.value.split(':');
-                var total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + planned;
-                if (total < 1440) en.value = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+        if (tt) {
+            var card = tt.closest('[data-row]');
+            var f2 = card ? card.querySelector('[data-time-form]') : null;
+            if (!f2) return;
+            f2.hidden = !f2.hidden;
+            if (!f2.hidden) {
+                var s = f2.querySelector('[data-tstart]'), en = f2.querySelector('[data-tend]');
+                var planned = parseInt((card && card.dataset.planned) || '0', 10);
+                if (s && en && s.value && !en.value && planned > 0) {
+                    var parts = s.value.split(':');
+                    var total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) + planned;
+                    if (total < 1440) en.value = String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+                }
             }
+            var menu = tt.closest('details.pl-menu');
+            if (menu) menu.removeAttribute('open');
         }
     });
 
@@ -220,46 +251,76 @@ document.addEventListener('DOMContentLoaded', function () {
     var execUrl = null, execStandalone = true;
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-action]');
-        if (!btn) return;
+        if (!btn || btn.disabled) return;
         var card = btn.closest('[data-row]');
         if (btn.dataset.action === 'done') {
-            post(btn.dataset.url, { execution_status: 'completed' }).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                location.reload();
+            post(btn.dataset.url, { execution_status: 'completed' }, btn).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
+                if (card) { card.classList.add('is-done'); card.querySelectorAll('[data-action="done"], [data-toggle-time]').forEach(function (b) { b.remove(); }); }
+                var m = card ? card.querySelector('.pl-menu') : null;
+                if (m) m.remove();
+                toast(doneMsg);
             });
+            return;
         }
         if (btn.dataset.action === 'timer') {
-            post(btn.dataset.url, {}).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
+            post(btn.dataset.url, {}, btn).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
                 location.reload();
             });
+            var tm = btn.closest('details.pl-menu');
+            if (tm) tm.removeAttribute('open');
+            return;
         }
         if (btn.dataset.action === 'log') {
             execUrl = btn.dataset.url;
-            execStandalone = card && card.dataset.standalone === '1';
+            execStandalone = card ? card.dataset.standalone === '1' : true;
             document.getElementById('tlStatusWrap').style.display = '';
             document.getElementById('tlModal').hidden = false;
+            var lm = btn.closest('details.pl-menu');
+            if (lm) lm.removeAttribute('open');
+            return;
         }
         if (btn.dataset.action === 'cancel-item') {
             if (!confirm(@json(__('Mark as not done? You can log a replacement right after.')))) return;
-            post(btn.dataset.url, {}).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
+            post(btn.dataset.url, {}, btn).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
+                toast(@json(__('Marked as not done.')));
                 var f = card ? card.querySelector('[data-replace-form]') : null;
                 if (f) { f.hidden = false; f.scrollIntoView({ block: 'nearest' }); }
-                else { location.reload(); }
+                var cm = btn.closest('details.pl-menu');
+                if (cm) cm.remove();
             });
+            return;
         }
         if (btn.dataset.action === 'carry' || btn.dataset.action === 'pull') {
-            post(btn.dataset.url, {}).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                location.reload();
+            post(btn.dataset.url, {}, btn).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
+                if (card) { card.style.transition = 'opacity .25s'; card.style.opacity = '0'; setTimeout(function () { card.remove(); }, 260); }
+                toast(@json(__('Moved.')));
             });
+            return;
         }
         var chip = e.target.closest('[data-goal]');
-        if (chip) {
-            patch(chip.dataset.url, { goal_class: chip.dataset.goal === '' ? null : chip.dataset.goal }).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                location.reload();
+        if (chip && !chip.disabled) {
+            patch(chip.dataset.url, { goal_class: chip.dataset.goal === '' ? null : chip.dataset.goal }, chip).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
+                var wrap = chip.closest('[data-goal-chips]');
+                var goal = res.body.goal_class || null;
+                if (wrap) {
+                    wrap.querySelectorAll('[data-goal]').forEach(function (c) {
+                        var on = (c.dataset.goal || null) === goal;
+                        c.classList.toggle('is-on', on);
+                        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    });
+                }
+                var row = chip.closest('[data-row]');
+                var dot = row ? row.querySelector('[data-goaldot]') : null;
+                if (dot) {
+                    var colors = { aligned: '#65a30d', neutral: '#94a3b8', leak: '#d9a441' };
+                    dot.innerHTML = goal && colors[goal] ? '<span class="pl-dot" style="background:' + colors[goal] + ';"></span>' : '';
+                }
+                toast(doneMsg);
             });
         }
     });
@@ -271,8 +332,8 @@ document.addEventListener('DOMContentLoaded', function () {
             note: document.getElementById('tlNote').value === '' ? null : document.getElementById('tlNote').value,
         };
         if (execStandalone) payload.execution_status = document.getElementById('tlStatus').value;
-        post(execUrl, payload).then(function (res) {
-            if (!res.body.ok) { alert(failMsg); return; }
+        post(execUrl, payload, document.getElementById('tlSave')).then(function (res) {
+            if (!res.body.ok) { toast(failMsg); return; }
             location.reload();
         });
     });
@@ -285,16 +346,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var data = {};
         new FormData(form).forEach(function (v, k) { if (k !== '_token' && k !== '_method') data[k] = v === '' ? null : v; });
         var method = (form.getAttribute('data-method') || 'POST').toUpperCase();
-        var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' };
-        fetch(form.action, { method: method, headers: headers, body: JSON.stringify(data) })
+        fetch(form.action, { method: method, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(data) })
             .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
             .then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                location.reload();
+                if (!res.body.ok) { toast(failMsg); return; }
+                toast(doneMsg);
+                setTimeout(function () { location.reload(); }, 450);
             });
     });
 
-    /* drag & drop: card onto a zone band moves (zone change), inside a band reorders */
+    /* drag & drop: card to zone band (zone change), inside band = reorder */
     var dragged = null, draggedZone = null;
     document.addEventListener('dragstart', function (e) {
         var card = e.target.closest ? e.target.closest('[data-item]') : null;
@@ -327,14 +388,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
                 if (!ids.length) return;
                 post(@json(route('plans.items.reorder')), { items: ids }).then(function (res) {
-                    if (!res.body.ok) { alert(failMsg); location.reload(); }
+                    if (!res.body.ok) toast(failMsg); else toast(doneMsg);
                 });
                 return;
             }
-            var payload = { date: date, to_zone_id: zoneId === '' ? null : parseInt(zoneId, 10) };
-            var itemId = dragged.dataset.item;
-            post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', itemId), payload).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); }
+            post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', dragged.dataset.item), {
+                date: date,
+                to_zone_id: zoneId === '' ? null : parseInt(zoneId, 10),
+            }).then(function (res) {
+                if (!res.body.ok) { toast(failMsg); return; }
                 location.reload();
             });
         });

@@ -37,8 +37,8 @@
         </div>
     </div>
     <div class="pw-item-actions">
-        <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}"><i class="bi bi-clock-history"></i></button>
-        <button type="button" class="pw-mini-btn" data-action="edit" title="{{ __('Edit') }}"><i class="bi bi-pencil"></i></button>
-        <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}"><i class="bi bi-trash"></i></button>
+        <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
+        <button type="button" class="pw-mini-btn" data-action="edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+        <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
     </div>
 </div>
