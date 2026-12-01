@@ -31,6 +31,10 @@ class PlanMove extends Model
         'to_date',
         'from_period',
         'to_period',
+        'from_time',
+        'to_time',
+        'from_zone_id',
+        'to_zone_id',
         'move_type',
         'reason',
     ];

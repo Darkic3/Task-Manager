@@ -75,6 +75,10 @@ class PlanItemController extends Controller
             'title' => isset($data['title']) ? trim($data['title']) ?: null : null,
             'date' => $date,
             'period' => $data['period'] ?? null,
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'day_zone_id' => $data['day_zone_id'] ?? null,
+            'workout_day_id' => $data['workout_day_id'] ?? null,
             'expected_minutes' => $data['expected_minutes'] ?? null,
             'expected_quantity' => $data['expected_quantity'] ?? null,
             'quantity_unit' => isset($data['quantity_unit']) ? trim($data['quantity_unit']) ?: null : null,
@@ -134,6 +138,10 @@ class PlanItemController extends Controller
 
             $item->task_id = $data['task_id'] ?? null;
             $item->title = isset($data['title']) ? trim($data['title']) ?: null : null;
+            $item->start_time = $data['start_time'] ?? null;
+            $item->end_time = $data['end_time'] ?? null;
+            $item->day_zone_id = $data['day_zone_id'] ?? null;
+            $item->workout_day_id = $data['workout_day_id'] ?? null;
             $item->expected_minutes = $data['expected_minutes'] ?? null;
             $item->expected_quantity = $data['expected_quantity'] ?? null;
             $item->quantity_unit = isset($data['quantity_unit']) ? trim($data['quantity_unit']) ?: null : null;

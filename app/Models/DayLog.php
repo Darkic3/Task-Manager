@@ -14,6 +14,14 @@ class DayLog extends Model
 
     public const UNITS = ['minute', 'hour', 'page', 'verse', 'count', 'km'];
 
+    public const GOAL_ALIGNED = 'aligned';
+
+    public const GOAL_NEUTRAL = 'neutral';
+
+    public const GOAL_LEAK = 'leak';
+
+    public const GOAL_CLASSES = [self::GOAL_ALIGNED, self::GOAL_NEUTRAL, self::GOAL_LEAK];
+
     protected $fillable = [
         'user_id',
         'date',
@@ -34,6 +42,7 @@ class DayLog extends Model
         'plan_item_id',
         'law_id',
         'law_direction',
+        'goal_class',
     ];
 
     protected $casts = [

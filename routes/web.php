@@ -15,6 +15,7 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\ChecklistItemController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayLogController;
+use App\Http\Controllers\DayZoneController;
 use App\Http\Controllers\ExerciseController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\JournalBookController;
@@ -420,6 +421,14 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     // Weekly planning board — manual daily allocation (PlanItem is the source of truth)
     // NOTE: /plans/needs-attention and /plans/day/* must stay above
     // /plans/{weekStart?} — a single-segment wildcard would swallow them.
+    // Day zones (A1) likewise stay above the wildcard.
+    Route::get('/plans/zones', [DayZoneController::class, 'index'])->name('plans.zones.index');
+    Route::post('/plans/zones', [DayZoneController::class, 'store'])->name('plans.zones.store');
+    Route::post('/plans/zones/reorder', [DayZoneController::class, 'reorder'])->name('plans.zones.reorder');
+    Route::put('/plans/zones/{zone}', [DayZoneController::class, 'update'])->name('plans.zones.update');
+    Route::delete('/plans/zones/{zone}', [DayZoneController::class, 'destroy'])->name('plans.zones.destroy');
+    Route::post('/plans/zones/{zone}/override', [DayZoneController::class, 'storeOverride'])->name('plans.zones.override.store');
+    Route::delete('/plans/zones/{zone}/override', [DayZoneController::class, 'destroyOverride'])->name('plans.zones.override.destroy');
     Route::get('/plans/needs-attention', [PlanDayController::class, 'needsAttention'])->name('plans.needs.index');
     Route::get('/plans/day/{date?}', [PlanDayController::class, 'day'])->name('plans.day.index');
     Route::post('/plans/needs-attention/{item}/backlog', [PlanDayController::class, 'backlog'])->name('plans.needs.backlog');

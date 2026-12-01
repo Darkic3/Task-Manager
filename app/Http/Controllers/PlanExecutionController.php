@@ -192,6 +192,7 @@ class PlanExecutionController extends Controller
             'amount_unit' => ['nullable', Rule::in(DayLog::UNITS)],
             'date' => 'sometimes|date|before_or_equal:today',
             'note' => 'nullable|string|max:2000',
+            'goal_class' => ['nullable', Rule::in(DayLog::GOAL_CLASSES)],
         ]);
 
         $log = Auth::user()->dayLogs()->create([
@@ -201,6 +202,7 @@ class PlanExecutionController extends Controller
             'note' => $data['note'] ?? null,
             'amount' => $data['amount'] ?? null,
             'amount_unit' => $data['amount_unit'] ?? null,
+            'goal_class' => $data['goal_class'] ?? null,
             'logged_at' => now()->format('H:i'),
         ]);
 

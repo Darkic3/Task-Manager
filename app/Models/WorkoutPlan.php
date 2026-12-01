@@ -17,7 +17,7 @@ class WorkoutPlan extends Model
 
     protected $fillable = [
         'user_id', 'parent_id', 'title', 'week_number', 'cycle_no', 'goal',
-        'description', 'start_date', 'status',
+        'description', 'start_date', 'default_start_time', 'default_end_time', 'status',
     ];
 
     protected $casts = ['start_date' => 'date'];

@@ -21,6 +21,8 @@ class StoreWorkoutPlanRequest extends FormRequest
             'goal' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'start_date' => ['nullable', 'date'],
+            'default_start_time' => ['nullable', 'date_format:H:i'],
+            'default_end_time' => ['nullable', 'date_format:H:i', 'after:default_start_time'],
             'status' => ['required', Rule::in(['draft', 'active'])],
             'rules' => ['nullable', 'array', 'max:30'],
             'rules.*' => ['nullable', 'string', 'max:500'],

@@ -273,6 +273,7 @@ class DayLogController extends Controller
             'time_entry_id' => ['nullable', 'integer', Rule::exists('time_entries', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
             'law_id' => ['nullable', 'integer', 'min:1'],
             'law_direction' => ['nullable', 'integer', Rule::in([1, -1])],
+            'goal_class' => ['nullable', Rule::in(DayLog::GOAL_CLASSES), 'prohibited_if:kind,journal'],
         ];
     }
 

@@ -54,6 +54,10 @@ class PlanItem extends Model
         'title',
         'date',
         'period',
+        'start_time',
+        'end_time',
+        'day_zone_id',
+        'workout_day_id',
         'expected_minutes',
         'expected_quantity',
         'quantity_unit',
@@ -69,13 +73,12 @@ class PlanItem extends Model
 
     protected static function booted(): void
     {
-        // A plan item is either linked to a task or carries its own title.
-        // This guard lives in the model (not a DB CHECK) to match the
-        // existing codebase convention of validating in PHP, and to stay
-        // compatible with older MySQL versions that ignore CHECK constraints.
+        // A plan item is either linked to a task, carries its own title,
+        // or references a workout day. The legacy `period` string is kept
+        // as a read fallback only (never written by the new zone flow).
         static::saving(function (PlanItem $item) {
-            if ($item->task_id === null && trim((string) $item->title) === '') {
-                throw new \InvalidArgumentException('A plan item requires either a task or a title.');
+            if ($item->task_id === null && trim((string) $item->title) === '' && $item->workout_day_id === null) {
+                throw new \InvalidArgumentException('A plan item requires either a task, a title, or a workout day.');
             }
 
             // A task from another user can never be allocated here.
@@ -87,7 +90,36 @@ class PlanItem extends Model
                     throw new \InvalidArgumentException('The task does not belong to the plan owner.');
                 }
             }
+
+            // A workout day from another user (or another plan) is rejected.
+            if ($item->workout_day_id !== null && $item->user_id !== null) {
+                $owned = \App\Models\WorkoutDay::where('id', $item->workout_day_id)
+                    ->whereHas('plan', fn ($q) => $q->where('user_id', $item->user_id))
+                    ->exists();
+                if (! $owned) {
+                    throw new \InvalidArgumentException('The workout day does not belong to the plan owner.');
+                }
+            }
+
+            if ($item->day_zone_id !== null && $item->user_id !== null) {
+                $owned = DayZone::where('id', $item->day_zone_id)
+                    ->where('user_id', $item->user_id)
+                    ->exists();
+                if (! $owned) {
+                    throw new \InvalidArgumentException('The day zone does not belong to the plan owner.');
+                }
+            }
         });
+    }
+
+    public function zone(): BelongsTo
+    {
+        return $this->belongsTo(DayZone::class, 'day_zone_id');
+    }
+
+    public function workoutDay(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\WorkoutDay::class, 'workout_day_id');
     }
 
     public function plan(): BelongsTo
