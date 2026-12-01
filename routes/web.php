@@ -83,6 +83,8 @@ Route::post('logout', [LoginController::class, 'logout'])->middleware('auth')->n
 Route::get('update-my-pass', [UserManagementController::class, 'updateMyPassword'])->name('update-my-pass');
 
 Route::middleware(['auth', EnsureAccountIsActive::class, EnsureOwnedRouteModels::class, BetaFeatureUnavailable::class])->group(function () {
+
+    // User routes
     Route::prefix('admin')->name('admin.')->middleware(RequireAdministrator::class)->group(function () {
         Route::get('features', [FeatureManagementController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [FeatureManagementController::class, 'update'])->name('features.update');
