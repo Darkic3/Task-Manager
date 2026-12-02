@@ -120,7 +120,7 @@ class DayTimelineService
         $zones = DayZone::forUser($user->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
         $overrides = DayZoneOverride::forUser($user->id)->whereBetween('date', [$fromKey, $toKey])->get();
 
-        $pending = PlanItem::forUser($user->id)->unresolved()->count();
+        $pending = PlanItem::forUser($user->id)->unresolved()->withoutWorkouts(app(WorkoutBlockService::class)->activeDayTitles($user))->count();
 
         return compact('items', 'entries', 'logs', 'sessions', 'routines', 'zones', 'overrides', 'pending');
     }

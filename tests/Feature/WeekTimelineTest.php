@@ -103,9 +103,27 @@ class WeekTimelineTest extends TestCase
         $this->assertGreaterThan($eveningLabel, $owl);
     }
 
-    public function test_move_and_quick_add_still_work(): void
+    public function test_timed_cards_show_clock_and_sort_by_time(): void
     {
         $user = $this->user();
+        $date = today()->toDateString();
+        $plan = $this->seedWeek($user, $date, 0);
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Late workout', 'date' => $date, 'start_time' => '18:00', 'end_time' => '19:00']);
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Early run', 'date' => $date, 'start_time' => '06:30', 'end_time' => '07:00']);
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'No time note', 'date' => $date]);
+
+        $html = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
+
+        // Clock times are visible on the cards …
+        $this->assertStringContainsString('18:00', $html);
+        $this->assertStringContainsString('06:30', $html);
+        // … and timed cards order before the untimed one in the same group.
+        $this->assertLessThan(strpos($html, 'Late workout'), strpos($html, 'Early run'));
+        $this->assertLessThan(strpos($html, 'No time note'), strpos($html, 'Late workout'));
+    }
+
+    public function test_move_and_quick_add_still_work(): void
+    {        $user = $this->user();
         $date = today()->toDateString();
         $plan = $this->seedWeek($user, $date, 1);
         $item = PlanItem::forUser($user->id)->firstOrFail();

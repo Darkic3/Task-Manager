@@ -17,6 +17,9 @@ class DayZoneController extends Controller
     public function index(Request $request, DayZoneService $zones)
     {
         $user = Auth::user();
+        // First visit seeds the five default bands so the page is ready to
+        // customize; existing setups are never touched (idempotent).
+        $zones->ensureDefaults($user);
         $list = DayZone::forUser($user->id)->orderBy('sort_order')->orderBy('id')->get();
 
         // Overlap warning only (never a validation error).

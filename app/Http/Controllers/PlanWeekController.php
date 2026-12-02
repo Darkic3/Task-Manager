@@ -14,6 +14,9 @@ class PlanWeekController extends Controller
     {
         $user = Auth::user();
 
+        // Users without any zone get the five default bands (idempotent).
+        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
+
         try {
             $week = $weekStart === null
                 ? WeeklyPlan::weekStartFor(today())
@@ -59,7 +62,8 @@ class PlanWeekController extends Controller
         $plannedMinutes = (int) $items->sum('expected_minutes');
         // User-wide unresolved count: allocations from older weeks stay
         // visible here until the user decides, independently of this board.
-        $pendingPastCount = \App\Models\PlanItem::forUser($user->id)->unresolved()->count();
+        // Workouts never count here, performed or not.
+        $pendingPastCount = \App\Models\PlanItem::forUser($user->id)->unresolved()->withoutWorkouts(app(\App\Services\WorkoutBlockService::class)->activeDayTitles($user))->count();
 
         // Workout session states for the board (one grouped query, no N+1):
         // keyed by workout_day_id + date so each block shows live state.

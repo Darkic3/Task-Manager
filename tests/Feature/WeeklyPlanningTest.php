@@ -365,6 +365,28 @@ class WeeklyPlanningTest extends TestCase
 
     // ── Edit / delete ─────────────────────────────────────────────
 
+    public function test_modal_edit_preserves_times_zone_and_workout_link(): void
+    {
+        $user = User::factory()->create();
+        $plan = $this->planFor($user);
+        $zone = \App\Models\DayZone::create(['user_id' => $user->id, 'name' => 'Morning', 'kind' => 'focus', 'start_time' => '06:00', 'end_time' => '12:00', 'legacy_period' => 'morning', 'sort_order' => 0, 'is_active' => true]);
+        $item = PlanItem::create([
+            'weekly_plan_id' => $plan->id, 'user_id' => $user->id,
+            'title' => 'Old', 'date' => $this->week(), 'period' => 'morning',
+            'start_time' => '08:00', 'end_time' => '09:00', 'day_zone_id' => $zone->id,
+        ]);
+
+        // Week modal sends no clock/zone keys: they must survive the save.
+        $this->actingAs($user)->putJson(route('plans.items.update', $item), [
+            'title' => 'New', 'date' => $this->week(), 'period' => 'morning',
+        ])->assertOk();
+
+        $item->refresh();
+        $this->assertSame('08:00', substr((string) $item->start_time, 0, 5));
+        $this->assertSame('09:00', substr((string) $item->end_time, 0, 5));
+        $this->assertSame($zone->id, $item->day_zone_id);
+    }
+
     public function test_edit_updates_fields_and_moves_with_history_when_date_changes(): void
     {
         $user = User::factory()->create();

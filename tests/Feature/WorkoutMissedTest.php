@@ -77,9 +77,44 @@ class WorkoutMissedTest extends TestCase
         $this->assertSame(0, PlanMove::where('plan_item_id', $block->id)->count());
     }
 
-    public function test_missed_blocks_leave_needs_attention(): void
+    public function test_workout_blocks_never_appear_in_needs_attention(): void
     {
         $user = $this->user();
+        $yesterday = today()->subDay()->toDateString();
+        $plan = WeeklyPlan::firstOrCreate(
+            ['user_id' => $user->id, 'week_start' => WeeklyPlan::weekStartFor($yesterday)->toDateString()],
+            ['status' => WeeklyPlan::STATUS_DRAFT]
+        );
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Plain overdue', 'date' => $yesterday]);
+
+        // Performed workout: block stays pending as history (session exists).
+        $block = $this->pastBlock($user, $yesterday);
+        WorkoutSession::create([
+            'user_id' => $user->id,
+            'workout_plan_id' => $block->workoutDay->workout_plan_id,
+            'workout_day_id' => $block->workout_day_id,
+            'workout_date' => $yesterday,
+            'status' => 'completed',
+            'started_at' => "$yesterday 06:05:00",
+            'ended_at' => "$yesterday 07:00:00",
+            'duration_seconds' => 3300,
+        ]);
+        // Legacy title-only shadow of the same workout.
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Legs', 'date' => $yesterday]);
+
+        $html = $this->actingAs($user)->get(route('plans.needs.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('Plain overdue', $html);
+        $this->assertStringNotContainsString('Legs', $html);
+
+        // The day banner count ignores workouts too: once the plain item is
+        // decided, only workout history remains and no banner shows.
+        PlanItem::where('user_id', $user->id)->where('title', 'Plain overdue')->update(['decision_status' => PlanItem::DECISION_BACKLOG]);
+        $dayHtml = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('still need a decision', $dayHtml);
+    }
+
+    public function test_missed_blocks_leave_needs_attention(): void
+    {        $user = $this->user();
         $yesterday = today()->subDay()->toDateString();
         $this->pastBlock($user, $yesterday);
 

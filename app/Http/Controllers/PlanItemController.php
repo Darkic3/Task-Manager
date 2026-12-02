@@ -111,7 +111,7 @@ class PlanItemController extends Controller
         $dateChanged = $date !== $item->date->toDateString();
         $periodChanged = $period !== $item->period;
 
-        DB::transaction(function () use ($item, $data, $date, $period, $dateChanged, $periodChanged) {
+        DB::transaction(function () use ($request, $item, $data, $date, $period, $dateChanged, $periodChanged) {
             if ($dateChanged || $periodChanged) {
                 // Moving across weeks re-homes the item (transactional).
                 $targetWeek = WeeklyPlan::weekStartFor($date)->toDateString();
@@ -139,10 +139,28 @@ class PlanItemController extends Controller
 
             $item->task_id = $data['task_id'] ?? null;
             $item->title = isset($data['title']) ? trim($data['title']) ?: null : null;
-            $item->start_time = $data['start_time'] ?? null;
-            $item->end_time = $data['end_time'] ?? null;
-            $item->day_zone_id = $data['day_zone_id'] ?? null;
-            $item->workout_day_id = $data['workout_day_id'] ?? null;
+            // Partial-update semantics: fields the client did not send keep
+            // their values (the week modal has no zone/time inputs for every
+            // row — resaving must not wipe the clock or detach workouts).
+            // An explicit null still clears (exists() is true for nulls).
+            if ($request->exists('start_time')) {
+                $item->start_time = $data['start_time'] ?? null;
+            }
+            if ($request->exists('end_time')) {
+                $item->end_time = $data['end_time'] ?? null;
+            }
+            if ($request->exists('day_zone_id')) {
+                $item->day_zone_id = $data['day_zone_id'] ?? null;
+            } elseif ($periodChanged && $period !== null) {
+                // Period edited without a zone: mirror it so day and week
+                // views keep agreeing (same rule as move()).
+                if ($mirrorZone = $this->mirrorZoneForPeriod($item->user_id, $period, $date)) {
+                    $item->day_zone_id = $mirrorZone->id;
+                }
+            }
+            if ($request->exists('workout_day_id')) {
+                $item->workout_day_id = $data['workout_day_id'] ?? null;
+            }
             $item->expected_minutes = $data['expected_minutes'] ?? null;
             $item->expected_quantity = $data['expected_quantity'] ?? null;
             $item->quantity_unit = isset($data['quantity_unit']) ? trim($data['quantity_unit']) ?: null : null;
@@ -191,6 +209,14 @@ class PlanItemController extends Controller
         } else {
             $zone = $item->day_zone_id ? DayZone::where('id', $item->day_zone_id)->where('user_id', $item->user_id)->first() : null;
             $zoneId = $item->day_zone_id;
+            if (array_key_exists('period', $data) && $data['period'] !== null && $data['period'] !== $item->period) {
+                // Week-board drops carry only a period: mirror it to the
+                // matching zone so day and week views never disagree.
+                if ($mirror = $this->mirrorZoneForPeriod($item->user_id, $data['period'], $date)) {
+                    $zone = $mirror;
+                    $zoneId = $mirror->id;
+                }
+            }
             $period = array_key_exists('period', $data) ? $data['period'] : $item->period;
         }
 
@@ -358,8 +384,9 @@ class PlanItemController extends Controller
     /**
      * Resolve the post-move clock times:
      * - explicit to_* wins; otherwise the current times are kept;
-     * - entering a new zone without explicit times drops times that fall
-     *   outside the zone;
+     * - entering a new zone without explicit times auto-fits the clock
+     *   into the zone (duration preserved, lands at zone start); only a
+     *   duration that cannot fit clears the clock for manual set;
      * - an explicit start without end extends by expected_minutes
      *   (midnight crossing is rejected, zones never span midnight).
      *
@@ -378,8 +405,23 @@ class PlanItemController extends Controller
             $zStart = $this->clock($zone->start_time);
             $zEnd = $this->clock($zone->end_time);
             if ($zStart !== null && $zEnd !== null && ($start < $zStart || $start >= $zEnd)) {
-                $start = null;
-                $end = null;
+                // Auto-fit into the new zone, preserving duration: the moved
+                // card lands at the zone start instead of losing its time.
+                // Only when it cannot fit is the clock cleared for manual set.
+                $duration = $item->expected_minutes
+                    ? (int) $item->expected_minutes
+                    : ($end !== null ? $this->diffMinutes($start, $end) : null);
+                $fitEnd = $duration ? $this->addMinutes($zStart, $duration) : null;
+                if ($fitEnd !== null && $fitEnd <= $zEnd) {
+                    $start = $zStart;
+                    $end = $fitEnd;
+                } elseif ($duration === null) {
+                    $start = $zStart;
+                    $end = null;
+                } else {
+                    $start = null;
+                    $end = null;
+                }
             }
         }
 
@@ -400,6 +442,31 @@ class PlanItemController extends Controller
         }
 
         return sprintf('%02d:%02d', intdiv($total, 60), $total % 60);
+    }
+
+    private function diffMinutes(string $start, string $end): ?int
+    {
+        $span = ((int) substr($end, 0, 2)) * 60 + ((int) substr($end, 3, 2))
+            - (((int) substr($start, 0, 2)) * 60 + ((int) substr($start, 3, 2)));
+
+        return $span > 0 ? $span : null;
+    }
+
+    /**
+     * First active zone carrying the given legacy period, preferring one
+     * applicable on the date. Used to mirror week-board period drops/edits
+     * onto zones so both views agree.
+     */
+    private function mirrorZoneForPeriod(int $userId, string $period, string $date): ?DayZone
+    {
+        $candidates = DayZone::where('user_id', $userId)
+            ->where('is_active', true)
+            ->where('legacy_period', $period)
+            ->orderBy('sort_order')->orderBy('id')
+            ->get();
+
+        return $candidates->first(fn (DayZone $z) => $z->applicableOn(Carbon::parse($date)))
+            ?? $candidates->first();
     }
 
     private function clock(mixed $value): ?string

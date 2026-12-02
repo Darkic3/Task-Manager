@@ -205,6 +205,20 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    /* pending "set exact time" prompt after a zone drop (survives reload) */
+    var setTimeMsg = @json(__('Moved to a new zone. Set an exact time?'));
+    var pendingSetTime = null;
+    try { pendingSetTime = localStorage.getItem('px-settime'); localStorage.removeItem('px-settime'); } catch (_) {}
+    if (pendingSetTime) {
+        var pc = document.querySelector('[data-item="' + pendingSetTime + '"]');
+        var pf = pc ? pc.querySelector('[data-time-form]') : null;
+        if (pc && pf) {
+            pf.hidden = false;
+            if (pc.scrollIntoView) { try { pc.scrollIntoView({ block: 'center' }); } catch (_) {} }
+            toast(setTimeMsg);
+        }
+    }
+
     /* date picker */
     var picker = document.querySelector('[data-day-picker]');
     if (picker) {
@@ -409,6 +423,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 to_zone_id: zoneId === '' ? null : parseInt(zoneId, 10),
             }).then(function (res) {
                 if (!res.body.ok) { toast(failMsg); return; }
+                // After a zone change, offer an exact time: remember the card,
+                // reload for fresh server times, then open its time form.
+                try { localStorage.setItem('px-settime', dragged.dataset.item); } catch (_) {}
                 location.reload();
             });
         });

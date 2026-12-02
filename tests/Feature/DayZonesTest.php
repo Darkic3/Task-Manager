@@ -50,6 +50,21 @@ class DayZonesTest extends TestCase
         $this->actingAs($other)->post(route('plans.zones.override.store', $zone), ['date' => today()->toDateString()])->assertForbidden();
     }
 
+    public function test_zones_page_seeds_defaults_for_first_visit(): void
+    {
+        $user = $this->user();
+        $this->assertSame(0, DayZone::forUser($user->id)->count());
+
+        $html = $this->actingAs($user)->get(route('plans.zones.index'))->assertOk()->getContent();
+
+        $this->assertSame(5, DayZone::forUser($user->id)->count());
+        $this->assertStringContainsString('15:00', $html);
+
+        // Second visit never duplicates.
+        $this->actingAs($user)->get(route('plans.zones.index'))->assertOk();
+        $this->assertSame(5, DayZone::forUser($user->id)->count());
+    }
+
     // ── ensureDefaults idempotent + maps config periods ──
     public function test_ensure_defaults_is_idempotent(): void
     {

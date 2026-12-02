@@ -201,6 +201,23 @@ class PlanItem extends Model
             ->whereDate('plan_items.date', '<', today()->toDateString());
     }
 
+    /**
+     * Exclude workout blocks: training is never "overdue". Missed sessions
+     * simply end (auto-cancelled with history); they never join the
+     * needs-attention queue, whether performed or not. Covers real blocks
+     * (workout_day_id) and pre-column legacy title shadows whose titles
+     * match the user's active workout days.
+     */
+    public function scopeWithoutWorkouts($query, array $workoutTitles = [])
+    {
+        return $query->where(function ($q) use ($workoutTitles) {
+            $q->whereNull('plan_items.workout_day_id');
+            if (! empty($workoutTitles)) {
+                $q->whereNotIn('plan_items.title', $workoutTitles);
+            }
+        });
+    }
+
     public function scopeForDateRange($query, $from, $to)
     {
         return $query->whereBetween('plan_items.date', [

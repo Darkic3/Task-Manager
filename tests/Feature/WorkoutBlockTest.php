@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DayLog;
+use App\Models\DayZone;
 use App\Models\PlanItem;
 use App\Models\PlanMove;
 use App\Models\User;
@@ -83,6 +84,9 @@ class WorkoutBlockTest extends TestCase
         $this->assertSame(60, (int) $block->expected_minutes);
         $this->assertNotNull($block->day_zone_id);
         $this->assertSame('pending', $block->decision_status);
+        // 06:00 lands in the morning band; the period mirrors it so the
+        // week board groups the block in its time band from day one.
+        $this->assertSame('morning', $block->period);
     }
 
     public function test_generation_is_idempotent_and_skips_past_and_draft(): void
@@ -123,6 +127,126 @@ class WorkoutBlockTest extends TestCase
 
         $this->actingAs($user)->get(route('plans.day.index'))->assertOk();
         $this->assertCount(1, $this->blocks($user, today()->toDateString()));
+    }
+
+    public function test_legacy_title_only_shadow_is_healed_not_duplicated(): void
+    {
+        $user = $this->user();
+        $plan = $this->activePlan($user);
+        $day = $this->day($plan, $this->todayWeekday(), 'Shadow Legs');
+        $week = WeeklyPlan::firstOrCreate(
+            ['user_id' => $user->id, 'week_start' => WeeklyPlan::weekStartFor(today())->toDateString()],
+            ['status' => WeeklyPlan::STATUS_DRAFT]
+        );
+        // Row created before the workout_day_id column existed.
+        $legacy = PlanItem::create([
+            'weekly_plan_id' => $week->id, 'user_id' => $user->id,
+            'title' => 'Shadow Legs', 'date' => today()->toDateString(), 'sort_order' => 0,
+        ]);
+        $this->assertNull($legacy->fresh()->workout_day_id);
+
+        $svc = app(WorkoutBlockService::class);
+        $this->assertSame(0, $svc->ensureBlocks($user, today(), today()));
+        $this->assertSame(0, $svc->ensureBlocks($user, today(), today()->addDays(6)));
+
+        $all = PlanItem::forUser($user->id)->whereDate('date', today()->toDateString())->get();
+        $this->assertCount(1, $all);
+        $this->assertSame($day->id, $all->first()->workout_day_id);
+        $this->assertSame($legacy->id, $all->first()->id);
+    }
+
+    public function test_backfill_assigns_clock_zone_to_zoneless_timed_rows(): void
+    {
+        $user = $this->user();
+        app(DayZoneService::class)->ensureDefaults($user);
+        $week = WeeklyPlan::firstOrCreate(
+            ['user_id' => $user->id, 'week_start' => WeeklyPlan::weekStartFor(today())->toDateString()],
+            ['status' => WeeklyPlan::STATUS_DRAFT]
+        );
+        $row = PlanItem::create([
+            'weekly_plan_id' => $week->id, 'user_id' => $user->id,
+            'title' => 'Evening lift', 'date' => today()->toDateString(),
+            'start_time' => '16:00', 'end_time' => '18:00', 'sort_order' => 0,
+        ]);
+
+        app(WorkoutBlockService::class)->ensureBlocks($user, today(), today());
+
+        $row->refresh();
+        $afternoon = DayZone::forUser($user->id)->where('legacy_period', 'afternoon')->firstOrFail();
+        $this->assertSame($afternoon->id, $row->day_zone_id);
+        $this->assertSame('afternoon', $row->period);
+    }
+
+    public function test_backfill_fills_period_for_zoned_but_ungrouped_rows(): void
+    {
+        $user = $this->user();
+        app(DayZoneService::class)->ensureDefaults($user);
+        $afternoon = DayZone::forUser($user->id)->where('legacy_period', 'afternoon')->firstOrFail();
+        $week = WeeklyPlan::firstOrCreate(
+            ['user_id' => $user->id, 'week_start' => WeeklyPlan::weekStartFor(today())->toDateString()],
+            ['status' => WeeklyPlan::STATUS_DRAFT]
+        );
+        $row = PlanItem::create([
+            'weekly_plan_id' => $week->id, 'user_id' => $user->id,
+            'title' => 'Afternoon lift', 'date' => today()->toDateString(),
+            'start_time' => '16:00', 'end_time' => '18:00',
+            'day_zone_id' => $afternoon->id, 'period' => null, 'sort_order' => 0,
+        ]);
+
+        app(WorkoutBlockService::class)->ensureBlocks($user, today(), today());
+
+        $this->assertSame('afternoon', $row->fresh()->period);
+        $this->assertSame($afternoon->id, $row->fresh()->day_zone_id);
+    }
+
+    public function test_manual_zone_survives_regeneration(): void
+    {
+        $user = $this->user();
+        app(DayZoneService::class)->ensureDefaults($user);
+        $plan = $this->activePlan($user);
+        $this->day($plan, $this->todayWeekday());
+        app(WorkoutBlockService::class)->ensureBlocks($user, today(), today());
+        $block = $this->blocks($user, today()->toDateString())->firstOrFail();
+        $noon = DayZone::forUser($user->id)->where('legacy_period', 'noon')->firstOrFail();
+
+        // User moves this week's workout to the noon band (per-day exception).
+        $this->actingAs($user)->postJson(route('plans.items.move', $block), [
+            'date' => today()->toDateString(),
+            'to_zone_id' => $noon->id,
+        ])->assertOk()->assertJsonPath('moved', true);
+
+        // Regeneration must not revert the manual placement.
+        app(WorkoutBlockService::class)->ensureBlocks($user, today(), today()->addDays(6));
+        $block->refresh();
+        $this->assertSame($noon->id, $block->day_zone_id);
+        $this->assertCount(1, $this->blocks($user, today()->toDateString()));
+    }
+
+    public function test_legacy_shadow_beside_real_block_is_deduped(): void
+    {        $user = $this->user();
+        $plan = $this->activePlan($user);
+        $day = $this->day($plan, $this->todayWeekday(), 'Shadow Legs');
+        $svc = app(WorkoutBlockService::class);
+        $svc->ensureBlocks($user, today(), today());
+        $real = $this->blocks($user, today()->toDateString())->firstOrFail();
+
+        $week = WeeklyPlan::where('user_id', $user->id)
+            ->whereDate('week_start', WeeklyPlan::weekStartFor(today())->toDateString())->firstOrFail();
+        $shadow = PlanItem::create([
+            'weekly_plan_id' => $week->id, 'user_id' => $user->id,
+            'title' => 'Shadow Legs', 'date' => today()->toDateString(), 'sort_order' => 99,
+        ]);
+        $move = $shadow->moves()->create([
+            'from_date' => today()->toDateString(), 'to_date' => today()->toDateString(),
+            'move_type' => PlanMove::TYPE_MOVE,
+        ]);
+
+        $svc->ensureBlocks($user, today(), today());
+
+        $all = PlanItem::forUser($user->id)->whereDate('date', today()->toDateString())->get();
+        $this->assertCount(1, $all);
+        $this->assertSame($real->id, $all->first()->id);
+        $this->assertSame($real->id, $move->fresh()->plan_item_id);
     }
 
     // ── Delete → cancel, no regen ──

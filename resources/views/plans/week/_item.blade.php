@@ -19,6 +19,8 @@
      data-id="{{ $item->id }}"
      data-date="{{ $item->date->toDateString() }}"
      data-period="{{ $item->period ?? '' }}"
+     data-start-time="{{ $item->start_time ? substr((string) $item->start_time, 0, 5) : '' }}"
+     data-end-time="{{ $item->end_time ? substr((string) $item->end_time, 0, 5) : '' }}"
      data-task-id="{{ $item->task_id ?? '' }}"
      data-title="{{ $item->title ?? '' }}"
      data-expected-minutes="{{ $item->expected_minutes ?? '' }}"
@@ -34,6 +36,11 @@
                 <span class="pw-chip task"><i class="bi bi-check2-square"></i> {{ __('Task') }}</span>
             @else
                 <span class="pw-chip standalone"><i class="bi bi-sticky"></i> {{ __('Personal') }}</span>
+            @endif
+            @if($item->start_time && $item->end_time)
+                <span class="pw-chip"><i class="bi bi-clock"></i> {{ substr((string) $item->start_time, 0, 5) }}–{{ substr((string) $item->end_time, 0, 5) }}</span>
+            @elseif($item->start_time)
+                <span class="pw-chip"><i class="bi bi-clock"></i> {{ substr((string) $item->start_time, 0, 5) }}</span>
             @endif
             @if($item->expected_minutes)
                 <span class="pw-chip"><i class="bi bi-stopwatch"></i> {{ app_num($item->expected_minutes) }}{{ __('min') }}</span>

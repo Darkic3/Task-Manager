@@ -25,6 +25,10 @@ class PlanDayController extends Controller
     {
         $user = Auth::user();
 
+        // Users without any zone get the five default bands (idempotent):
+        // workout blocks and the timeline need a band to land in.
+        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
+
         try {
             $day = $date === null ? today()->startOfDay() : Carbon::parse($date)->startOfDay();
         } catch (\Throwable $e) {
@@ -93,9 +97,10 @@ class PlanDayController extends Controller
             : collect();
 
         // User-wide unresolved count: banner must not miss allocations
-        // whose week differs from the viewed day's plan.
+        // whose week differs from the viewed day's plan. Workouts never
+        // count here, performed or not.
         $pendingPastCount = $plan
-            ? PlanItem::forUser($user->id)->unresolved()->count()
+            ? PlanItem::forUser($user->id)->unresolved()->withoutWorkouts(app(\App\Services\WorkoutBlockService::class)->activeDayTitles($user))->count()
             : 0;
 
         // Actuals already recorded against this day's allocations.
@@ -128,13 +133,16 @@ class PlanDayController extends Controller
     /**
      * Persistent Needs Attention queue: pending items whose date is in the
      * past. Never auto-moved, never auto-deleted — the user decides.
+     * Workout blocks never appear here, performed or not.
      */
     public function needsAttention()
     {
         $user = Auth::user();
+        $workoutTitles = app(\App\Services\WorkoutBlockService::class)->activeDayTitles($user);
 
         $items = PlanItem::forUser($user->id)
             ->unresolved()
+            ->withoutWorkouts($workoutTitles)
             ->with([
                 'plan:id,user_id,week_start',
                 'task' => fn ($q) => $q->select('id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'completed_at'),

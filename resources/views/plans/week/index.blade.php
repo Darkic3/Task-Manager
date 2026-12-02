@@ -323,7 +323,7 @@
                         @foreach($periodOrder as $pkey)
                             @php
                                 $pmeta = $pkey === '__none' ? $periodMeta['__none'] : ($periodMeta[$pkey] ?? $periodMeta['__none']);
-                                $pitems = $day['items']->filter(fn ($i) => ($i->period ?? '__none') === $pkey)->values();
+                                $pitems = $day['items']->filter(fn ($i) => ($i->period ?? '__none') === $pkey)->sortBy(fn ($i) => $i->start_time ? substr((string) $i->start_time, 0, 5) : '99:99')->values();
                             @endphp
                             <div>
                                 <p class="pw-group-lbl" style="color:{{ $pmeta['color'] }};">
@@ -351,6 +351,8 @@
     @endif
 
 </div>
+
+<div id="pwToast" hidden style="position:fixed;bottom:18px;inset-inline:0;margin:0 auto;width:max-content;max-width:90vw;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:10px;z-index:120;box-shadow:0 8px 24px rgba(2,6,23,.25);" role="status"></div>
 
 {{-- ── Add / edit modal ── --}}
 <div class="pw-modal-backdrop" id="pwModal" hidden>
@@ -400,6 +402,16 @@
                             @endif
                         @endforeach
                     </select>
+                </div>
+            </div>
+            <div class="pw-row">
+                <div class="pw-field">
+                    <label class="cu-label" for="pwStart">{{ __('Start') }}</label>
+                    <input type="time" id="pwStart" class="cu-input">
+                </div>
+                <div class="pw-field">
+                    <label class="cu-label" for="pwEnd">{{ __('End') }}</label>
+                    <input type="time" id="pwEnd" class="cu-input">
                 </div>
             </div>
             <div class="pw-row">
@@ -549,7 +561,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 period: toPeriod === '' ? null : toPeriod,
             }).then(function (res) {
                 if (!res.body.ok) { alert(failMsg); return; }
-                if (res.body.cross_week) { window.location.reload(); return; }
+                if (res.body.cross_week || toPeriod !== fromPeriod) {
+                    // Period change may auto-fit the clock/zone: reload for
+                    // fresh values, then offer setting an exact time.
+                    try { localStorage.setItem('pw-settime', itemId); } catch (_) {}
+                    window.location.reload();
+                    return;
+                }
                 zone.appendChild(card);
                 card.dataset.date = toDate;
                 card.dataset.period = toPeriod;
@@ -582,6 +600,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var failMsg = @json(__('Something went wrong. Please try again.'));
 
+    function pwToast(msg) {
+        var t = document.getElementById('pwToast');
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(t._h);
+        t._h = setTimeout(function () { t.hidden = true; }, 3200);
+    }
+
+    /* pending "set exact time" prompt after a period drop (survives reload) */
+    var pwSetTimeMsg = @json(__('Moved. Set an exact time in this zone?'));
+    var pwPending = null;
+    try { pwPending = localStorage.getItem('pw-settime'); localStorage.removeItem('pw-settime'); } catch (_) {}
+    if (pwPending) {
+        var pwCard = document.querySelector('.pw-item[data-id="' + pwPending + '"]');
+        var pwEdit = pwCard ? pwCard.querySelector('[data-action="edit"]') : null;
+        if (pwEdit) { pwEdit.click(); pwToast(pwSetTimeMsg); }
+    }
+
     /* ── Modal ── */
     var modal = document.getElementById('pwModal');
     var historyModal = document.getElementById('pwHistoryModal');
@@ -596,6 +632,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var titleInput = document.getElementById('pwTitle');
     var dateInput = document.getElementById('pwDate');
     var periodSel = document.getElementById('pwPeriod');
+    var startInput = document.getElementById('pwStart');
+    var endInput = document.getElementById('pwEnd');
     var minutesInput = document.getElementById('pwMinutes');
     var qtyInput = document.getElementById('pwQty');
     var qtyUnitInput = document.getElementById('pwQtyUnit');
@@ -627,6 +665,8 @@ document.addEventListener('DOMContentLoaded', function () {
         resultsBox.innerHTML = '';
         chosenBox.hidden = true;
         titleInput.value = '';
+        startInput.value = '';
+        endInput.value = '';
         minutesInput.value = '';
         qtyInput.value = '';
         qtyUnitInput.value = '';
@@ -683,6 +723,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var payload = {
             date: dateInput.value,
             period: periodSel.value === '' ? null : periodSel.value,
+            start_time: startInput.value === '' ? null : startInput.value,
+            end_time: endInput.value === '' ? null : endInput.value,
             expected_minutes: minutesInput.value === '' ? null : parseInt(minutesInput.value, 10),
             expected_quantity: qtyInput.value === '' ? null : parseFloat(qtyInput.value),
             quantity_unit: qtyUnitInput.value === '' ? null : qtyUnitInput.value,
@@ -772,6 +814,8 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             dateInput.value = card.dataset.date;
             periodSel.value = card.dataset.period || '';
+            startInput.value = card.dataset.startTime || '';
+            endInput.value = card.dataset.endTime || '';
             minutesInput.value = card.dataset.expectedMinutes || '';
             qtyInput.value = card.dataset.expectedQuantity || '';
             qtyUnitInput.value = card.dataset.quantityUnit || '';

@@ -95,7 +95,7 @@ class DayItemMoveTest extends TestCase
         $this->assertSame(0, PlanMove::where('plan_item_id', $item->id)->count());
     }
 
-    public function test_entering_new_zone_clears_out_of_range_times(): void
+    public function test_entering_new_zone_autofits_times_preserving_duration(): void
     {
         $user = $this->user();
         [$morning, $evening] = $this->zones($user);
@@ -109,9 +109,51 @@ class DayItemMoveTest extends TestCase
         ])->assertOk()->assertJsonPath('moved', true);
 
         $item->refresh();
+        $this->assertSame('18:00', substr((string) $item->start_time, 0, 5));
+        $this->assertSame('18:30', substr((string) $item->end_time, 0, 5));
+        $this->assertSame($evening->id, $item->day_zone_id);
+        $this->assertSame('evening', $item->period);
+    }
+
+    public function test_entering_new_zone_clears_only_unfittable_duration(): void
+    {
+        $user = $this->user();
+        [$morning, $evening] = $this->zones($user);
+        $date = today()->toDateString();
+        $plan = $this->plan($user, $date);
+        // 4h duration cannot fit the 3h evening band → clock cleared for manual set.
+        $item = $this->item($user, $plan, ['date' => $date, 'day_zone_id' => $morning->id, 'period' => 'morning', 'start_time' => '06:00', 'end_time' => '10:00']);
+
+        $this->actingAs($user)->postJson(route('plans.items.move', $item), [
+            'date' => $date,
+            'to_zone_id' => $evening->id,
+        ])->assertOk()->assertJsonPath('moved', true);
+
+        $item->refresh();
         $this->assertNull($item->start_time);
         $this->assertNull($item->end_time);
         $this->assertSame($evening->id, $item->day_zone_id);
+    }
+
+    public function test_week_board_period_drop_mirrors_matching_zone(): void
+    {
+        $user = $this->user();
+        [$morning, $evening] = $this->zones($user);
+        $date = today()->toDateString();
+        $plan = $this->plan($user, $date);
+        $item = $this->item($user, $plan, ['date' => $date, 'day_zone_id' => $morning->id, 'period' => 'morning', 'start_time' => '06:30', 'end_time' => '07:00']);
+
+        // Week drops carry only a period (no to_zone_id).
+        $this->actingAs($user)->postJson(route('plans.items.move', $item), [
+            'date' => $date,
+            'period' => 'evening',
+        ])->assertOk()->assertJsonPath('moved', true);
+
+        $item->refresh();
+        $this->assertSame($evening->id, $item->day_zone_id);
+        $this->assertSame('evening', $item->period);
+        $this->assertSame('18:00', substr((string) $item->start_time, 0, 5));
+        $this->assertSame('18:30', substr((string) $item->end_time, 0, 5));
     }
 
     public function test_end_derived_from_expected_minutes_and_midnight_rejected(): void

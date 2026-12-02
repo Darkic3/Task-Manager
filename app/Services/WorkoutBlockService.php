@@ -41,17 +41,24 @@ class WorkoutBlockService
         }
 
         $plans = $user->workoutPlans()->where('status', 'active')->with('days')->get();
+
+        $zones = DayZone::forUser($user->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $overrides = DayZoneOverride::forUser($user->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->get();
+
+        // One-time placement for rows that predate zones (or were made
+        // while the user had none): timed but unzoned and ungrouped rows
+        // get their clock-derived zone. Rows the user explicitly ungrouped
+        // (null times) are never touched.
+        $this->backfillMissingZones($user, $start, $end, $zones, $overrides);
+
         if ($plans->isEmpty()) {
             $this->cleanupOrphans($user, $start, $end);
             $this->markMissed($user);
 
             return 0;
         }
-
-        $zones = DayZone::forUser($user->id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
-        $overrides = DayZoneOverride::forUser($user->id)
-            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->get();
         $weekCache = [];
         $created = 0;
 
@@ -103,6 +110,63 @@ class WorkoutBlockService
             if (isset($sessionKeys[$key]) || $block->time_entries_count > 0 || $block->day_logs_count > 0) {
                 continue; // something was recorded: keep the history as-is
             }
+            $missed += $this->cancelAsMissed($block) ? 1 : 0;
+        }
+
+        // Legacy title-only shadows (workout_day_id NULL, created before the
+        // column existed) for past days: same final state, matched by the
+        // active plan's day title for that weekday so user rows are untouched.
+        $titlesByWeekday = [];
+        foreach ($user->workoutPlans()->where('status', 'active')->with('days')->get() as $plan) {
+            foreach ($plan->days as $d) {
+                $titlesByWeekday[strtolower($d->weekday)][] = $d->title;
+            }
+        }
+        if (! empty($titlesByWeekday)) {
+            $legacyBlocks = PlanItem::forUser($user->id)
+                ->pending()
+                ->whereNull('workout_day_id')
+                ->whereDate('date', '<', today()->toDateString())
+                ->withCount(['timeEntries', 'dayLogs'])
+                ->get()
+                ->filter(fn ($b) => in_array($b->title, $titlesByWeekday[strtolower(Carbon::parse($b->date->toDateString())->format('l'))] ?? [], true));
+            $legacySessions = WorkoutSession::where('user_id', $user->id)
+                ->whereDate('workout_date', '<', today()->toDateString())
+                ->get(['workout_date', 'day_title'])
+                ->map(fn ($s) => ($s->workout_date instanceof Carbon ? $s->workout_date->toDateString() : substr((string) $s->workout_date, 0, 10)).'@'.$s->day_title)
+                ->flip();
+            foreach ($legacyBlocks as $block) {
+                $key = $block->date->toDateString().'@'.$block->title;
+                if (isset($legacySessions[$key]) || $block->time_entries_count > 0 || $block->day_logs_count > 0) {
+                    continue;
+                }
+                $missed += $this->cancelAsMissed($block) ? 1 : 0;
+            }
+        }
+
+        return $missed;
+    }
+
+    /**
+     * Flat unique day titles of the user's active workout plans. Used to
+     * recognize (and exclude) pre-column legacy title shadows.
+     *
+     * @return string[]
+     */
+    public function activeDayTitles(User $user): array
+    {
+        $titles = [];
+        foreach ($user->workoutPlans()->where('status', 'active')->with('days')->get() as $plan) {
+            foreach ($plan->days as $day) {
+                $titles[] = $day->title;
+            }
+        }
+
+        return array_values(array_unique($titles));
+    }
+
+    private function cancelAsMissed(PlanItem $block): bool
+    {
             DB::transaction(function () use ($block) {
                 $block->moves()->create([
                     'from_date' => $block->date->toDateString(),
@@ -118,10 +182,52 @@ class WorkoutBlockService
                 ]);
                 $block->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
             });
-            $missed++;
-        }
 
-        return $missed;
+        return true;
+    }
+
+    /**
+     * Assign clock-derived zones to timed rows that have neither a zone
+     * nor a period (e.g. blocks made before zones existed). Never touches
+     * rows whose clock was explicitly cleared or that carry a period.
+     */
+    private function backfillMissingZones(User $user, Carbon $start, Carbon $end, Collection $zones, Collection $overrides): void
+    {
+        if ($zones->isEmpty()) {
+            return;
+        }
+        $rows = PlanItem::forUser($user->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->whereNull('day_zone_id')
+            ->whereNull('period')
+            ->whereNotNull('start_time')
+            ->get();
+        if ($rows->isNotEmpty()) {
+            $resolvedByDate = [];
+            foreach ($rows as $row) {
+                $key = $row->date->toDateString();
+                $resolvedByDate[$key] ??= $this->resolvedFor($zones, $overrides, Carbon::parse($key));
+                $zone = $this->zones->zoneFor($row, $resolvedByDate[$key]);
+                if ($zone) {
+                    $row->update(['day_zone_id' => $zone->id, 'period' => $zone->legacy_period]);
+                }
+            }
+        }
+        // Blocks that already have a zone but predate the period mirror
+        // (created without it): fill the group label from their own zone.
+        // Untouched when the zone is gone or custom (no legacy period).
+        $ungrouped = PlanItem::forUser($user->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->whereNotNull('day_zone_id')
+            ->whereNull('period')
+            ->whereNotNull('start_time')
+            ->with('zone:id,legacy_period')
+            ->get();
+        foreach ($ungrouped as $row) {
+            if ($row->zone?->legacy_period) {
+                $row->update(['period' => $row->zone->legacy_period]);
+            }
+        }
     }
 
     private function ensureBlock(User $user, WorkoutPlan $plan, WorkoutDay $workoutDay, Carbon $day, Collection $zones, Collection $overrides, array &$weekCache): bool
@@ -130,11 +236,45 @@ class WorkoutBlockService
 
         // Any existing row (pending OR decided) pins the slot: cancelling
         // must never regenerate, and double runs stay idempotent.
-        $exists = PlanItem::forUser($user->id)
+        $real = PlanItem::forUser($user->id)
             ->whereDate('date', $dayKey)
             ->where('workout_day_id', $workoutDay->id)
-            ->exists();
-        if ($exists) {
+            ->first();
+        if ($real) {
+            $this->dedupeLegacyShadow($user, $real, $workoutDay->title, $dayKey);
+
+            return false;
+        }
+
+        // Legacy rows created before the workout_day_id column existed
+        // (title-only, workout_day_id NULL) describe the same slot. Heal
+        // them in place instead of creating a second visible block.
+        $legacy = PlanItem::forUser($user->id)
+            ->whereDate('date', $dayKey)
+            ->whereNull('workout_day_id')
+            ->where('title', $workoutDay->title)
+            ->withCount(['timeEntries', 'dayLogs'])
+            ->orderBy('id')
+            ->first();
+        if ($legacy) {
+            // A decided legacy row pins the slot like a real one: a
+            // cancelled/backlog/carried workout must never regenerate.
+            if ($legacy->decision_status !== PlanItem::DECISION_PENDING) {
+                return false;
+            }
+            $startTime = $this->clock($plan->default_start_time);
+            $endTime = $this->clock($plan->default_end_time);
+            $expected = ($startTime && $endTime) ? $this->diffMinutes($startTime, $endTime) : null;
+            $probe = new PlanItem(['user_id' => $user->id, 'title' => 'x', 'date' => $dayKey, 'start_time' => $legacy->start_time ?? $startTime]);
+            $zoneId = $this->zones->zoneFor($probe, $this->resolvedFor($zones, $overrides, $day))?->id;
+            $legacy->update([
+                'workout_day_id' => $workoutDay->id,
+                'start_time' => $legacy->start_time ?? $startTime,
+                'end_time' => $legacy->end_time ?? $endTime,
+                'day_zone_id' => $legacy->day_zone_id ?? $zoneId,
+                'expected_minutes' => $legacy->expected_minutes ?? $expected,
+            ]);
+
             return false;
         }
 
@@ -153,7 +293,9 @@ class WorkoutBlockService
         $week = $weekCache[$weekKey];
 
         $probe = new PlanItem(['user_id' => $user->id, 'title' => 'x', 'date' => $dayKey, 'start_time' => $startTime]);
-        $zoneId = $this->zones->zoneFor($probe, $this->resolvedFor($zones, $overrides, $day))?->id;
+        // Zone is the source of truth; the legacy period mirrors it so the
+        // week board groups the block in its time band from day one.
+        $zone = $this->zones->zoneFor($probe, $this->resolvedFor($zones, $overrides, $day));
 
         $sortOrder = (int) (PlanItem::where('weekly_plan_id', $week->id)->whereDate('date', $dayKey)->max('sort_order') ?? -1) + 1;
 
@@ -163,9 +305,10 @@ class WorkoutBlockService
                 'user_id' => $user->id,
                 'title' => $workoutDay->title, // snapshot of the day title
                 'date' => $dayKey,
+                'period' => $zone?->legacy_period,
                 'start_time' => $startTime,
                 'end_time' => $endTime,
-                'day_zone_id' => $zoneId,
+                'day_zone_id' => $zone?->id,
                 'workout_day_id' => $workoutDay->id,
                 'expected_minutes' => $expected,
                 'sort_order' => $sortOrder,
@@ -177,6 +320,44 @@ class WorkoutBlockService
         }
 
         return true;
+    }
+
+    /**
+     * Remove a title-only legacy shadow (workout_day_id NULL, created
+     * before the column existed) when the real block for the same slot
+     * already exists. History moves are reassigned so nothing is lost;
+     * rows with recorded actuals are never touched.
+     */
+    private function dedupeLegacyShadow(User $user, PlanItem $real, string $title, string $dayKey): void
+    {
+        $legacy = PlanItem::forUser($user->id)
+            ->whereDate('date', $dayKey)
+            ->whereNull('workout_day_id')
+            ->where('title', $title)
+            ->where('id', '!=', $real->id)
+            ->withCount(['timeEntries', 'dayLogs'])
+            ->orderBy('id')
+            ->first();
+        if (! $legacy) {
+            return;
+        }
+        if ($legacy->decision_status !== PlanItem::DECISION_PENDING) {
+            return;
+        }
+        if ($legacy->time_entries_count > 0 || $legacy->day_logs_count > 0) {
+            return;
+        }
+        $hasSession = WorkoutSession::where('user_id', $user->id)
+            ->whereDate('workout_date', $dayKey)
+            ->where('day_title', $title)
+            ->exists();
+        if ($hasSession) {
+            return;
+        }
+        DB::transaction(function () use ($legacy, $real) {
+            $legacy->moves()->update(['plan_item_id' => $real->id]);
+            $legacy->delete();
+        });
     }
 
     /**
