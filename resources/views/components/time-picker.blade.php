@@ -14,10 +14,11 @@
     'showNow' => true,
     'showAdjust' => true,
     'compact' => false,
+    'allowEmpty' => false,
 ])
 @php
     $tpIsFa = app()->getLocale() === 'fa';
-    $tpInitial = $value ?: now()->format('H:i');
+    $tpInitial = $value ?: ($allowEmpty ? '' : now()->format('H:i'));
     $tpFa = fn($s) => strtr((string) $s, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
 @endphp
 @push('styles')
@@ -116,7 +117,7 @@
     }
 </style>
 @endpush
-<div class="tp{{ $compact ? ' tp-compact' : '' }}" id="{{ $id }}" data-tp data-tp-fa="{{ $tpIsFa ? '1' : '0' }}"
+<div class="tp{{ $compact ? ' tp-compact' : '' }}" id="{{ $id }}" data-tp data-tp-fa="{{ $tpIsFa ? '1' : '0' }}" data-tp-allow-empty="{{ $allowEmpty ? '1' : '0' }}"
      data-tp-p-morning="{{ __('Morning') }}" data-tp-p-afternoon="{{ __('Afternoon') }}" data-tp-p-night="{{ __('Night') }}">
     <input type="hidden" @if($inputId)id="{{ $inputId }}"@endif @if($name)name="{{ $name }}"@endif value="{{ $tpInitial }}" data-tp-value>
     @if($compact)
@@ -127,6 +128,9 @@
             <button type="button" class="tp-step tp-step-sm" data-tp-adjust="15" title="{{ __('Adjust time') }}" aria-label="+15">+</button>
             @if($showNow)
                 <button type="button" class="tp-chip tp-chip-now" data-tp-preset="now">{{ __('Now') }}</button>
+            @endif
+            @if($allowEmpty)
+                <button type="button" class="tp-step tp-step-sm" data-tp-clear title="{{ __('Clear') }}" aria-label="{{ __('Clear') }}">×</button>
             @endif
         </div>
     @else
@@ -156,6 +160,9 @@
             @if($showAdjust)
                 <button type="button" class="tp-chip" data-tp-adjust="-15" title="{{ __('Adjust time') }}">−{{ $tpIsFa ? $tpFa('15') : '15' }}</button>
                 <button type="button" class="tp-chip" data-tp-adjust="15" title="{{ __('Adjust time') }}">+{{ $tpIsFa ? $tpFa('15') : '15' }}</button>
+            @endif
+            @if($allowEmpty)
+                <button type="button" class="tp-chip tp-chip-now" data-tp-clear title="{{ __('Clear') }}">{{ __('Clear') }}</button>
             @endif
         </div>
     @endif
@@ -190,7 +197,23 @@
     }
     function render(box) {
         var fa = isFa(box);
-        var val = parseHM(box.querySelector('[data-tp-value]').value) || nowHM();
+        var allowEmpty = box.getAttribute('data-tp-allow-empty') === '1';
+        var val = parseHM(box.querySelector('[data-tp-value]').value);
+        if (!val) {
+            if (allowEmpty) {
+                var hEl0 = box.querySelector('[data-tp-h]');
+                var mEl0 = box.querySelector('[data-tp-m]');
+                var hmEl0 = box.querySelector('[data-tp-hm]');
+                if (hEl0) hEl0.textContent = '--';
+                if (mEl0) mEl0.textContent = '--';
+                if (hmEl0) hmEl0.textContent = '--:--';
+                var pEl0 = box.querySelector('[data-tp-period]');
+                if (pEl0) pEl0.textContent = '';
+                box.querySelectorAll('[data-tp-preset]').forEach(function (chip) { chip.classList.remove('is-active'); });
+                return;
+            }
+            val = nowHM();
+        }
         var hs = pad(val.h), ms = pad(val.m);
         var hEl = box.querySelector('[data-tp-h]');
         var mEl = box.querySelector('[data-tp-m]');
@@ -259,11 +282,16 @@
     }
     window.TimePicker = api();
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-tp-step],[data-tp-preset],[data-tp-adjust]');
+        var btn = e.target.closest('[data-tp-step],[data-tp-preset],[data-tp-adjust],[data-tp-clear]');
         if (!btn) return;
         var box = btn.closest('[data-tp]');
         if (!box || !box.id) return;
         e.preventDefault();
+        if (btn.hasAttribute('data-tp-clear')) {
+            box.querySelector('[data-tp-value]').value = '';
+            render(box);
+            return;
+        }
         if (btn.hasAttribute('data-tp-step')) {
             var parts = btn.getAttribute('data-tp-step').split(':');
             window.TimePicker.step(box.id, parts[0], parseInt(parts[1], 10) || 0);

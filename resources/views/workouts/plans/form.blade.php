@@ -31,7 +31,20 @@
                 <div class="wb-field"><label class="wb-label">{{ __('Week number') }}</label><input class="wb-input" type="number" min="1" name="week_number" value="{{ old('week_number', $plan?->week_number) }}" placeholder="13"></div>
                 <div class="wb-field"><label class="wb-label">{{ __('Start date') }}</label><x-jalali-date name="start_date" :value="old('start_date', $plan?->start_date?->format('Y-m-d'))" class="wb-input" /><p class="wb-help mt-1">{{ __('Day 1 of the plan lands on this date — today’s workout follows from it.') }}</p></div>
                 <div class="wb-field"><label class="wb-label">{{ __('Status') }}</label><select class="wb-select" name="status"><option value="draft" @selected(old('status', $plan?->status ?? 'draft') === 'draft')>{{ __('Draft') }}</option><option value="active" @selected(old('status', $plan?->status) === 'active')>{{ __('Active') }}</option></select></div>
-                <div class="wb-field"><label class="wb-label">{{ __('Default workout time (optional)') }}</label><div style="display:flex;gap:8px"><input class="wb-input" type="time" name="default_start_time" value="{{ old('default_start_time', $plan?->default_start_time ? substr((string) $plan->default_start_time, 0, 5) : '') }}" style="flex:1"><input class="wb-input" type="time" name="default_end_time" value="{{ old('default_end_time', $plan?->default_end_time ? substr((string) $plan->default_end_time, 0, 5) : '') }}" style="flex:1"></div><p class="wb-help mt-1">{{ __('Used by the daily timeline only; end must be after start.') }}</p></div>
+                <div class="wb-field">
+                    <label class="wb-label">{{ __('Default workout time (optional)') }}</label>
+                    <div style="display:grid;gap:10px;">
+                        <div>
+                            <div class="wb-help" style="margin:0 0 4px;font-weight:700;">{{ __('Start') }}</div>
+                            <x-time-picker id="wPlanStart" name="default_start_time" :value="old('default_start_time', $plan?->default_start_time ? substr((string) $plan->default_start_time, 0, 5) : null)" :presets="['06:00', '07:00', '08:00', '12:00', '17:00', '18:00']" :show-now="false" :allow-empty="true" />
+                        </div>
+                        <div>
+                            <div class="wb-help" style="margin:0 0 4px;font-weight:700;">{{ __('End') }}</div>
+                            <x-time-picker id="wPlanEnd" name="default_end_time" :value="old('default_end_time', $plan?->default_end_time ? substr((string) $plan->default_end_time, 0, 5) : null)" :presets="['07:00', '08:00', '09:00', '13:00', '19:00', '20:00', '22:00']" :show-now="false" :allow-empty="true" />
+                        </div>
+                    </div>
+                    <p class="wb-help mt-1">{{ __('Used by the daily timeline only; end must be after start.') }}</p>
+                </div>
                 <div class="wb-field"><label class="wb-label">{{ __('Plan notes') }}</label><textarea class="wb-textarea" name="description" placeholder="{{ __('Goal, context, general guidance...') }}">{{ old('description', $plan?->description) }}</textarea></div>
                 <div class="wb-rules"><label class="wb-label">{{ __('Rules') }}</label><div id="rulesList"></div><button type="button" class="wb-add" onclick="addRule()"><i class="bi bi-plus"></i> {{ __('Add rule') }}</button><p class="wb-help mt-2">{{ __('Example: Main exercises → RIR 1–2') }}</p></div>
                 <div class="wb-week-nav">@foreach($initialDays as $index => $day)<button type="button" class="wb-day-tab {{ $day['type'] }} {{ $index === 0 ? 'active' : '' }}" data-day-tab="{{ $index }}"><span>{{ __(strtoupper(substr($day['weekday'],0,2))) }}</span><strong data-day-label="{{ $index }}">{{ $day['title'] }}</strong><small data-day-count="{{ $index }}">{{ count($day['exercises'] ?? []) }}</small></button>@endforeach</div>
