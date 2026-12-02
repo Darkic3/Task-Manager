@@ -50,22 +50,57 @@ class WeekTimelineTest extends TestCase
         $this->assertStringContainsString('Manage expectations', $html);
     }
 
-    public function test_workout_has_its_own_day_block(): void
+    public function test_workout_lives_in_its_group_with_done_state(): void
     {
         $user = $this->user();
         $date = today()->toDateString();
         $plan = $this->seedWeek($user, $date, 1);
         $wplan = \App\Models\WorkoutPlan::create(['user_id' => $user->id, 'title' => 'W', 'status' => 'active']);
-        $day = \App\Models\WorkoutDay::create(['workout_plan_id' => $wplan->id, 'weekday' => strtolower(today()->format('l')), 'title' => 'Legs', 'type' => 'training']);
-        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Legs', 'workout_day_id' => $day->id, 'date' => $date, 'start_time' => '06:00', 'end_time' => '07:00']);
+        $wday = \App\Models\WorkoutDay::create(['workout_plan_id' => $wplan->id, 'weekday' => strtolower(today()->format('l')), 'title' => 'Legs', 'type' => 'training']);
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Legs', 'workout_day_id' => $wday->id, 'date' => $date, 'period' => 'morning', 'start_time' => '06:00', 'end_time' => '07:00']);
+        \App\Models\WorkoutSession::create(['user_id' => $user->id, 'workout_plan_id' => $wplan->id, 'workout_day_id' => $wday->id, 'workout_date' => $date, 'status' => 'completed', 'started_at' => "$date 06:05:00", 'ended_at' => "$date 07:00:00", 'duration_seconds' => 3300]);
 
         $html = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('pl-wstrip', $html);
-        $this->assertStringContainsString('Legs', $html);
-        $this->assertStringContainsString(route('workouts.days.show', $day), $html);
-        // The allocation row itself stays in the board too.
-        $this->assertStringContainsString('Task 0', $html);
+        $this->assertStringNotContainsString('pl-wstrip', $html);
+        $this->assertSame(1, substr_count($html, '>Legs<'), 'workout must appear exactly once (in its group)');
+        // ...showing the session-derived done state in place.
+        $this->assertStringContainsString('is-done', $html);
+        // Morning group header comes before the Legs card, Evening after it.
+        $dayPos = strpos($html, 'data-day="' . $date . '"');
+        $this->assertNotFalse($dayPos);
+        $nextDay = strpos($html, 'data-day="', $dayPos + 10);
+        $chunk = substr($html, $dayPos, ($nextDay ?: strlen($html)) - $dayPos);
+        $this->assertGreaterThan(strpos($chunk, 'Morning'), strpos($chunk, 'Legs'));
+        $this->assertLessThan(strpos($chunk, 'Evening'), strpos($chunk, 'Legs'));
+    }
+
+    public function test_single_night_item_does_not_move_its_group(): void
+    {
+        $user = $this->user();
+        $date = today()->toDateString();
+        $plan = $this->seedWeek($user, $date, 0);
+        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Night owl', 'date' => $date, 'period' => 'night']);
+
+        $html = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
+
+        // Scope to the item's own day column, then assert fixed config order.
+        $dayPos = strpos($html, 'data-day="' . $date . '"');
+        $this->assertNotFalse($dayPos);
+        $nextDay = strpos($html, 'data-day="', $dayPos + 10);
+        $chunk = substr($html, $dayPos, ($nextDay ?: strlen($html)) - $dayPos);
+        $last = -1;
+        foreach (['Morning', 'Noon', 'Afternoon', 'Evening', 'Night', 'Anytime'] as $label) {
+            $p = strpos($chunk, $label);
+            $this->assertNotFalse($p, "group label $label missing");
+            $this->assertGreaterThan($last, $p, "group $label out of fixed order");
+            $last = $p;
+        }
+        $nightLabel = strpos($chunk, 'Night');
+        $owl = strpos($chunk, 'Night owl');
+        $eveningLabel = strpos($chunk, 'Evening');
+        $this->assertGreaterThan($nightLabel, $owl);
+        $this->assertGreaterThan($eveningLabel, $owl);
     }
 
     public function test_move_and_quick_add_still_work(): void

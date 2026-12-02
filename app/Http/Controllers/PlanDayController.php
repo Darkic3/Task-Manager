@@ -42,7 +42,9 @@ class PlanDayController extends Controller
         ]);
 
         // Pending allocations of the next 3 days for the pull-forward drawer.
+        // Workouts are excluded: tomorrow's training can never be done today.
         $upcoming = PlanItem::forUser($user->id)->pending()
+            ->whereNull('workout_day_id')
             ->whereDate('date', '>', $day->toDateString())
             ->whereDate('date', '<=', $day->copy()->addDays(3)->toDateString())
             ->with(['task:id,title'])

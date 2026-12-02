@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DayZone;
 use App\Models\DayZoneOverride;
 use App\Models\PlanItem;
+use App\Models\PlanMove;
 use App\Models\User;
 use App\Models\WeeklyPlan;
 use App\Models\WorkoutDay;
@@ -13,6 +14,7 @@ use App\Models\WorkoutSession;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A5 workout blocks: one PlanItem per active-plan training day, generated
@@ -41,6 +43,8 @@ class WorkoutBlockService
         $plans = $user->workoutPlans()->where('status', 'active')->with('days')->get();
         if ($plans->isEmpty()) {
             $this->cleanupOrphans($user, $start, $end);
+            $this->markMissed($user);
+
             return 0;
         }
 
@@ -62,8 +66,62 @@ class WorkoutBlockService
         }
 
         $this->cleanupOrphans($user, $start, $end);
+        $this->markMissed($user);
 
         return $created;
+    }
+
+    /**
+     * Missed workouts are final: pending past blocks with no session and no
+     * recorded actuals become cancelled (reason auto_missed) so they never
+     * surface in needs-attention, counts, or the upcoming drawer — and are
+     * never carried into another day. Recorded work is never touched.
+     */
+    private function markMissed(User $user): int
+    {
+        $blocks = PlanItem::forUser($user->id)
+            ->pending()
+            ->whereNotNull('workout_day_id')
+            ->whereDate('date', '<', today()->toDateString())
+            ->withCount(['timeEntries', 'dayLogs'])
+            ->get();
+
+        if ($blocks->isEmpty()) {
+            return 0;
+        }
+
+        $sessionKeys = WorkoutSession::where('user_id', $user->id)
+            ->whereIn('workout_day_id', $blocks->pluck('workout_day_id')->unique()->values())
+            ->whereDate('workout_date', '<', today()->toDateString())
+            ->get(['workout_day_id', 'workout_date'])
+            ->map(fn ($s) => $s->workout_day_id.'@'.($s->workout_date instanceof Carbon ? $s->workout_date->toDateString() : substr((string) $s->workout_date, 0, 10)))
+            ->flip();
+
+        $missed = 0;
+        foreach ($blocks as $block) {
+            $key = $block->workout_day_id.'@'.$block->date->toDateString();
+            if (isset($sessionKeys[$key]) || $block->time_entries_count > 0 || $block->day_logs_count > 0) {
+                continue; // something was recorded: keep the history as-is
+            }
+            DB::transaction(function () use ($block) {
+                $block->moves()->create([
+                    'from_date' => $block->date->toDateString(),
+                    'to_date' => $block->date->toDateString(),
+                    'from_period' => $block->period,
+                    'to_period' => $block->period,
+                    'from_time' => $block->start_time ? substr((string) $block->start_time, 0, 5) : null,
+                    'to_time' => $block->start_time ? substr((string) $block->start_time, 0, 5) : null,
+                    'from_zone_id' => $block->day_zone_id,
+                    'to_zone_id' => $block->day_zone_id,
+                    'move_type' => PlanMove::TYPE_CANCEL,
+                    'reason' => 'auto_missed',
+                ]);
+                $block->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
+            });
+            $missed++;
+        }
+
+        return $missed;
     }
 
     private function ensureBlock(User $user, WorkoutPlan $plan, WorkoutDay $workoutDay, Carbon $day, Collection $zones, Collection $overrides, array &$weekCache): bool

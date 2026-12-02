@@ -163,10 +163,22 @@ document.addEventListener('DOMContentLoaded', function () {
             .finally(function () { if (btn) btn.disabled = false; });
     }
 
+    /* lift the card while its ⋯ menu is open so the menu paints above later siblings */
+    document.addEventListener('toggle', function (e) {
+        var d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.classList.contains('pl-menu')) return;
+        var card = d.closest('[data-row]');
+        if (card) card.classList.toggle('menu-open', d.open);
+    }, true);
+
     /* close open ⋯ menus on outside click / Escape */
     document.addEventListener('click', function (e) {
         document.querySelectorAll('details.pl-menu[open]').forEach(function (d) {
-            if (!d.contains(e.target)) d.removeAttribute('open');
+            if (!d.contains(e.target)) {
+                d.removeAttribute('open');
+                var card = d.closest('[data-row]');
+                if (card) card.classList.remove('menu-open');
+            }
         });
         if (e.key === undefined && e.target.closest && e.target.closest('[data-close-sheet]')) {
             var sh = e.target.closest('.pl-sheet');

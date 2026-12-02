@@ -317,80 +317,25 @@
                         <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pw-day-body">
-                        {{-- Workout: its own block of the day (state comes from the session) --}}
-                        @php
-                            $wrows = collect(($timelineWeek['days'][$day['date']->toDateString()] ?? [])['zones'] ?? [])
-                                ->flatMap(fn ($z) => $z['rows'] ?? [])
-                                ->merge(($timelineWeek['days'][$day['date']->toDateString()] ?? [])['unzoned'] ?? [])
-                                ->filter(fn ($r) => !empty($r['ids']['workout_day_id']) || ($r['source'] ?? null) === 'workout')
-                                ->values();
-                        @endphp
-                        @if($wrows->count())
-                            <section class="pl-wstrip" aria-label="{{ __('Workout') }}">
-                                <span aria-hidden="true">🏋️</span>
-                                @foreach($wrows as $wr)
-                                    @php
-                                        $wid = $wr['ids']['workout_day_id'] ?? null;
-                                        $wsid = $wr['ids']['session_id'] ?? null;
-                                        $wstate = $wr['state'] ?? 'pending';
-                                        $wgo = $wstate === 'in_progress' && $wsid
-                                            ? route('workouts.sessions.show', $wsid)
-                                            : ($wid ? route('workouts.days.show', $wid) : null);
-                                    @endphp
-                                    <span class="t">{{ $wr['title'] }}</span>
-                                    @if(!empty($wr['start']) && !empty($wr['end']))
-                                        <span class="s pl-tnum">{{ $wr['start'] }}–{{ $wr['end'] }}</span>
-                                    @endif
-                                    @if(($wr['actual_minutes'] ?? 0) > 0)
-                                        <span class="s pl-tnum">{{ sprintf('%d:%02d', intdiv($wr['actual_minutes'], 60), $wr['actual_minutes'] % 60) }}</span>
-                                    @endif
-                                    @if(!empty($wr['workout']) && (($wr['workout']['exercises'] ?? 0) > 0 || ($wr['workout']['sets'] ?? 0) > 0))
-                                        <span class="s">{{ app_num($wr['workout']['exercises']) }} {{ __('moves') }} · {{ app_num($wr['workout']['sets']) }} {{ __('sets') }}</span>
-                                    @endif
-                                    @if($wstate === 'completed')
-                                        <span class="st-done">✓ {{ __('Done') }}</span>
-                                    @elseif($wstate === 'in_progress')
-                                        <span class="st-prog">● {{ __('In progress') }}</span>
-                                    @elseif($wstate === 'cancelled')
-                                        <span style="color:var(--pl-faint);font-weight:700;">{{ __('Skipped') }}</span>
-                                    @endif
-                                    @if($wgo && $wstate !== 'completed' && $wstate !== 'cancelled')
-                                        <a class="open" href="{{ $wgo }}">{{ $wstate === 'in_progress' ? __('Continue') : __('Start') }}</a>
-                                    @endif
-                                @endforeach
-                            </section>
-                        @endif
-                        @foreach($day['groups'] as $group)
+                        {{-- Fixed group order: every period band always renders in
+                             config position (empty ones stay as drop targets),
+                             so assigning an item never moves a section. --}}
+                        @foreach($periodOrder as $pkey)
+                            @php
+                                $pmeta = $pkey === '__none' ? $periodMeta['__none'] : ($periodMeta[$pkey] ?? $periodMeta['__none']);
+                                $pitems = $day['items']->filter(fn ($i) => ($i->period ?? '__none') === $pkey)->values();
+                            @endphp
                             <div>
-                                <p class="pw-group-lbl" style="color:{{ $group['color'] }};">
-                                    <i class="bi {{ $group['icon'] }}"></i> {{ $group['label'] }}
+                                <p class="pw-group-lbl" style="color:{{ $pmeta['color'] }};">
+                                    <i class="bi {{ $pmeta['icon'] }}"></i> {{ $pmeta['label'] }}
                                 </p>
-                                <div class="pw-drop" data-date="{{ $day['date']->toDateString() }}" data-period="{{ $group['key'] ?? '' }}">
-                                    @foreach($group['items'] as $item)
+                                <div class="pw-drop" data-date="{{ $day['date']->toDateString() }}" data-period="{{ $pkey === '__none' ? '' : $pkey }}">
+                                    @foreach($pitems as $item)
                                         @include('plans.week._item', ['item' => $item])
                                     @endforeach
                                 </div>
                             </div>
                         @endforeach
-                        {{-- Empty period groups are still drop targets --}}
-                        @foreach($periodOrder as $pkey)
-                            @if($pkey !== '__none' && !$day['items']->contains(fn ($i) => ($i->period ?? '__none') === $pkey))
-                                <div>
-                                    <p class="pw-group-lbl" style="color:{{ $periodMeta[$pkey]['color'] }};">
-                                        <i class="bi {{ $periodMeta[$pkey]['icon'] }}"></i> {{ $periodMeta[$pkey]['label'] }}
-                                    </p>
-                                    <div class="pw-drop" data-date="{{ $day['date']->toDateString() }}" data-period="{{ $pkey }}"></div>
-                                </div>
-                            @endif
-                        @endforeach
-                        @if(!$day['items']->contains(fn ($i) => $i->period === null))
-                            <div>
-                                <p class="pw-group-lbl" style="color:{{ $periodMeta['__none']['color'] }};">
-                                    <i class="bi {{ $periodMeta['__none']['icon'] }}"></i> {{ $periodMeta['__none']['label'] }}
-                                </p>
-                                <div class="pw-drop" data-date="{{ $day['date']->toDateString() }}" data-period=""></div>
-                            </div>
-                        @endif
                     </div>
                     <div class="pw-day-foot">
                         <button type="button" class="pw-add-btn" data-add="task" data-date="{{ $day['date']->toDateString() }}">

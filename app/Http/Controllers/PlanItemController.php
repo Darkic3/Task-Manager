@@ -265,6 +265,7 @@ class PlanItemController extends Controller
     {
         $this->authorizeItem($item);
         abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        abort_if($item->workout_day_id !== null, 422, __('Workout blocks cannot be carried.'));
         $data = $request->validate(['reason' => 'nullable|string|max:2000']);
 
         $target = max($item->date->toDateString(), today()->toDateString());
@@ -288,6 +289,7 @@ class PlanItemController extends Controller
     {
         $this->authorizeItem($item);
         abort_unless($item->isPending(), 422, __('Only pending items can be decided.'));
+        abort_if($item->workout_day_id !== null, 422, __('Workout blocks cannot be pulled forward.'));
         abort_unless($item->date->toDateString() > today()->toDateString(), 422, __('Only future items can be pulled forward.'));
         $data = $request->validate([
             'period' => ['nullable', \Illuminate\Validation\Rule::in(StorePlanItemRequest::periodKeys())],

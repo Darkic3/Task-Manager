@@ -2,6 +2,16 @@
 @php
     $displayTitle = $item->task?->title ?? $item->title;
     $isDone = ($item->task?->status ?? null) === 'completed';
+    // Workout blocks have no task: their state comes from the session of the
+    // same day (map provided by the board; absent in JSON re-renders).
+    $ws = null;
+    if (!empty($item->workout_day_id) && isset($workoutSessions)) {
+        $ws = $workoutSessions->get($item->workout_day_id.'@'.$item->date->toDateString());
+        if ($ws && $ws->status === 'completed') {
+            $isDone = true;
+        }
+    }
+    $isCancelled = ($item->decision_status ?? null) === \App\Models\PlanItem::DECISION_CANCELLED;
 @endphp
 <div class="pw-item{{ $isDone ? ' is-done' : '' }}"
      draggable="true"
@@ -33,6 +43,12 @@
             @endif
             @if($isDone)
                 <span class="pw-chip done"><i class="bi bi-check2-circle"></i> {{ __('Done') }}</span>
+            @endif
+            @if($item->workout_day_id && $ws && $ws->status === 'in_progress')
+                <span class="pw-chip task">● {{ __('In progress') }}</span>
+            @endif
+            @if($isCancelled)
+                <span class="pw-chip" style="background:#f1f5f9;color:#64748b;">{{ __('Skipped') }}</span>
             @endif
         </div>
     </div>

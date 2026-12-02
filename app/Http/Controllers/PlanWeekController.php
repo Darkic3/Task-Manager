@@ -61,6 +61,17 @@ class PlanWeekController extends Controller
         // visible here until the user decides, independently of this board.
         $pendingPastCount = \App\Models\PlanItem::forUser($user->id)->unresolved()->count();
 
+        // Workout session states for the board (one grouped query, no N+1):
+        // keyed by workout_day_id + date so each block shows live state.
+        $workoutDayIds = $items->whereNotNull('workout_day_id')->pluck('workout_day_id')->unique()->values();
+        $workoutSessions = ($plan && $workoutDayIds->isNotEmpty())
+            ? \App\Models\WorkoutSession::where('user_id', $user->id)
+                ->whereBetween('workout_date', [$week->toDateString(), $weekEnd->toDateString()])
+                ->whereIn('workout_day_id', $workoutDayIds)
+                ->get(['workout_day_id', 'workout_date', 'status'])
+                ->keyBy(fn ($s) => $s->workout_day_id.'@'.$s->workout_date->toDateString())
+            : collect();
+
         $shared = [
             'week' => $week,
             'weekEnd' => $weekEnd,
@@ -77,10 +88,19 @@ class PlanWeekController extends Controller
             'pendingPastCount' => $pendingPastCount,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
+            'workoutSessions' => $workoutSessions,
         ];
 
-        // A6: week() powers the per-day workout block (state from sessions).
-        $shared['timelineWeek'] = app(\App\Services\DayTimelineService::class)->week($user, $week);
+        // Workout session states for the board (one grouped query, no N+1):
+        // keyed by workout_day_id + date so each block shows live state.
+        $workoutDayIds = $items->whereNotNull('workout_day_id')->pluck('workout_day_id')->unique()->values();
+        $shared['workoutSessions'] = ($plan && $workoutDayIds->isNotEmpty())
+            ? \App\Models\WorkoutSession::where('user_id', $user->id)
+                ->whereBetween('workout_date', [$week->toDateString(), $weekEnd->toDateString()])
+                ->whereIn('workout_day_id', $workoutDayIds)
+                ->get(['workout_day_id', 'workout_date', 'status'])
+                ->keyBy(fn ($s) => $s->workout_day_id.'@'.$s->workout_date->toDateString())
+            : collect();
 
         return view('plans.week.index', $shared);
     }
