@@ -195,6 +195,7 @@
     @endif
 
     @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
+    @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null)])
 
     @if(!$plan)
         <div class="px-group"><div class="px-empty">

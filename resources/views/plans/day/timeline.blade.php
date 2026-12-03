@@ -42,6 +42,7 @@ $s = $timeline['summary'];
     @endif
 
     @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
+    @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null)])
 
     @forelse($timeline['zones'] as $zone)
         @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm])

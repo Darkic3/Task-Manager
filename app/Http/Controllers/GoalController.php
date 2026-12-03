@@ -15,17 +15,111 @@ class GoalController extends Controller
 {
     public function index()
     {
-        $goal = Goal::forUser(Auth::id())->active()->first();
+        $user = Auth::user();
+        $goal = Goal::forUser($user->id)->active()->first()
+            ?? Goal::forUser($user->id)->latest('id')->first();
         if (! $goal) {
-            $any = Goal::forUser(Auth::id())->latest('id')->first();
-            if (! $any) {
-                return redirect()->route('goals.setup');
-            }
-            // Has goals but none active → edit the latest (archived/completed view).
-            return redirect()->route('goals.edit');
+            return redirect()->route('goals.setup');
         }
 
-        return redirect()->route('goals.edit');
+        $data = \Illuminate\Support\Facades\Cache::remember(
+            "goals:dashboard:{$user->id}:{$goal->id}",
+            60,
+            fn () => $this->dashboardData($user, $goal)
+        );
+
+        return view('goals.index', $data);
+    }
+
+    /** Dashboard payload (cached 60s; chart window capped at last 26 weeks). */
+    private function dashboardData($user, Goal $goal): array
+    {
+        $today = today()->startOfDay();
+        $daysToExam = $goal->exam_date
+            ? max(0, (int) $today->diffInDays($goal->exam_date->copy()->startOfDay(), false))
+            : null;
+
+        $start = $goal->start_date ? $goal->start_date->copy()->startOfDay() : $today->copy();
+        $rampEnd = $goal->ramp_end_date
+            ? $goal->ramp_end_date->copy()->startOfDay()
+            : ($goal->exam_date ? $goal->exam_date->copy()->subDays(21)->startOfDay() : $today->copy());
+        $rampPct = 0;
+        if ($rampEnd->gt($start)) {
+            $rampPct = (int) round(max(0, min(1, $start->diffInDays(min($today, $rampEnd)) / max(1, $start->diffInDays($rampEnd)))) * 100);
+        } elseif ($today->gte($rampEnd)) {
+            $rampPct = 100;
+        }
+
+        $endWeek = \App\Models\WeeklyPlan::weekStartFor($today);
+        $firstWeek = \App\Models\WeeklyPlan::weekStartFor($start);
+        $minWeek = $endWeek->copy()->subDays(7 * 25);
+        if ($firstWeek->lt($minWeek)) {
+            $firstWeek = $minWeek;
+        }
+
+        $range = \App\Services\Goals\GoalMetricsService::range($user, $goal, $firstWeek, $endWeek->copy()->addDays(6));
+        $targets = \App\Models\GoalWeekTarget::where('user_id', $user->id)
+            ->where('goal_id', $goal->id)
+            ->whereBetween('week_start', [$firstWeek->toDateString(), $endWeek->toDateString()])
+            ->pluck('levels', 'week_start')
+            ->mapWithKeys(fn ($lv, $k) => [\Carbon\Carbon::parse($k)->toDateString() => $lv])
+            ->all();
+
+        // Per-week series from the range daily buckets.
+        $weeks = [];
+        $cursor = $firstWeek->copy();
+        while ($cursor->lte($endWeek)) {
+            $weeks[] = $cursor->toDateString();
+            $cursor->addDays(7);
+        }
+        $byWeek = [];
+        foreach ($range['daily'] ?? [] as $d) {
+            $wk = \App\Models\WeeklyPlan::weekStartFor($d['date'])->toDateString();
+            $byWeek[$wk]['minutes'] = ($byWeek[$wk]['minutes'] ?? 0) + (int) ($d['minutes'] ?? 0);
+        }
+        $chart = [];
+        $weeksHitFloor = 0;
+        foreach ($weeks as $wk) {
+            $mins = (int) ($byWeek[$wk]['minutes'] ?? 0);
+            $ideal = \App\Services\Goals\RampService::idealWeekly($goal, \Carbon\Carbon::parse($wk));
+            $lv = $targets[$wk] ?? [];
+            $floor = isset($lv['minutes']['floor']) ? (float) $lv['minutes']['floor'] : null;
+            if ($floor !== null && $mins >= $floor) {
+                $weeksHitFloor++;
+            }
+            $chart[] = [
+                'week' => $wk,
+                'actual_daily' => round($mins / 7, 1),
+                'ideal_daily' => round($ideal / 7, 1),
+                'target_daily' => isset($lv['minutes']['target']) && $lv['minutes']['target'] !== null
+                    ? round(((float) $lv['minutes']['target']) / 7, 1) : null,
+                'floor' => $floor,
+            ];
+        }
+
+        return [
+            'goal' => $goal,
+            'daysToExam' => $daysToExam,
+            'rampPct' => $rampPct,
+            'rampEnd' => $rampEnd,
+            'idealToday' => \App\Services\Goals\RampService::idealDailyMinutesOn($goal, $today),
+            'chart' => $chart,
+            'totals' => [
+                'minutes' => $range['minutes'] ?? 0,
+                'hours' => round((($range['minutes'] ?? 0) / 60), 1),
+                'pages' => $range['pages'] ?? 0,
+                'blocks' => $range['blocks'] ?? 0,
+                'tasks' => (($range['tasks_done_leaf'] ?? 0) + ($range['tasks_done_parent'] ?? 0)),
+                'weeks_hit_floor' => $weeksHitFloor,
+                'weeks_total' => count($weeks),
+            ],
+            'weekCard' => \App\Services\Goals\GoalWeekCardService::data($user, $today),
+            'todayData' => \App\Services\Goals\GoalMetricsService::today($user, $goal, $today),
+            'habits' => $this->habitsData($goal),
+            'lastReview' => \App\Models\GoalReview::where('user_id', $user->id)
+                ->where('goal_id', $goal->id)->orderByDesc('week_start')->first(),
+            'weekStart' => $endWeek,
+        ];
     }
 
     public function setup()
@@ -64,6 +158,19 @@ class GoalController extends Controller
             ->orderBy('sort_order')->orderBy('id')->get(['id', 'name']);
 
         // B5: supporting habits (read-only stats, links CRUD in form below).
+        $habits = $this->habitsData($goal);
+        $routines = \App\Models\Routine::where('user_id', Auth::id())
+            ->orderBy('title')->get(['id', 'title', 'tracking_mode', 'value_kind']);
+
+        return view('goals.form', [
+            'goal' => $goal, 'projects' => $projects, 'mode' => 'edit',
+            'routineLinks' => $habits['links'], 'routineStats' => $habits['stats'], 'routines' => $routines,
+        ]);
+    }
+
+    /** Supporting-habit links + read-only stats for a goal. */
+    private function habitsData(Goal $goal): array
+    {
         $links = $goal->routineLinks()->with(['routine' => fn ($q) => $q->withTrashed()])->get();
         $week = \App\Models\WeeklyPlan::weekStartFor(today());
         $prev = $week->copy()->subDays(7);
@@ -85,13 +192,8 @@ class GoalController extends Controller
             }
             $routineStats[$link->id] = $stat;
         }
-        $routines = \App\Models\Routine::where('user_id', Auth::id())
-            ->orderBy('title')->get(['id', 'title', 'tracking_mode', 'value_kind']);
 
-        return view('goals.form', [
-            'goal' => $goal, 'projects' => $projects, 'mode' => 'edit',
-            'routineLinks' => $links, 'routineStats' => $routineStats, 'routines' => $routines,
-        ]);
+        return ['links' => $links, 'stats' => $routineStats];
     }
 
     /** Average clock value (minutes from midnight) for time-kind routines. */
