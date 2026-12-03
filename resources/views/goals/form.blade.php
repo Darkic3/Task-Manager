@@ -162,13 +162,14 @@
     function tick() {
         const s = startInput?.value, e = examInput?.value;
         const b = parseInt(baseInput?.value || '0', 10), i = parseInt(idealInput?.value || '0', 10);
+        const unit = @json(__('min'));
         if (!s || !e) { box.textContent = ''; return; }
         const sd = new Date(s), ed = new Date(e);
         if (isNaN(sd) || isNaN(ed)) { box.textContent = ''; return; }
         const mid = new Date((sd.getTime() + ed.getTime()) / 2);
         const midVal = Math.round((b + i) / 2);
         const rampEnd = new Date(ed.getTime() - 21 * 864e5);
-        box.textContent = @json(__('Ramp preview')) + ': ' + fmt(s) + ' → ' + b + 'm · ' + fmt(mid.toISOString().slice(0,10)) + ' ≈ ' + midVal + 'm · ' + fmt(rampEnd.toISOString().slice(0,10)) + ' → ' + fmt(e);
+        box.textContent = @json(__('Ramp preview')) + ': ' + fmt(s) + ' → ' + b + unit + ' · ' + fmt(mid.toISOString().slice(0,10)) + ' ≈ ' + midVal + unit + ' · ' + fmt(rampEnd.toISOString().slice(0,10)) + ' → ' + fmt(e);
     }
     [startInput, examInput, baseInput, idealInput].forEach(el => el && el.addEventListener('input', tick));
     tick();
