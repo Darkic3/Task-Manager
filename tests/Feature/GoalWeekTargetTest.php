@@ -31,7 +31,7 @@ class GoalWeekTargetTest extends TestCase
     public function test_upsert_and_validation(): void
     {
         $user = User::factory()->create();
-        $this->goal($user);
+        $goal = $this->goal($user);
         $ws = WeeklyPlan::weekStartFor(today())->toDateString();
 
         $payload = ['levels' => [
@@ -39,7 +39,7 @@ class GoalWeekTargetTest extends TestCase
             'pages' => ['floor' => 10, 'target' => 20, 'stretch' => 30],
         ], 'note' => 'hello'];
         $this->actingAs($user)->putJson(route('goals.weeks.update', $ws), $payload)->assertOk();
-        $this->assertDatabaseHas('goal_week_targets', ['goal_id' => 1, 'week_start' => $ws]);
+        $this->assertDatabaseHas('goal_week_targets', ['goal_id' => $goal->id, 'week_start' => $ws]);
 
         // Update same week (upsert, still one row).
         $payload['levels']['minutes']['target'] = 250;

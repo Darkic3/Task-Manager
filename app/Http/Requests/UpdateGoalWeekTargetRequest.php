@@ -15,7 +15,11 @@ class UpdateGoalWeekTargetRequest extends FormRequest
     public function rules(): array
     {
         $num = ['nullable', 'numeric', 'min:0', 'max:999999'];
-        $rules = ['note' => 'nullable|string|max:2000'];
+        $rules = [
+            'note' => 'nullable|string|max:2000',
+            'origin' => ['nullable', \Illuminate\Validation\Rule::in(['manual', 'suggestion', 'edited_suggestion'])],
+            'suggested_levels' => 'nullable|array',
+        ];
         foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
             foreach (['floor', 'target', 'stretch'] as $k) {
                 $rules["levels.{$m}.{$k}"] = $num;

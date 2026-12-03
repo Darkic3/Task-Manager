@@ -464,6 +464,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/goals/archive', [\App\Http\Controllers\GoalController::class, 'archive'])->name('goals.archive');
     // B3: weekly levels (upsert) + copy from previous week.
     Route::get('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'show'])->name('goals.weeks.show');
+    Route::get('/goals/weeks/{weekStart}/suggest', [\App\Http\Controllers\GoalWeekTargetController::class, 'suggest'])->name('goals.weeks.suggest');
     Route::put('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'update'])->name('goals.weeks.update');
     Route::post('/goals/weeks/{weekStart}/copy', [\App\Http\Controllers\GoalWeekTargetController::class, 'copy'])->name('goals.weeks.copy');
 

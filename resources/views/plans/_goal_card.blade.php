@@ -81,6 +81,8 @@
             <summary style="font-size:12.5px;font-weight:800;color:#059669;cursor:pointer;">{{ __('Edit weekly levels') }}</summary>
             <form method="POST" action="{{ route('goals.weeks.update', $gc['week_start']) }}" data-goal-form style="margin-top:8px;overflow-x:auto;">
                 @csrf @method('PUT')
+                <input type="hidden" name="origin" value="manual" data-goal-origin>
+                <input type="hidden" name="suggested_levels" value="" data-goal-suggested>
                 <table style="font-size:12.5px;border-collapse:collapse;min-width:100%;">
                     <thead><tr style="color:#94a3b8;">
                         <th></th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th><th>{{ __('Last week') }}</th>
@@ -102,13 +104,71 @@
                     @endforeach
                     </tbody>
                 </table>
-                <div style="display:flex;gap:8px;margin-top:8px;">
+                <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
                     <button type="submit" style="padding:8px 18px;border:none;border-radius:9px;background:#059669;color:#fff;font-weight:800;">{{ __('Save levels') }}</button>
                     <button type="submit" form="goalCopyForm" style="padding:8px 18px;border-radius:9px;border:1px solid #a7f3d0;background:#fff;color:#047857;font-weight:700;">{{ __('Copy from last week') }}</button>
+                    <button type="button" data-goal-suggest data-url="{{ route('goals.weeks.suggest', $gc['week_start']) }}" style="padding:8px 18px;border-radius:9px;border:1.5px dashed #059669;background:#ecfdf5;color:#047857;font-weight:800;">✨ {{ __('Suggest') }}</button>
                 </div>
+                <div data-goal-suggest-result style="margin-top:8px;display:grid;gap:6px;"></div>
             </form>
             <form id="goalCopyForm" method="POST" action="{{ route('goals.weeks.copy', $gc['week_start']) }}">@csrf</form>
         </details>
+        <script>
+        (function () {
+            const card = document.currentScript?.closest('[data-goal-card]');
+            if (!card || card.dataset.goalSuggestWired) return;
+            card.dataset.goalSuggestWired = '1';
+            const btn = card.querySelector('[data-goal-suggest]');
+            const box = card.querySelector('[data-goal-suggest-result]');
+            const form = card.querySelector('[data-goal-form]');
+            if (!btn || !box || !form) return;
+            const originInput = form.querySelector('[data-goal-origin]');
+            const snapInput = form.querySelector('[data-goal-suggested]');
+            form.addEventListener('input', () => {
+                if (originInput && originInput.value === 'suggestion') originInput.value = 'edited_suggestion';
+            });
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                box.innerHTML = '<span style="font-size:12.5px;color:#64748b;">…</span>';
+                try {
+                    const r = await fetch(btn.dataset.url, { headers: { 'Accept': 'application/json' } });
+                    const j = await r.json();
+                    if (!j.ok) throw new Error('bad');
+                    const s = j.suggestion, cur = j.current_levels || {};
+                    const fmt = v => (v === null || v === undefined || v === '') ? '–' : v;
+                    let html = '<div style="background:#f8fafc;border:1px dashed #a7f3d0;border-radius:10px;padding:10px 12px;font-size:12.5px;display:grid;gap:6px;">';
+                    for (const m of ['minutes', 'blocks']) {
+                        const lv = (s.levels || {})[m];
+                        if (!lv) continue;
+                        const c = cur[m] || {};
+                        html += '<div><strong>' + m + '</strong>: ' + fmt(c.floor) + '/' + fmt(c.target) + '/' + fmt(c.stretch)
+                            + ' → <strong>' + lv.floor + '/' + lv.target + '/' + lv.stretch + '</strong></div>';
+                    }
+                    html += '<ul style="margin:0;padding-inline-start:18px;color:#475569;">'
+                        + (s.reasons || []).map(x => '<li>' + String(x.text_fa || '').replace(/</g, '&lt;') + '</li>').join('')
+                        + '</ul>';
+                    html += '<div><button type="button" data-goal-apply style="padding:7px 16px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;">'
+                        + 'اعمال در فرم' + '</button></div></div>';
+                    box.innerHTML = html;
+                    box.querySelector('[data-goal-apply]').addEventListener('click', () => {
+                        for (const m of ['minutes', 'blocks', 'pages', 'tasks']) {
+                            for (const k of ['floor', 'target', 'stretch']) {
+                                const inp = form.querySelector(`[name="levels[${m}][${k}]"]`);
+                                const v = (s.levels || {})[m]?.[k];
+                                if (inp && v !== undefined && v !== null) inp.value = v;
+                            }
+                        }
+                        if (snapInput) snapInput.value = JSON.stringify(s.levels || {});
+                        if (originInput) originInput.value = 'suggestion';
+                    });
+                } catch (e) {
+                    box.innerHTML = '';
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        })();
+        </script>
         @endif
     @endif
 </div>
