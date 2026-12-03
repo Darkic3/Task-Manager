@@ -194,6 +194,8 @@
         </div>
     @endif
 
+    @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
+
     @if(!$plan)
         <div class="px-group"><div class="px-empty">
             {{ __('No weekly plan covers this date yet.') }}

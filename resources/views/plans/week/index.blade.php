@@ -369,6 +369,8 @@
         </div>
     </div>
 
+    @include('plans._goal_card', ['goalCard' => $goalCard ?? null])
+
     @if(!$plan)
         <div class="pe-empty">
             <div class="pe-empty-ico"><i class="bi bi-calendar-plus"></i></div>

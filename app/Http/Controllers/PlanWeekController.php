@@ -82,6 +82,9 @@ class PlanWeekController extends Controller
             ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
             : [];
 
+        // B3: goal this week (cached 60s).
+        $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $week);
+
         $shared = [
             'week' => $week,
             'weekEnd' => $weekEnd,
@@ -100,6 +103,7 @@ class PlanWeekController extends Controller
             'periodOrder' => $this->planPeriodOrder(),
             'workoutSessions' => $workoutSessions,
             'planStats' => $planStats,
+            'goalCard' => $goalCard,
         ];
 
         // Workout session states for the board (one grouped query, no N+1):

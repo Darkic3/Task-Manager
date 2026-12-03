@@ -141,6 +141,9 @@ class PlanDayController extends Controller
             ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
             : [];
 
+        // B3: compact goal summary (cached 60s, week of the viewed day).
+        $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $day);
+
         return [
             'day' => $day,
             'dayLabel' => app()->getLocale() === 'fa'
@@ -158,6 +161,7 @@ class PlanDayController extends Controller
             'actualSeconds' => $actualSeconds,
             'actualQuantity' => $actualQuantity,
             'planStats' => $planStats,
+            'goalCard' => $goalCard,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
         ];
