@@ -136,6 +136,8 @@ class WeekTimelineTest extends TestCase
         // Week strip cards carry a load badge each; today is highlighted.
         $this->assertSame(7, substr_count($html, '<span class="pw-jump-n"'));
         $this->assertStringContainsString('aria-current="date"', $html);
+        // Today loads pre-selected in the week strip.
+        $this->assertStringContainsString('is-today is-active', $html);
     }
 
     public function test_move_and_quick_add_still_work(): void

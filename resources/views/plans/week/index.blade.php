@@ -404,7 +404,7 @@
         {{-- Week strip: jump to any day, with per-day load at a glance --}}
         <nav class="pw-jump" aria-label="{{ __('Jump to day') }}">
             @foreach($days as $day)
-                <a href="#pw-day-{{ $day['date']->toDateString() }}" class="{{ $day['isToday'] ? 'is-today' : '' }}" @if($day['isToday']) aria-current="date" @endif>
+                <a href="#pw-day-{{ $day['date']->toDateString() }}" class="{{ $day['isToday'] ? 'is-today is-active' : '' }}" @if($day['isToday']) aria-current="date" @endif>
                     <span class="pw-jump-dow">{{ app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('%A') : $day['date']->format('D') }}</span>
                     <span class="pw-jump-date">{{ app()->getLocale() === 'fa' ? app_num(\Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('j')) : $day['date']->format('j') }}</span>
                     <span class="pw-jump-n">{{ app_num($day['items']->count()) }}</span>
@@ -756,6 +756,22 @@ document.addEventListener('DOMContentLoaded', function () {
         var pwCard = document.querySelector('.pw-item[data-id="' + pwPending + '"]');
         var pwEdit = pwCard ? pwCard.querySelector('[data-action="edit"]') : null;
         if (pwEdit) { pwEdit.click(); pwToast(pwSetTimeMsg); }
+    }
+
+    /* today is always the selected day on load: the strip centers on its
+       chip (all screens), and mobile lands on its column. */
+    try { localStorage.removeItem('pw-selday'); } catch (_) {}
+    var todayLink = document.querySelector('.pw-jump a.is-today');
+    var landingSec = board.querySelector('.pw-day.is-today');
+    if (todayLink) {
+        document.querySelectorAll('.pw-jump a.is-active').forEach(function (x) { x.classList.remove('is-active'); });
+        todayLink.classList.add('is-active');
+        if ('scrollIntoView' in todayLink) {
+            try { todayLink.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) {}
+        }
+    }
+    if (!pwPending && window.innerWidth <= 720 && landingSec && 'scrollIntoView' in landingSec) {
+        try { landingSec.scrollIntoView(); } catch (_) {}
     }
 
     /* ── Modal ── */
