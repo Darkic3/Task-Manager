@@ -55,6 +55,9 @@ $startHref = $wsid && $row['state'] === 'in_progress'
                 @if(!empty($workout) && (($workout['exercises'] ?? 0) > 0 || ($workout['sets'] ?? 0) > 0))
                     <span class="pl-chip info">{{ app_num($workout['exercises']) }} {{ __('moves') }} · {{ app_num($workout['sets']) }} {{ __('sets') }}</span>
                 @endif
+                @if(!empty($row['study_part']))
+                    <span class="pl-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => $row['study_part']['position'], 'total' => $row['study_part']['total']]) }}@if($row['study_part']['percent'] !== null) · {{ $row['study_part']['percent'] }}%@endif</span>
+                @endif
                 @if($isUnplanned)
                     <span class="pl-chip violet">{{ __('Unplanned') }}</span>
                 @endif

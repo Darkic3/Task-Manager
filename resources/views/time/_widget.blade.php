@@ -303,6 +303,69 @@
     };
 
     loadTasks();
+    window.promptStudyAnnotate = function (result) {
+        const prompt = result && result.study_prompt;
+        const entry = result && result.entry;
+        if (!prompt || !prompt.show || !entry) return Promise.resolve();
+        const dialog = document.createElement('dialog');
+        dialog.style.cssText = 'border:0;border-radius:14px;padding:0;width:min(420px,calc(100vw - 28px));box-shadow:0 20px 60px #0004;color:#1f2937';
+        const suggested = prompt.suggested_pages ?? '';
+        const currentActivity = prompt.activity_type || 'reading';
+        const acts = ['reading', 'review', 'test_analysis', 'memorization'];
+        dialog.innerHTML = `
+            <form method="dialog" style="padding:22px">
+                <h2 style="font-size:16px;margin:0 0 6px">${@json(__('How many pages?'))}</h2>
+                <p style="font-size:12.5px;color:#64748b;margin:0 0 14px">${@json(__('Log pages for this study session, or skip.'))}</p>
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px">${@json(__('Pages'))}${suggested !== '' ? ' (' + @json(__('suggested')) + ': ' + suggested + ')' : ''}</label>
+                <input name="pages" type="number" min="0" max="9999" step="0.5" value="${suggested}" class="tt-input" style="padding:9px" inputmode="decimal">
+                <label style="display:block;font-size:12px;font-weight:700;margin:12px 0 4px">${@json(__('Activity'))}</label>
+                <select name="activity" class="tt-input" style="padding:9px">${acts.map(a => `<option value="${a}"${a === currentActivity ? ' selected' : ''}>${a}</option>`).join('')}</select>
+                <div class="tt-outcome-error" role="alert" style="display:none;color:#b91c1c;font-size:12px;margin-top:10px"></div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px">
+                    <button type="button" class="tt-btn" data-skip>${@json(__('Skip'))}</button>
+                    <button type="submit" class="tt-btn primary">${@json(__('Save'))}</button>
+                </div>
+            </form>`;
+        document.body.appendChild(dialog);
+        return new Promise(resolve => {
+            const form = dialog.querySelector('form');
+            const done = () => { dialog.close(); dialog.remove(); resolve(); };
+            dialog.querySelector('[data-skip]').addEventListener('click', done);
+            form.addEventListener('submit', async event => {
+                event.preventDefault();
+                const pagesRaw = form.elements.pages.value;
+                const submit = form.querySelector('[type="submit"]');
+                const error = form.querySelector('.tt-outcome-error');
+                submit.disabled = true;
+                error.style.display = 'none';
+                try {
+                    const body = { activity_type: form.elements.activity.value, is_study: true };
+                    if (pagesRaw !== '') body.pages_read = parseFloat(pagesRaw);
+                    const response = await fetch(`/time/entries/${entry.id}/study`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify(body),
+                    });
+                    if (!response.ok) {
+                        const payload = await response.json().catch(() => ({}));
+                        const messages = Object.values(payload.errors || {}).flat();
+                        throw new Error(messages[0] || @json(__('Could not save.')));
+                    }
+                    done();
+                } catch (err) {
+                    error.textContent = err.message || @json(__('Could not save.'));
+                    error.style.display = 'block';
+                    submit.disabled = false;
+                }
+            });
+            dialog.addEventListener('cancel', event => { event.preventDefault(); done(); });
+            dialog.showModal();
+        });
+    };
 })();
 </script>
 @endauth

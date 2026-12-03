@@ -271,6 +271,9 @@ a.ts-sub-title:hover { color:#7c3aed; }
         $studyProgress = $task->studyProgressPercent();
         $studyMinutes = (int) floor($task->actualStudySeconds() / 60);
         $studySessions = $task->studySessions()->limit(20)->get();
+        $ps = $planStats ?? null;
+        $spd = $studySpeed ?? null;
+        $fmt1 = fn ($v) => $v === null ? '–' : rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
     @endphp
     <div class="ts-study" style="margin-top:12px;border:1px solid #eef0f2;border-radius:8px;padding:12px 14px;background:#fafbff;">
         <h2 class="ts-h" style="margin-bottom:8px;">{{ __('Study progress') }}</h2>
@@ -281,6 +284,21 @@ a.ts-sub-title:hover { color:#7c3aed; }
                 <span>{{ __('Remaining') }}: <strong>{{ $studyRemaining !== null ? rtrim(rtrim(number_format($studyRemaining, 1), '0'), '.') : '–' }}</strong></span>
                 <span>{{ __('Time') }}: <strong>{{ $studyMinutes }}m</strong></span>
                 <span>{{ __('Progress') }}: <strong>{{ $studyProgress !== null ? $studyProgress.'%' : __('no target') }}</strong></span>
+            </div>
+            @if($ps)
+            <div data-plan-stats style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#3d4149;margin-top:8px;border-top:1px dashed #e5e7eb;padding-top:8px;">
+                <span>{{ __('Scheduled') }}: <strong data-scheduled>{{ $fmt1($ps['scheduled_pages']) }}</strong> {{ __('pages') }}</span>
+                <span>{{ __('Unscheduled') }}: <strong data-unscheduled>{{ $fmt1($ps['unscheduled_pages']) }}</strong> {{ __('pages') }}</span>
+                @if($spd && $spd['pages_per_hour'])
+                    <span>{{ __('Speed') }}: <strong>{{ $fmt1($spd['pages_per_hour']) }} {{ __('p/h') }}</strong> <span style="color:#8b8d98;">({{ $spd['source'] }} · {{ $spd['confidence'] }} · {{ $spd['sample_count'] }} {{ __('samples') }})</span></span>
+                @else
+                    <span style="color:#8b8d98;">{{ __('No reliable speed yet') }}</span>
+                @endif
+            </div>
+            @endif
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="{{ route('plans.tasks.split.create', $task) }}" data-split-link style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;background:#7c3aed;color:#fff;font-size:12.5px;font-weight:600;text-decoration:none;">{{ __('Split into parts') }}</a>
+                <span style="font-size:11.5px;color:#8b8d98;align-self:center;">{{ __('POST /plans/tasks/:id/split — preview shows speed, source & confidence') }}</span>
             </div>
             @if($task->hasLegacyParentDirectSessions() && $task->children->isNotEmpty())
                 <div style="font-size:11.5px;color:#ad6800;margin-top:6px;">{{ __('Includes sessions recorded directly on this parent before it had subtasks.') }}</div>

@@ -102,7 +102,7 @@ class TimeTrackingController extends Controller
         $entry->stop();
 
         if ($request->expectsJson()) {
-            $entry->load(['task:id,title,project_id', 'project:id,name']);
+            $entry->load(['task:id,title,project_id,planned_pages', 'project:id,name', 'planItem:id,task_id,expected_quantity,quantity_unit']);
 
             return response()->json([
                 'ok' => true,
@@ -110,10 +110,57 @@ class TimeTrackingController extends Controller
                 'duration' => $entry->duration_seconds,
                 'entry' => $this->serialize($entry),
                 'outcome' => $outcomes->choices($entry),
+                'study_prompt' => $this->studyPrompt($entry),
             ]);
         }
 
         return back()->with('success', __('Time entry stopped.'));
+    }
+
+    /**
+     * S1.4: small post-stop prompt when the timer looks like study.
+     * Never blocks stopping; frontend may skip it. No writes here.
+     */
+    private function studyPrompt(TimeEntry $entry): array
+    {
+        $none = ['show' => false, 'suggested_pages' => null, 'activity_type' => null, 'plan_item_id' => $entry->plan_item_id];
+        if ($entry->task_id === null && $entry->project_id === null) {
+            return $none;
+        }
+        $isStudy = (bool) $entry->is_study
+            || ($entry->category === 'study')
+            || ($entry->planItem && $entry->planItem->quantity_unit === 'page' && $entry->planItem->expected_quantity !== null);
+        $planned = null;
+        if ($entry->task_id !== null) {
+            $task = \App\Models\Task::where('id', $entry->task_id)->where('user_id', $entry->user_id)->first(['id', 'user_id', 'project_id', 'planned_pages']);
+            if ($task) {
+                $planned = $task->subtreePlannedPages();
+            }
+        }
+        if (! $isStudy && $planned === null) {
+            return $none;
+        }
+        $suggested = null;
+        if ($entry->planItem && $entry->planItem->quantity_unit === 'page' && $entry->planItem->expected_quantity !== null) {
+            $suggested = (float) $entry->planItem->expected_quantity;
+        } elseif ($entry->task_id !== null) {
+            $candidate = \App\Models\PlanItem::where('user_id', $entry->user_id)
+                ->where('task_id', $entry->task_id)
+                ->where('quantity_unit', 'page')
+                ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
+                ->orderBy('date')->orderBy('id')
+                ->first(['id', 'expected_quantity']);
+            if ($candidate && $candidate->expected_quantity !== null) {
+                $suggested = (float) $candidate->expected_quantity;
+            }
+        }
+
+        return [
+            'show' => true,
+            'suggested_pages' => $suggested,
+            'activity_type' => $entry->activity_type ?? 'reading',
+            'plan_item_id' => $entry->plan_item_id,
+        ];
     }
 
     public function outcome(Request $request, TimeEntry $entry, TimeEntryOutcomeService $outcomes)

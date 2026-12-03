@@ -451,6 +451,9 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/items/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.items.cancel');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
+    Route::get('/plans/tasks/{task}/split/preview', [\App\Http\Controllers\PlanTaskSplitController::class, 'preview'])->name('plans.tasks.split.preview');
+    Route::get('/plans/tasks/{task}/split', [\App\Http\Controllers\PlanTaskSplitController::class, 'create'])->name('plans.tasks.split.create');
+    Route::post('/plans/tasks/{task}/split', [\App\Http\Controllers\PlanTaskSplitController::class, 'store'])->name('plans.tasks.split.store');
 
     // Dashboard routes
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');

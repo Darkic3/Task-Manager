@@ -334,6 +334,7 @@ class TaskController extends Controller
 
     public function show(Request $request, Task $task)
     {
+        abort_if($task->user_id !== Auth::id(), 403);
         $task->load(['user:id,name', 'project:id,name,slug', 'checklistItems', 'parent:id,title', 'childrenRecursive', 'timeEntries']);
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -385,7 +386,10 @@ class TaskController extends Controller
             ->limit(50)
             ->get(['id', 'title']);
 
-        return view('tasks.show', compact('task', 'linkedNotes', 'recentNotes', 'noteLinks'));
+        $planStats = \App\Services\Study\TaskPlanStatsService::forTask(Auth::user(), $task);
+        $studySpeed = \App\Services\Study\StudySpeedService::forTask(Auth::user(), $task, 'reading');
+
+        return view('tasks.show', compact('task', 'linkedNotes', 'recentNotes', 'noteLinks', 'planStats', 'studySpeed'));
     }
 
     public function edit(Request $request, Task $task)

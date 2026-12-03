@@ -41,6 +41,18 @@
             @if($linkedQty > 0)
                 <span class="pw-chip actual"><i class="bi bi-journal-check"></i> {{ app_num(rtrim(rtrim(number_format($linkedQty, 2, '.', ''), '0'), '.')) }}</span>
             @endif
+            @php
+                $psRow = isset($planStats) ? ($planStats[$item->task_id] ?? null) : null;
+                $partRow = null;
+                if ($psRow && !empty($psRow['parts'])) {
+                    foreach ($psRow['parts'] as $pt) {
+                        if ((int) $pt['plan_item_id'] === (int) $item->id) { $partRow = $pt; break; }
+                    }
+                }
+            @endphp
+            @if($partRow)
+                <span class="pw-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => $partRow['position'], 'total' => $partRow['total']]) }}@if($partRow['percent'] !== null) · {{ $partRow['percent'] }}%@endif</span>
+            @endif
             @if($running)
                 <span class="pw-chip running"><i class="bi bi-record-circle"></i> {{ __('Timer running') }}</span>
             @endif

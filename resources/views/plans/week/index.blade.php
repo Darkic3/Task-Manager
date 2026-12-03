@@ -485,6 +485,7 @@
                     <i class="bi bi-check2-square"></i><span id="pwChosenTitle"></span>
                     <button type="button" id="pwChosenClear" title="{{ __('Change') }}"><i class="bi bi-x-circle"></i></button>
                 </div>
+                <div id="pwTaskStats" style="font-size:12px;color:#475569;margin-top:6px;" hidden></div>
             </div>
 
             <div id="pwPersonalPane" hidden>
@@ -892,6 +893,19 @@ document.addEventListener('DOMContentLoaded', function () {
                         chosenTitle.textContent = t.title;
                         chosenBox.hidden = false;
                         resultsBox.innerHTML = '';
+                        var statsBox = document.getElementById('pwTaskStats');
+                        if (statsBox) {
+                            statsBox.hidden = false;
+                            statsBox.textContent = @json(__('Loading plan stats…'));
+                            fetch('/plans/tasks/' + t.id + '/split/preview?mode=parts_count&parts_count=2', {
+                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            }).then(function (r) { return r.json(); }).then(function (j) {
+                                if (!j.ok) { statsBox.hidden = true; return; }
+                                var s = j.stats || {};
+                                var fmt = function (v) { return (v === null || v === undefined) ? '–' : v; };
+                                statsBox.textContent = @json(__('Planned')) + ': ' + fmt(s.planned_pages) + ' · ' + @json(__('Scheduled')) + ': ' + fmt(s.scheduled_pages) + ' · ' + @json(__('Done')) + ': ' + fmt(s.done_pages) + ' · ' + @json(__('Unscheduled')) + ': ' + fmt(s.unscheduled_pages);
+                            }).catch(function () { statsBox.hidden = true; });
+                        }
                     });
                     resultsBox.appendChild(b);
                 });

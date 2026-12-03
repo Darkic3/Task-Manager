@@ -167,11 +167,16 @@
         return req(ENTRY_URL + '/' + id + '/stop', 'POST', {})
             .then(j => {
                 busy = false; rev++; notify();
-                const result = { duration: j.duration, entry: j.entry || null, outcome: j.outcome || null };
-                if (typeof window.promptTimeEntryOutcome === 'function') {
-                    return window.promptTimeEntryOutcome(result).then(() => result);
-                }
-                return result;
+                const result = { duration: j.duration, entry: j.entry || null, outcome: j.outcome || null, study_prompt: j.study_prompt || null };
+                const afterOutcome = typeof window.promptTimeEntryOutcome === 'function'
+                    ? window.promptTimeEntryOutcome(result)
+                    : Promise.resolve();
+                return afterOutcome.then(() => {
+                    if (result.study_prompt && result.study_prompt.show && typeof window.promptStudyAnnotate === 'function') {
+                        return window.promptStudyAnnotate(result).then(() => result);
+                    }
+                    return result;
+                });
             })
             .catch(err => { busy = false; sync(); throw err; });
     }

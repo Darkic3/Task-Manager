@@ -45,6 +45,33 @@ class PlanDayController extends Controller
             'gaps' => $request->boolean('gaps', true),
         ]);
 
+        // Enrich timeline plan rows with study part labels (no extra
+        // per-row queries: one batched stats call for the day's tasks).
+        $tlTaskIds = collect($timeline['zones'] ?? [])->flatMap(fn ($z) => $z['rows'] ?? [])
+            ->merge($timeline['unzoned'] ?? [])
+            ->pluck('ids.task_id')->filter()->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $tlStats = $tlTaskIds !== [] ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $tlTaskIds) : [];
+        $partByItem = [];
+        foreach ($tlStats as $tid => $st) {
+            foreach ($st['parts'] ?? [] as $pt) {
+                $partByItem[$pt['plan_item_id']] = $pt;
+            }
+        }
+        $enrich = function ($rows) use ($partByItem) {
+            foreach ($rows as &$r) {
+                if (($r['source'] ?? null) === 'plan' && isset($r['plan_item_id']) && isset($partByItem[$r['plan_item_id']])) {
+                    $r['study_part'] = $partByItem[$r['plan_item_id']];
+                }
+            }
+            unset($r);
+
+            return $rows;
+        };
+        foreach (($timeline['zones'] ?? []) as $zi => $z) {
+            $timeline['zones'][$zi]['rows'] = $enrich($z['rows'] ?? []);
+        }
+        $timeline['unzoned'] = $enrich($timeline['unzoned'] ?? []);
+
         // Pending allocations of the next 3 days for the pull-forward drawer.
         // Workouts are excluded: tomorrow's training can never be done today.
         $upcoming = PlanItem::forUser($user->id)->pending()
@@ -109,6 +136,11 @@ class PlanDayController extends Controller
             ->sum('duration_seconds');
         $actualQuantity = (float) $items->flatMap->dayLogs->sum('amount');
 
+        $taskIds = $items->whereNotNull('task_id')->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $planStats = $taskIds !== []
+            ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
+            : [];
+
         return [
             'day' => $day,
             'dayLabel' => app()->getLocale() === 'fa'
@@ -125,6 +157,7 @@ class PlanDayController extends Controller
             'pendingPastCount' => $pendingPastCount,
             'actualSeconds' => $actualSeconds,
             'actualQuantity' => $actualQuantity,
+            'planStats' => $planStats,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
         ];

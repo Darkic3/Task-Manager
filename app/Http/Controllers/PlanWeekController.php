@@ -76,6 +76,12 @@ class PlanWeekController extends Controller
                 ->keyBy(fn ($s) => $s->workout_day_id.'@'.$s->workout_date->toDateString())
             : collect();
 
+        // Study plan stats for task-linked cards (fixed 3 queries, no N+1).
+        $taskIds = $items->whereNotNull('task_id')->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $planStats = $taskIds !== []
+            ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
+            : [];
+
         $shared = [
             'week' => $week,
             'weekEnd' => $weekEnd,
@@ -93,6 +99,7 @@ class PlanWeekController extends Controller
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
             'workoutSessions' => $workoutSessions,
+            'planStats' => $planStats,
         ];
 
         // Workout session states for the board (one grouped query, no N+1):
