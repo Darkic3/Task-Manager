@@ -32,7 +32,17 @@ class WeeklyExpectation extends Model
         'metric_type',
         'target_value',
         'unit',
+        'metric_source',
+        'routine_id',
         'sort_order',
+    ];
+
+    public const SOURCES = [
+        'study_minutes',
+        'study_blocks',
+        'study_pages',
+        'study_tasks',
+        'routine_adherence',
     ];
 
     protected $casts = [
@@ -42,5 +52,10 @@ class WeeklyExpectation extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(WeeklyPlan::class, 'weekly_plan_id');
+    }
+
+    public function routine(): BelongsTo
+    {
+        return $this->belongsTo(Routine::class)->withTrashed();
     }
 }

@@ -323,6 +323,9 @@
                         <div class="pe-card-target">
                             <div class="num">{{ app_num(rtrim(rtrim(number_format((float) $exp->target_value, 2, '.', ''), '0'), '.')) }}</div>
                             <div class="unit">{{ $exp->unit ?? '' }}</div>
+                            @if(array_key_exists($exp->id, ($actuals ?? [])) && ($actuals[$exp->id] ?? null) !== null)
+                                <div class="unit" style="color:#047857;font-weight:800;">{{ __('Actual') }}: {{ app_num($actuals[$exp->id]) }}</div>
+                            @endif
                             <div class="pe-actions">
                                 <a class="pe-icon-btn"
                                    href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString(), 'edit' => $exp->id]) }}"
@@ -427,6 +430,28 @@
                             </div>
                         </div>
                         <p class="cu-hint">{{ __('Shown exactly as stored — no conversion is applied.') }}</p>
+
+                        <div class="cu-field-row">
+                            <div class="cu-field" style="margin-bottom:0;">
+                                <label for="pe_source" class="cu-label">{{ __('Link to real data (optional)') }}</label>
+                                <select id="pe_source" name="metric_source" class="cu-input">
+                                    <option value="">{{ __('Free text only') }}</option>
+                                    @foreach(['study_minutes' => __('Study minutes'), 'study_blocks' => __('Study blocks'), 'study_pages' => __('Study pages'), 'study_tasks' => __('Study tasks'), 'routine_adherence' => __('Routine adherence %')] as $k => $lbl)
+                                        <option value="{{ $k }}" @selected(old('metric_source', $editing->metric_source ?? '') === $k)>{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="cu-field" style="margin-bottom:0;">
+                                <label for="pe_routine" class="cu-label">{{ __('Routine (for adherence)') }}</label>
+                                <select id="pe_routine" name="routine_id" class="cu-input">
+                                    <option value="">{{ __('—') }}</option>
+                                    @foreach($routines as $r)
+                                        <option value="{{ $r->id }}" @selected((string) old('routine_id', $editing->routine_id ?? '') === (string) $r->id)>{{ $r->title }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <p class="cu-hint">{{ __('When linked, the actual value from study/routine data is shown next to the target.') }}</p>
 
                         <div class="cu-action-bar">
                             @if($editing)

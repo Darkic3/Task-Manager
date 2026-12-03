@@ -96,6 +96,59 @@
     @if($mode !== 'setup')
     <form id="goalArchiveForm" method="POST" action="{{ route('goals.archive') }}" style="display:none;">@csrf</form>
     @endif
+
+    @if($mode !== 'setup' && isset($goal))
+    <div style="margin-top:14px;display:grid;gap:10px;">
+        <a href="{{ route('goals.review.show') }}" style="display:block;text-align:center;padding:10px;border-radius:10px;background:#0d9488;color:#fff;font-weight:800;text-decoration:none;">{{ __('Weekly review') }}</a>
+        <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;">
+            <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;">{{ __('Supporting habits') }}</h2>
+            @forelse(($routineLinks ?? collect()) as $link)
+                @php $st = ($routineStats ?? [])[$link->id] ?? []; $r = $link->routine; @endphp
+                <div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid #f8fafc;">
+                    <span>💤</span>
+                    <span style="font-weight:800;">{{ $r?->title ?? __('Removed routine') }}</span>
+                    @if($r && $st && !($st['trashed'] ?? false))
+                        <span style="color:#64748b;">{{ $link->role }}</span>
+                        <span style="color:#64748b;">7d: {{ $st['adherence7'] ?? 0 }}% · 30d: {{ $st['adherence30'] ?? 0 }}% · 🔥{{ $st['streak'] ?? 0 }}</span>
+                        @if($r->isTimeValue() && ($st['avg_this'] ?? null) !== null)
+                            <span style="color:#047857;">{{ $r->formatValue($st['avg_this']) }} vs {{ $st['avg_prev'] !== null ? $r->formatValue($st['avg_prev']) : '–' }}</span>
+                        @endif
+                        @if($link->target_note)<span style="color:#94a3b8;">{{ $link->target_note }}</span>@endif
+                    @elseif($r && ($st['trashed'] ?? false))
+                        <span style="color:#b91c1c;">{{ __('Removed') }}</span>
+                    @endif
+                    <form method="POST" action="{{ route('goals.routines.destroy', $link) }}" style="margin-inline-start:auto;">@csrf @method('DELETE')
+                        <button style="border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:8px;padding:4px 10px;font-size:12px;">{{ __('Remove') }}</button>
+                    </form>
+                </div>
+            @empty
+                <p style="font-size:13px;color:#94a3b8;">{{ __('No habits linked yet.') }}</p>
+            @endforelse
+            <form method="POST" action="{{ route('goals.routines.store') }}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:flex-end;">
+                @csrf
+                <label style="font-size:12px;font-weight:700;">{{ __('Routine') }}<br>
+                    <select name="routine_id" required style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;min-width:180px;">
+                        <option value="">—</option>
+                        @foreach(($routines ?? []) as $r)
+                            <option value="{{ $r->id }}">{{ $r->title }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label style="font-size:12px;font-weight:700;">{{ __('Role') }}<br>
+                    <select name="role" required style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;">
+                        @foreach(['wake' => __('Wake'), 'sleep' => __('Sleep'), 'avoid' => __('Avoid'), 'build' => __('Build'), 'other' => __('Other')] as $k => $lbl)
+                            <option value="{{ $k }}">{{ $lbl }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label style="font-size:12px;font-weight:700;">{{ __('Note') }}<br>
+                    <input type="text" name="target_note" maxlength="255" style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;">
+                </label>
+                <button style="padding:9px 18px;border:none;border-radius:9px;background:#059669;color:#fff;font-weight:800;">{{ __('Link') }}</button>
+            </form>
+        </section>
+    </div>
+    @endif
 </div>
 
 <script>

@@ -467,6 +467,11 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/goals/weeks/{weekStart}/suggest', [\App\Http\Controllers\GoalWeekTargetController::class, 'suggest'])->name('goals.weeks.suggest');
     Route::put('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'update'])->name('goals.weeks.update');
     Route::post('/goals/weeks/{weekStart}/copy', [\App\Http\Controllers\GoalWeekTargetController::class, 'copy'])->name('goals.weeks.copy');
+    // B5: weekly review + routine links.
+    Route::get('/goals/review/{weekStart?}', [\App\Http\Controllers\GoalReviewController::class, 'show'])->name('goals.review.show');
+    Route::post('/goals/review/{weekStart}', [\App\Http\Controllers\GoalReviewController::class, 'store'])->name('goals.review.store');
+    Route::post('/goals/routines', [\App\Http\Controllers\GoalRoutineLinkController::class, 'store'])->name('goals.routines.store');
+    Route::delete('/goals/routines/{link}', [\App\Http\Controllers\GoalRoutineLinkController::class, 'destroy'])->name('goals.routines.destroy');
 
     // Dashboard routes
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');

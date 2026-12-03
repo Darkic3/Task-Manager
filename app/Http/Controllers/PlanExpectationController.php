@@ -77,7 +77,51 @@ class PlanExpectationController extends Controller
             'expectations' => $plan ? $plan->expectations : collect(),
             'editing' => $editing,
             'metricMeta' => self::metricMeta(),
+            'actuals' => $this->actualsFor($user, $week, $plan ? $plan->expectations : collect()),
+            'routines' => \App\Models\Routine::where('user_id', $user->id)->orderBy('title')->get(['id', 'title']),
         ]);
+    }
+
+    /**
+     * Real-data actuals for expectations linked via metric_source.
+     * Verbatim units stay untouched; unlinked expectations get null.
+     *
+     * @return array<int, float|int|null>
+     */
+    private function actualsFor($user, Carbon $week, $expectations): array
+    {
+        $out = [];
+        $linked = $expectations->filter(fn ($e) => $e->metric_source !== null);
+        if ($linked->isEmpty()) {
+            return $out;
+        }
+        $goal = \App\Models\Goal::forUser($user->id)->active()->first();
+        $metrics = $goal ? \App\Services\Goals\GoalMetricsService::week($user, $goal, $week) : null;
+        $weekEnd = $week->copy()->addDays(6);
+        foreach ($linked as $exp) {
+            $out[$exp->id] = match ($exp->metric_source) {
+                'study_minutes' => $metrics['minutes'] ?? null,
+                'study_blocks' => $metrics['blocks'] ?? null,
+                'study_pages' => $metrics['pages'] ?? null,
+                'study_tasks' => $metrics['tasks_done_leaf'] ?? null,
+                'routine_adherence' => $exp->routine_id
+                    ? (int) ($this->routineWeekAdherence($user, (int) $exp->routine_id, $weekEnd) ?? 0)
+                    : null,
+                default => null,
+            };
+        }
+
+        return $out;
+    }
+
+    private function routineWeekAdherence($user, int $routineId, Carbon $weekEnd): ?int
+    {
+        $routine = \App\Models\Routine::where('id', $routineId)->where('user_id', $user->id)->first();
+        if (! $routine) {
+            return null;
+        }
+
+        return (int) ($routine->adherence(7, $weekEnd->copy())['rate'] ?? 0);
     }
 
     /**
@@ -124,6 +168,8 @@ class PlanExpectationController extends Controller
             'metric_type' => $data['metric_type'],
             'target_value' => $data['target_value'],
             'unit' => isset($data['unit']) ? trim($data['unit']) ?: null : null,
+            'metric_source' => isset($data['metric_source']) && $data['metric_source'] !== '' ? $data['metric_source'] : null,
+            'routine_id' => $data['routine_id'] ?? null,
             'sort_order' => $data['sort_order'] ?? $this->nextSortOrder($plan),
         ]);
 
@@ -143,6 +189,8 @@ class PlanExpectationController extends Controller
             'metric_type' => $data['metric_type'],
             'target_value' => $data['target_value'],
             'unit' => isset($data['unit']) ? trim($data['unit']) ?: null : null,
+            'metric_source' => isset($data['metric_source']) && $data['metric_source'] !== '' ? $data['metric_source'] : null,
+            'routine_id' => $data['routine_id'] ?? null,
             'sort_order' => $data['sort_order'] ?? $expectation->sort_order,
         ]);
 
