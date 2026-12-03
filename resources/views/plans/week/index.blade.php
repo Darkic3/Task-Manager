@@ -577,6 +577,8 @@ document.addEventListener('DOMContentLoaded', function () {
             var collapsed = sec.classList.toggle('is-collapsed');
             btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             btn.setAttribute('aria-label', collapsed ? expandDayMsg : collapseDayMsg);
+            /* manual toggle never auto-closes others; just re-sync the ring */
+            syncJumpActive();
         });
     });
     if (window.innerWidth <= 720) {
@@ -587,30 +589,56 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* week strip: tapping a day opens it when collapsed, then jumps to it */
+    /* week strip: tapping a day opens ONLY it (others auto-close),
+       then jumps to it. Manual accordion toggles stay independent. */
     document.querySelectorAll('.pw-jump a').forEach(function (a) {
         a.addEventListener('click', function () {
             var sec = document.querySelector(a.getAttribute('href'));
-            if (sec && sec.classList.contains('is-collapsed')) {
+            if (!sec) return;
+            board.querySelectorAll('.pw-day').forEach(function (s) {
+                if (s !== sec && !s.classList.contains('is-collapsed')) {
+                    s.classList.add('is-collapsed');
+                    var b = s.querySelector('[data-day-toggle]');
+                    if (b) { b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', expandDayMsg); }
+                }
+            });
+            if (sec.classList.contains('is-collapsed')) {
                 sec.classList.remove('is-collapsed');
                 var btn = sec.querySelector('[data-day-toggle]');
                 if (btn) { btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-label', collapseDayMsg); }
             }
+            syncJumpActive();
         });
     });
 
-    /* week strip: highlight the day currently in view */
-    if ('IntersectionObserver' in window) {
-        var jumpLinks = {};
-        document.querySelectorAll('.pw-jump a').forEach(function (a) { jumpLinks[a.getAttribute('href')] = a; });
-        var jumpObs = new IntersectionObserver(function (entries) {
-            entries.forEach(function (en) {
-                if (!en.isIntersecting) return;
-                document.querySelectorAll('.pw-jump a.is-active').forEach(function (x) { x.classList.remove('is-active'); });
-                var link = jumpLinks['#' + en.target.id];
-                if (link) link.classList.add('is-active');
+    /* mobile ring rule: the ring follows the OPEN day in view —
+       none open = none ringed; one open = it; many open = nearest to middle */
+    function syncJumpActive() {
+        if (window.innerWidth > 720) return;
+        var open = [];
+        board.querySelectorAll('.pw-day').forEach(function (s) {
+            if (!s.classList.contains('is-collapsed')) open.push(s);
+        });
+        document.querySelectorAll('.pw-jump a.is-active').forEach(function (x) { x.classList.remove('is-active'); });
+        if (!open.length) return;
+        var pick = open[0];
+        if (open.length > 1) {
+            var mid = window.innerHeight / 2, best = null;
+            open.forEach(function (s) {
+                var r = s.getBoundingClientRect();
+                var d = (r.top <= mid && r.bottom >= mid) ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
+                if (best === null || d < best) { best = d; pick = s; }
             });
-        }, { rootMargin: '-35% 0px -55% 0px' });
+        }
+        var link = document.querySelector('.pw-jump a[href="#' + pick.id + '"]');
+        if (link) link.classList.add('is-active');
+    }
+
+    /* week strip: highlight the day currently in view.
+       Single-column (mobile) only: on wide boards every column is visible
+       at once, so a last-wins observer would ring a random day. */
+    if (window.innerWidth <= 720 && 'IntersectionObserver' in window) {
+        var jumpObs = new IntersectionObserver(function () { syncJumpActive(); }, { rootMargin: '-35% 0px -55% 0px' });
         board.querySelectorAll('.pw-day').forEach(function (sec) { jumpObs.observe(sec); });
     }
 
@@ -773,6 +801,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!pwPending && window.innerWidth <= 720 && landingSec && 'scrollIntoView' in landingSec) {
         try { landingSec.scrollIntoView(); } catch (_) {}
     }
+    syncJumpActive();
 
     /* ── Modal ── */
     var modal = document.getElementById('pwModal');
