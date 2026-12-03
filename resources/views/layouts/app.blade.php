@@ -1140,6 +1140,7 @@
                 ['feature' => 'tasks', 'match' => 'tasks*', 'icon' => 'bi-check2-square', 'label' => __('Tasks'), 'url' => route('tasks.index'), 'badge' => $navUser->open_tasks_count],
                 ['feature' => 'planner', 'match' => 'planner*', 'icon' => 'bi-sun-fill', 'label' => __('My Day'), 'url' => route('planner.index')],
                 ['match' => 'plans*', 'icon' => 'bi-calendar-week', 'label' => __('Weekly Plans'), 'url' => route('plans.week.index')],
+                ['match' => 'goals*', 'icon' => 'bi-bullseye', 'label' => __('Goals'), 'url' => route('goals.index')],
             ],
         ],
         [

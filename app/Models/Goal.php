@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Goal extends Model
+{
+    use HasFactory;
+
+    public const KIND_EXAM = 'exam';
+
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_COMPLETED = 'completed';
+
+    public const STATUS_ARCHIVED = 'archived';
+
+    public const STATUSES = [self::STATUS_ACTIVE, self::STATUS_COMPLETED, self::STATUS_ARCHIVED];
+
+    public const CURVES = ['linear', 'ease_in', 'ease_out'];
+
+    protected $fillable = [
+        'user_id',
+        'title',
+        'kind',
+        'exam_date',
+        'start_date',
+        'ramp_end_date',
+        'project_id',
+        'baseline_daily_minutes',
+        'ideal_daily_minutes',
+        'ramp_curve',
+        'block_min_minutes',
+        'active_day_min_minutes',
+        'rest_weekdays',
+        'status',
+    ];
+
+    protected $casts = [
+        'exam_date' => 'date',
+        'start_date' => 'date',
+        'ramp_end_date' => 'date',
+        'rest_weekdays' => 'array',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function weekTargets(): HasMany
+    {
+        return $this->hasMany(GoalWeekTarget::class)->orderBy('week_start');
+    }
+
+    public function projectTargets(): HasMany
+    {
+        return $this->hasMany(GoalWeekProjectTarget::class)->orderBy('week_start');
+    }
+
+    public function dayTargets(): HasMany
+    {
+        return $this->hasMany(GoalDayTarget::class)->orderBy('date');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(GoalReview::class)->orderBy('week_start');
+    }
+
+    public function routineLinks(): HasMany
+    {
+        return $this->hasMany(GoalRoutineLink::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function scopeForUser($query, int $userId)
+    {
+        return $query->where('goals.user_id', $userId);
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('goals.status', self::STATUS_ACTIVE);
+    }
+
+    public static function weekStartFor($date): Carbon
+    {
+        return WeeklyPlan::weekStartFor($date);
+    }
+}

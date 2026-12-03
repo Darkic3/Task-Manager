@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class UpdateGoalRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'title' => 'required|string|max:120',
+            'kind' => ['nullable', 'string', 'max:20'],
+            'exam_date' => 'required|date',
+            'start_date' => 'required|date',
+            'ramp_end_date' => 'nullable|date',
+            'project_id' => [
+                'nullable', 'integer',
+                Rule::exists('projects', 'id')->where('user_id', $this->user()?->id),
+            ],
+            'baseline_daily_minutes' => 'required|integer|min:0|max:1440',
+            'ideal_daily_minutes' => 'required|integer|min:0|max:1440',
+            'ramp_curve' => ['nullable', Rule::in(['linear', 'ease_in', 'ease_out'])],
+            'block_min_minutes' => 'nullable|integer|min:1|max:255',
+            'active_day_min_minutes' => 'nullable|integer|min:1|max:255',
+            'rest_weekdays' => 'nullable|array|max:7',
+            'rest_weekdays.*' => 'integer|min:0|max:6',
+        ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            $exam = $this->input('exam_date');
+            $start = $this->input('start_date');
+            if ($exam && $start && $exam <= $start) {
+                $v->errors()->add('exam_date', __('Exam date must be after start date.'));
+            }
+            if ((int) $this->input('ideal_daily_minutes', 0) < (int) $this->input('baseline_daily_minutes', 0)) {
+                $v->errors()->add('ideal_daily_minutes', __('Ideal must be greater than or equal to baseline.'));
+            }
+        });
+    }
+}

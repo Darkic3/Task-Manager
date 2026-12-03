@@ -455,6 +455,14 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/plans/tasks/{task}/split', [\App\Http\Controllers\PlanTaskSplitController::class, 'create'])->name('plans.tasks.split.create');
     Route::post('/plans/tasks/{task}/split', [\App\Http\Controllers\PlanTaskSplitController::class, 'store'])->name('plans.tasks.split.store');
 
+    // Long-term goal (B1: base data + setup/edit only, no metrics).
+    Route::get('/goals', [\App\Http\Controllers\GoalController::class, 'index'])->name('goals.index');
+    Route::get('/goals/setup', [\App\Http\Controllers\GoalController::class, 'setup'])->name('goals.setup');
+    Route::post('/goals', [\App\Http\Controllers\GoalController::class, 'store'])->name('goals.store');
+    Route::get('/goals/edit', [\App\Http\Controllers\GoalController::class, 'edit'])->name('goals.edit');
+    Route::put('/goals', [\App\Http\Controllers\GoalController::class, 'update'])->name('goals.update');
+    Route::post('/goals/archive', [\App\Http\Controllers\GoalController::class, 'archive'])->name('goals.archive');
+
     // Dashboard routes
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/productivity-data', [DashboardController::class, 'getProductivityData'])->name('dashboard.productivity-data');
