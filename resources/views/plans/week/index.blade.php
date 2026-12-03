@@ -7,6 +7,7 @@
 @push('styles')
 <style>
 .main-content { padding: 18px 20px 60px; background: #f8fafc; min-height: 100vh; }
+@media(max-width:720px){ .main-content{ padding: 12px 12px 96px; } }
 
 /* ── Hero ── */
 .pe-hero {
@@ -29,27 +30,37 @@
     display: flex; align-items: center; justify-content: center; font-size: 22px;
     background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.25);
 }
-.pe-hero-title { font-weight: 800; font-size: 20px; margin: 0; }
-.pe-hero-sub { font-size: 12.5px; opacity: .88; margin: 2px 0 0; font-weight: 500; }
+.pe-hero-title { font-weight: 800; font-size: 20px; margin: 0; line-height: 1.4; }
+.pe-hero-sub { font-size: 12.5px; opacity: .88; margin: 2px 0 0; font-weight: 500; line-height: 1.7; }
 .pe-hero-week {
-    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap;
     margin-top: 14px; position: relative; z-index: 1;
     background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
     border-radius: 12px; padding: 10px 14px;
 }
-.pe-hero-range { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+.pe-hero-range { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .pe-week-badge {
     font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
     background: #fef08a; color: #713f12; border-radius: 20px; padding: 3px 12px;
+    font-variant-numeric: tabular-nums;
 }
 .pe-hero-nav { display: flex; gap: 6px; margin-inline-start: auto; flex-wrap: wrap; }
 .pe-glass-btn {
-    padding: 6px 13px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 700;
     color: #fff; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
     background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3); white-space: nowrap;
+    min-height: 36px;
 }
 .pe-glass-btn:hover { background: rgba(255,255,255,.28); color: #fff; }
 .pe-glass-btn.solid { background: #fff; color: #047857; border-color: #fff; }
+@media(max-width:720px){
+    .pe-hero{ padding: 16px; border-radius: 14px; }
+    .pe-hero-ico{ width: 42px; height: 42px; font-size: 19px; }
+    .pe-hero-title{ font-size: 17px; }
+    .pe-hero-week{ padding: 8px 10px; }
+    .pe-hero-nav{ margin-inline-start: 0; width: 100%; }
+    .pe-hero-nav .pe-glass-btn{ flex: 1 1 auto; justify-content: center; min-height: 44px; font-size: 12.5px; }
+}
 
 /* ── Expectations strip ── */
 .pe-exp-strip {
@@ -69,10 +80,48 @@
 }
 .pe-exp-manage:hover { border-color: #059669; background: #ecfdf5; }
 
+/* ── Week strip: jump to any day, load at a glance ── */
+.pw-jump {
+    display: flex; gap: 8px; margin-bottom: 12px;
+}
+.pw-jump a {
+    flex: 1 1 0; min-width: 0; text-decoration: none;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+    padding: 8px 6px 7px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    color: #475569; transition: border-color .12s, box-shadow .12s, transform .12s;
+    font-variant-numeric: tabular-nums;
+}
+.pw-jump a:hover { border-color: #6ee7b7; box-shadow: 0 2px 10px rgba(5,150,105,.14); transform: translateY(-1px); }
+.pw-jump-dow {
+    font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
+    color: #94a3b8; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.pw-jump-date { font-size: 17px; font-weight: 800; color: #0f172a; line-height: 1.25; }
+.pw-jump-n {
+    font-size: 10px; font-weight: 800; color: #64748b; background: #f1f5f9;
+    border-radius: 12px; padding: 1px 9px; margin-top: 3px; font-variant-numeric: tabular-nums;
+}
+.pw-jump a.is-today {
+    background: linear-gradient(135deg, #059669, #0d9488); border-color: #059669; color: #fff;
+    box-shadow: 0 4px 14px rgba(5,150,105,.32);
+}
+.pw-jump a.is-today .pw-jump-dow, .pw-jump a.is-today .pw-jump-date { color: #fff; }
+.pw-jump a.is-today .pw-jump-n { background: rgba(255,255,255,.22); color: #fff; }
+.pw-jump a.is-active { border-color: #059669; box-shadow: 0 0 0 2px rgba(5,150,105,.3); }
+.pw-jump a.is-today.is-active { box-shadow: 0 0 0 2px rgba(5,150,105,.55), 0 4px 14px rgba(5,150,105,.32); }
+.pw-jump a:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+
 /* ── Board ── */
 .pw-board {
     display: grid; grid-template-columns: repeat(7, minmax(230px, 1fr)); gap: 10px;
     overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity;
+}
+/* Tablet: flowing grid instead of a squeezed 7-column strip */
+@media (min-width: 721px) and (max-width: 1199px) {
+    .pw-board { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); overflow-x: visible; scroll-snap-type: none; }
+}
+@media (max-width: 1199px) {
+    .pw-day { scroll-margin-top: 8px; }
 }
 .pw-day {
     background: white; border: 1px solid #e2e8f0; border-radius: 14px;
@@ -87,13 +136,20 @@
 }
 .pw-day.is-today .pw-day-head { background: #ecfdf5; }
 .pw-day-name { font-size: 13px; font-weight: 800; color: #0f172a; }
-.pw-day-date { font-size: 11px; color: #94a3b8; font-weight: 600; }
+.pw-day-date { font-size: 11px; color: #94a3b8; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pw-day-count {
     margin-inline-start: auto; background: #f1f5f9; color: #475569;
     font-size: 11px; font-weight: 800; border-radius: 20px; padding: 1px 9px;
+    font-variant-numeric: tabular-nums;
 }
 .pw-day.is-today .pw-day-count { background: #059669; color: #fff; }
+.pw-today-dot {
+    font-size: 10px; font-weight: 800; color: #047857; background: #d1fae5;
+    border-radius: 20px; padding: 2px 10px; white-space: nowrap;
+}
 .pw-day-body { padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.pw-day-body::-webkit-scrollbar { width: 6px; }
+.pw-day-body::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
 .pw-group-lbl {
     display: flex; align-items: center; gap: 6px;
     font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
@@ -110,8 +166,13 @@
     flex: 1; border: 1px dashed #cbd5e1; background: transparent; border-radius: 8px;
     font-size: 11.5px; font-weight: 700; color: #64748b; padding: 6px 4px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-height: 36px;
 }
 .pw-add-btn:hover { border-color: #059669; color: #059669; background: #ecfdf5; }
+@media(max-width:720px){
+    .pw-day-foot{ padding: 10px; }
+    .pw-add-btn{ min-height: 44px; font-size: 12.5px; }
+}
 
 /* ── Item card ── */
 .pw-item {
@@ -123,14 +184,15 @@
 .pw-item.dragging { opacity: .45; }
 .pw-item.is-done { opacity: .62; }
 .pw-item.is-done .pw-item-title { text-decoration: line-through; }
-.pw-grip { color: #cbd5e1; font-size: 13px; cursor: grab; flex-shrink: 0; margin-top: 1px; }
+.pw-grip { color: #cbd5e1; font-size: 13px; cursor: grab; flex-shrink: 0; margin-top: 1px; padding: 2px; }
 .pw-item-main { flex: 1; min-width: 0; }
-.pw-item-title { font-size: 12.5px; font-weight: 700; color: #0f172a; margin: 0 0 4px; line-height: 1.4; }
-.pw-item-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.pw-item-title { font-size: 12.5px; font-weight: 700; color: #0f172a; margin: 0 0 4px; line-height: 1.5; overflow-wrap: anywhere; }
+.pw-item-meta { display: flex; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums; }
 .pw-chip {
     font-size: 10px; font-weight: 700; color: #475569; background: #eef2f7;
-    border-radius: 12px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 3px;
+    border-radius: 12px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 3px;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 .pw-chip.project { background: #ede9fe; color: #5b21b6; }
 .pw-chip.task { background: #dbeafe; color: #1d4ed8; }
@@ -138,23 +200,39 @@
 .pw-chip.done { background: #dcfce7; color: #15803d; }
 .pw-item-actions { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .pw-mini-btn {
-    width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
     border: 1px solid #e2e8f0; border-radius: 6px; background: white; color: #94a3b8;
-    font-size: 11px; cursor: pointer;
+    font-size: 12px; cursor: pointer;
 }
 .pw-mini-btn:hover { border-color: #059669; color: #059669; }
 .pw-mini-btn.danger:hover { border-color: #fca5a5; color: #dc2626; }
-.pw-mini-btn:focus-visible, .pw-add-btn:focus-visible, .pw-day-toggle:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+.pw-mini-btn:focus-visible, .pw-add-btn:focus-visible, .pw-day-toggle:focus-visible, .pw-jump a:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
 .pw-day-toggle { display: none; margin-inline-start: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; width: 40px; height: 40px; font-size: 15px; color: #475569; cursor: pointer; flex-shrink: 0; }
 
 /* ── Mobile: single column accordion, today open ── */
 @media (max-width: 720px) {
     .pw-board { display: flex; flex-direction: column; overflow-x: visible; }
+    .pw-jump {
+        position: sticky; top: 0; z-index: 5; background: #f8fafc;
+        padding: 6px 2px 10px; margin: 0 -2px 6px; overflow-x: auto;
+        scroll-snap-type: x proximity; scrollbar-width: none;
+    }
+    .pw-jump::-webkit-scrollbar { display: none; }
+    .pw-jump a { flex: 0 0 auto; min-width: 72px; scroll-snap-align: start; padding: 8px 10px 7px; }
+    .pw-day { scroll-margin-top: 96px; }
     .pw-day { min-width: 0; max-height: none; }
-    .pw-day-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .pw-day-head { padding: 12px; position: sticky; top: 0; }
+    .pw-day-body { padding: 10px; }
+    .pw-day-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
     .pw-day.is-collapsed .pw-day-body, .pw-day.is-collapsed .pw-day-foot { display: none; }
     .pw-day.is-collapsed .pw-day-toggle i { transform: rotate(-90deg); }
     .pw-day-toggle i { transition: transform .15s ease; display: inline-flex; }
+    .pw-item { padding: 10px 11px; }
+    .pw-item-title { font-size: 13.5px; }
+    .pw-grip { font-size: 16px; padding: 8px 4px; }
+    .pw-mini-btn { width: 40px; height: 40px; font-size: 14px; }
+    .pw-group-lbl { font-size: 11.5px; margin: 6px 2px; }
+    .pw-drop { min-height: 44px; }
 }
 
 /* ── Empty plan ── */
@@ -182,6 +260,22 @@
     animation: pwPop .16s ease;
 }
 @keyframes pwPop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+/* Mobile: bottom sheet */
+@media (max-width: 720px) {
+    .pw-modal-backdrop { align-items: flex-end; padding: 0; }
+    .pw-modal {
+        border-radius: 20px 20px 0 0; max-width: 100%;
+        max-height: 92dvh; overflow-y: auto;
+        animation: pwSheet .2s ease;
+    }
+    .pw-modal-body { padding: 16px 16px 28px; }
+    .cu-input, .cu-select { font-size: 16px; padding: 10px 12px; }
+    .pw-mode-tab { padding: 10px 7px; font-size: 13px; }
+}
+@keyframes pwSheet { from { opacity: .4; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .pw-modal, .pw-item, .pw-drop, .pw-day-toggle i { animation: none; transition: none; }
+}
 .pw-modal-head {
     padding: 13px 18px; background: linear-gradient(135deg, #f0fdf4, #ecfeff);
     border-bottom: 1px solid #e2e8f0; font-size: 14px; font-weight: 800; color: #0f172a;
@@ -209,7 +303,9 @@
 .cu-input, .cu-select {
     width: 100%; border: 1.5px solid #e2e8f0; border-radius: 9px;
     padding: 8px 12px; font-size: 13px; color: #0f172a; background: white;
+    font-variant-numeric: tabular-nums;
 }
+.cu-input[type="time"], .cu-input[type="date"] { direction: ltr; text-align: start; }
 .cu-input:focus, .cu-select:focus { outline: none; border-color: #059669; box-shadow: 0 0 0 3px rgba(5,150,105,.14); }
 .cu-hint { font-size: 11px; color: #94a3b8; margin-top: 4px; }
 .pw-field { margin-bottom: 13px; }
@@ -305,15 +401,26 @@
         </div>
 
         {{-- Board --}}
+        {{-- Week strip: jump to any day, with per-day load at a glance --}}
+        <nav class="pw-jump" aria-label="{{ __('Jump to day') }}">
+            @foreach($days as $day)
+                <a href="#pw-day-{{ $day['date']->toDateString() }}" class="{{ $day['isToday'] ? 'is-today' : '' }}" @if($day['isToday']) aria-current="date" @endif>
+                    <span class="pw-jump-dow">{{ app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('%A') : $day['date']->format('D') }}</span>
+                    <span class="pw-jump-date">{{ app()->getLocale() === 'fa' ? app_num(\Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('j')) : $day['date']->format('j') }}</span>
+                    <span class="pw-jump-n">{{ app_num($day['items']->count()) }}</span>
+                </a>
+            @endforeach
+        </nav>
         <div class="pw-board" id="pwBoard">
             @foreach($days as $day)
-                <section class="pw-day{{ $day['isToday'] ? ' is-today' : '' }}" data-day="{{ $day['date']->toDateString() }}">
+                <section class="pw-day{{ $day['isToday'] ? ' is-today' : '' }}" data-day="{{ $day['date']->toDateString() }}" id="pw-day-{{ $day['date']->toDateString() }}">
                     <div class="pw-day-head">
                         <div>
                             <div class="pw-day-name">{{ app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('%A') : $day['date']->format('l') }}</div>
                             <div class="pw-day-date">{{ app()->getLocale() === 'fa' ? app_date($day['date']) : $day['date']->format('M j') }}</div>
                         </div>
                         <span class="pw-day-count" data-day-count>{{ app_num($day['items']->count()) }}</span>
+                        @if($day['isToday'])<span class="pw-today-dot">{{ __('Today') }}</span>@endif
                         <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pw-day-body">
@@ -461,20 +568,50 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!board) return;
 
     /* mobile accordion: today starts open, other days collapsed */
+    var collapseDayMsg = @json(__('Collapse day'));
+    var expandDayMsg = @json(__('Expand day'));
     board.querySelectorAll('.pw-day').forEach(function (sec) {
         var btn = sec.querySelector('[data-day-toggle]');
         if (!btn) return;
         btn.addEventListener('click', function () {
             var collapsed = sec.classList.toggle('is-collapsed');
             btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            btn.setAttribute('aria-label', collapsed ? expandDayMsg : collapseDayMsg);
         });
     });
     if (window.innerWidth <= 720) {
         board.querySelectorAll('.pw-day:not(.is-today)').forEach(function (sec) {
             sec.classList.add('is-collapsed');
             var btn = sec.querySelector('[data-day-toggle]');
-            if (btn) btn.setAttribute('aria-expanded', 'false');
+            if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', expandDayMsg); }
         });
+    }
+
+    /* week strip: tapping a day opens it when collapsed, then jumps to it */
+    document.querySelectorAll('.pw-jump a').forEach(function (a) {
+        a.addEventListener('click', function () {
+            var sec = document.querySelector(a.getAttribute('href'));
+            if (sec && sec.classList.contains('is-collapsed')) {
+                sec.classList.remove('is-collapsed');
+                var btn = sec.querySelector('[data-day-toggle]');
+                if (btn) { btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-label', collapseDayMsg); }
+            }
+        });
+    });
+
+    /* week strip: highlight the day currently in view */
+    if ('IntersectionObserver' in window) {
+        var jumpLinks = {};
+        document.querySelectorAll('.pw-jump a').forEach(function (a) { jumpLinks[a.getAttribute('href')] = a; });
+        var jumpObs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+                if (!en.isIntersecting) return;
+                document.querySelectorAll('.pw-jump a.is-active').forEach(function (x) { x.classList.remove('is-active'); });
+                var link = jumpLinks['#' + en.target.id];
+                if (link) link.classList.add('is-active');
+            });
+        }, { rootMargin: '-35% 0px -55% 0px' });
+        board.querySelectorAll('.pw-day').forEach(function (sec) { jumpObs.observe(sec); });
     }
 
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
@@ -591,10 +728,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function refreshCounts() {
+        var faDigits = document.documentElement.lang === 'fa';
         board.querySelectorAll('.pw-day').forEach(function (day) {
             var n = day.querySelectorAll('[data-item]').length;
             var badge = day.querySelector('[data-day-count]');
-            if (badge) badge.textContent = n;
+            if (badge) badge.textContent = faDigits ? Number(n).toLocaleString('fa-IR') : n;
+            var jump = document.querySelector('.pw-jump a[href="#pw-day-' + day.dataset.date + '"] .pw-jump-n');
+            if (jump) jump.textContent = faDigits ? Number(n).toLocaleString('fa-IR') : n;
         });
     }
 

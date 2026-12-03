@@ -2675,4 +2675,8 @@
 ,
     "Resolved for :date": "بازه‌های :date",
     "Zones (:n)": "زون‌ها (:n)"
+,
+    "Collapse day": "بستن روز",
+    "Expand day": "باز کردن روز",
+    "Jump to day": "پرش به روز"
 }

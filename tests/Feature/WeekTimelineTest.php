@@ -122,6 +122,22 @@ class WeekTimelineTest extends TestCase
         $this->assertLessThan(strpos($html, 'No time note'), strpos($html, 'Late workout'));
     }
 
+    public function test_board_has_responsive_day_navigation(): void
+    {
+        $user = $this->user();
+        $this->seedWeek($user, today()->toDateString());
+
+        $html = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('pw-jump', $html);
+        // All seven day columns are anchor targets from the jump nav.
+        $this->assertSame(7, substr_count($html, 'id="pw-day-'));
+        $this->assertSame(7, substr_count($html, '<a href="#pw-day-'));
+        // Week strip cards carry a load badge each; today is highlighted.
+        $this->assertSame(7, substr_count($html, '<span class="pw-jump-n"'));
+        $this->assertStringContainsString('aria-current="date"', $html);
+    }
+
     public function test_move_and_quick_add_still_work(): void
     {        $user = $this->user();
         $date = today()->toDateString();
