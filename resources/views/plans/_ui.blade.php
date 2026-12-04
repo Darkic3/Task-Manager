@@ -189,6 +189,42 @@ details.pl-more > summary { font-size: var(--pl-fs-meta); font-weight: 700; colo
 .pl-goalchips { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
 .pl-goal { font-size: var(--pl-fs-micro); font-weight: 700; border-radius: 12px; padding: 6px 12px; cursor: pointer; background: var(--pl-surface); border: 1px solid var(--pl-border); color: var(--pl-sub); min-height: 36px; }
 .pl-goal.is-on { border-color: var(--pl-accent); background: var(--pl-accent-soft); color: var(--pl-accent-ink); }
+
+/* ── day hero (timeline) ── */
+.tl-hero { background: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0891b2 100%); border-radius: 18px; padding: 18px 18px 14px; margin-bottom: 14px; color: #fff; position: relative; overflow: hidden; box-shadow: 0 10px 24px rgba(5,150,105,.28); }
+.tl-hero::before { content: ''; position: absolute; top: -60px; inset-inline-end: -30px; width: 200px; height: 200px; background: rgba(255,255,255,.12); border-radius: 50%; }
+.tl-hero::after { content: ''; position: absolute; bottom: -80px; inset-inline-start: 20%; width: 160px; height: 160px; background: rgba(255,255,255,.08); border-radius: 50%; }
+.tl-hero-top { display: flex; align-items: flex-start; gap: 12px; position: relative; z-index: 1; }
+.tl-hero-ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 22px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.28); border-radius: 14px; }
+.tl-hero-txt { min-width: 0; flex: 1; }
+.tl-hero-eyebrow { margin: 0; font-size: 11px; font-weight: 800; opacity: .85; }
+.tl-hero-title { margin: 2px 0 0; font-size: 19px; font-weight: 800; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[dir="rtl"] .tl-hero-title { line-height: 1.9; }
+.tl-hero-sub { margin: 4px 0 0; font-size: 12.5px; opacity: .92; font-weight: 500; }
+.tl-hero-sub b { font-variant-numeric: tabular-nums; }
+.tl-today-badge { flex: none; font-size: 10.5px; font-weight: 800; background: #fef08a; color: #713f12; border-radius: 20px; padding: 4px 12px; }
+.tl-progress { position: relative; z-index: 1; height: 8px; background: rgba(255,255,255,.22); border-radius: 99px; margin-top: 12px; overflow: hidden; }
+.tl-progress > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fef08a, #fde68a); transition: width .4s ease; }
+.tl-hero-nav { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.tl-nav-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-nav-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; text-decoration: none; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3); cursor: pointer; white-space: nowrap; }
+.tl-nav-btn:hover { background: rgba(255,255,255,.28); color: #fff; }
+.tl-nav-btn.solid { background: #fff; color: #047857; border-color: #fff; }
+.tl-hero-nav .pl-menu { margin-inline-start: auto; }
+.tl-hero-nav .pl-menu > summary { list-style: none; }
+@media (max-width: 560px) { .tl-nav-btn span { display: none; } .tl-nav-btn { padding: 8px 12px; font-size: 15px; } }
+
+/* ── notices + empty state ── */
+.tl-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 14px; padding: 11px 14px; margin-bottom: 12px; font-size: 12.5px; font-weight: 600; line-height: 1.8; }
+.tl-notice.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.tl-notice-ico { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: #fef3c7; }
+.tl-notice a { margin-inline-start: auto; font-weight: 800; color: #b45309; text-decoration: none; border: 1px solid #fcd34d; border-radius: 9px; padding: 6px 13px; background: #fff; }
+.tl-notice a:hover { background: #fef3c7; }
+.tl-empty { background: var(--pl-surface); border: 1.5px dashed var(--pl-border); border-radius: 18px; padding: 30px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tl-empty-ico { font-size: 34px; }
+.tl-empty-title { margin: 6px 0 0; font-size: 13.5px; font-weight: 800; color: var(--pl-ink); }
+.tl-empty-sub { margin: 0 0 10px; font-size: 12px; color: var(--pl-sub); max-width: 420px; }
+html[dir="rtl"] .tl-empty-title, html[dir="rtl"] .tl-notice { line-height: 1.9; }
 </style>
 @endpush
 @endonce

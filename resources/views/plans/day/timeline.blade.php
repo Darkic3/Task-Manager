@@ -9,20 +9,36 @@
 @php
 $hm = fn($m) => sprintf('%d:%02d', intdiv((int) $m, 60), ((int) $m) % 60);
 $s = $timeline['summary'];
+$tlPlanned = max(0, (int) ($s['planned_minutes'] ?? 0));
+$tlDone = max(0, (int) ($s['done_minutes'] ?? 0));
+$tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
+$tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($tlDone > 0 ? 100 : 0);
 @endphp
 
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-        <div style="min-width:0;">
-            <h1 style="margin:0;font-size:17px;font-weight:800;color:var(--pl-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $dayLabel }}</h1>
-            <p class="pl-tnum" style="margin:2px 0 0;font-size:var(--pl-fs-meta);color:var(--pl-sub);font-weight:600;">{{ __('Planned') }} <b>{{ $hm($s['planned_minutes']) }}</b> · {{ __('Done') }} <b>{{ $hm($s['done_minutes']) }}</b> · {{ __('Unplanned') }} <b>{{ $hm($s['unplanned_minutes']) }}</b></p>
+    {{-- ── Day hero: date + progress + navigation ── --}}
+    <section class="tl-hero" aria-label="{{ __('Daily Timeline') }}">
+        <div class="tl-hero-top">
+            <span class="tl-hero-ico" aria-hidden="true">📅</span>
+            <div class="tl-hero-txt">
+                <p class="tl-hero-eyebrow">{{ $isToday ? __('Today') : __('Daily Timeline') }}</p>
+                <h1 class="tl-hero-title">{{ $dayLabel }}</h1>
+                <p class="tl-hero-sub">{{ __('Planned') }} <b class="pl-tnum">{{ $hm($tlPlanned) }}</b> · {{ __('Done') }} <b class="pl-tnum">{{ $hm($tlDone) }}</b> · {{ __('Unplanned') }} <b class="pl-tnum">{{ $hm($tlUnplanned) }}</b></p>
+            </div>
+            @if($isToday)
+                <span class="tl-today-badge">{{ __('Today') }}</span>
+            @endif
         </div>
-        @if($isToday)<span class="pl-chip" style="background:#fef08a;color:#713f12;">{{ __('Today') }}</span>@endif
-        <span style="margin-inline-start:auto;display:flex;gap:6px;align-items:center;">
-            <a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index', ['date' => $prevDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Previous day') }}">‹</a>
-            @unless($isToday)<a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index') }}" aria-label="{{ __('Today') }}">●</a>@endunless
-            <a class="pl-ibtn" style="text-decoration:none;" href="{{ route('plans.day.index', ['date' => $nextDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Next day') }}">›</a>
+        <div class="tl-progress" role="progressbar" aria-valuenow="{{ $tlPct }}" aria-valuemin="0" aria-valuemax="100" title="{{ $tlPct }}%">
+            <i style="width:{{ $tlPct }}%;"></i>
+        </div>
+        <div class="tl-hero-nav">
+            <span class="tl-nav-group">
+                <a class="tl-nav-btn" href="{{ route('plans.day.index', ['date' => $prevDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Previous day') }}">‹ <span>{{ __('Previous day') }}</span></a>
+                @unless($isToday)<a class="tl-nav-btn solid" href="{{ route('plans.day.index') }}" aria-label="{{ __('Today') }}">● <span>{{ __('Today') }}</span></a>@endunless
+                <a class="tl-nav-btn" href="{{ route('plans.day.index', ['date' => $nextDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Next day') }}"><span>{{ __('Next day') }}</span> ›</a>
+            </span>
             <details class="pl-menu">
-                <summary class="pl-ibtn" aria-label="{{ __('More options') }}"><span aria-hidden="true">⋯</span></summary>
+                <summary class="tl-nav-btn" aria-label="{{ __('More options') }}"><span aria-hidden="true">⋯</span></summary>
                 <div class="pl-menu-list">
                     <a href="{{ route('plans.zones.index', ['date' => $day->toDateString()]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Day zones') }}</a>
                     <a href="{{ route('plans.week.index', ['weekStart' => $weekStart->toDateString()]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Weekly Planning') }}</a>
@@ -31,13 +47,14 @@ $s = $timeline['summary'];
                     <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;">{{ __('Date') }} <input type="date" value="{{ $day->toDateString() }}" data-day-picker style="flex:1;border:1px solid var(--pl-border);border-radius:8px;padding:8px;font-size:13px;min-width:0;"></label>
                 </div>
             </details>
-        </span>
-    </div>
+        </div>
+    </section>
 
     @if($pendingPastCount > 0)
-        <div class="pl-chip warn" style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:9px 12px;font-size:12.5px;">
-            <span>⚠ {{ __(':count unfinished activities from earlier days still need a decision.', ['count' => app_num($pendingPastCount)]) }}</span>
-            <a href="{{ route('plans.needs.index') }}" style="margin-inline-start:auto;font-weight:800;color:var(--pl-warn);">{{ __('Review now') }}</a>
+        <div class="tl-notice warn" role="alert">
+            <span class="tl-notice-ico" aria-hidden="true">⚠</span>
+            <span>{{ __(':count unfinished activities from earlier days still need a decision.', ['count' => app_num($pendingPastCount)]) }}</span>
+            <a href="{{ route('plans.needs.index') }}">{{ __('Review now') }}</a>
         </div>
     @endif
 
@@ -59,10 +76,11 @@ $s = $timeline['summary'];
     @forelse($timeline['zones'] as $zone)
         @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm])
     @empty
-        <div class="pl-card" style="align-items:center;">
-            <span aria-hidden="true">🗓️</span>
-            <div class="pl-card-main"><p style="margin:0;font-size:13px;color:var(--pl-sub);">{{ __('No zones yet — set up your day zones first.') }}</p></div>
-            <a class="pl-btn-primary" style="text-decoration:none;padding:9px 16px;" href="{{ route('plans.zones.index') }}">{{ __('Set up zones') }}</a>
+        <div class="tl-empty">
+            <span class="tl-empty-ico" aria-hidden="true">🗓️</span>
+            <p class="tl-empty-title">{{ __('No zones yet — set up your day zones first.') }}</p>
+            <p class="tl-empty-sub">{{ __('Fixed daily time buckets. The old period label is kept as read-only fallback.') }}</p>
+            <a class="pl-btn-primary" style="text-decoration:none;" href="{{ route('plans.zones.index') }}">{{ __('Set up zones') }}</a>
         </div>
     @endforelse
 
