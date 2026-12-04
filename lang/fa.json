@@ -2720,7 +2720,7 @@
     "Goal type": "نوع هدف",
     "What kind of journey is this?": "این چه جور مسیریه؟",
     "Exam": "آزمون",
-    "With a fixed date and countdown": "تاریخ مشخص داره، با شمارش معکوس",
+    "With a fixed date and countdown": "تاریخ رابطه مشخص داره، با شمارش معکوس",
     "Project with deadline": "پروژه با مهلت",
     "You have a due date, but it is not an exam": "مهلت داری ولی آزمون نیست",
     "Steady path": "مسیر مستمر",
@@ -2747,5 +2747,9 @@
     "No projects yet — create one first": "هنوز پروژه‌ای نداری — اول یکی بساز",
     "Linked routines": "روتین‌های مرتبط",
     "Pick routines that support this goal": "روتین‌هایی که به این هدف کمک می‌کنن انتخاب کن",
-    "No routines yet — create one first": "هنوز روتینی نداری — اول یکی بساز"
+    "No routines yet — create one first": "هنوز روتینی نداری — اول یکی بساز",
+    "minutes a day": "دقیقه در روز",
+    "Same pace every week": "هر هفته با همون ریتم جلو میری",
+    "Start easy, grow later": "اول آروم شروع می‌کنی، بعد بیشتر میشه",
+    "Push harder at the end": "آخر مسیر اوج می‌گیری"
 }

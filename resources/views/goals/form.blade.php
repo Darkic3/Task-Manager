@@ -82,10 +82,22 @@
 
     .gs-input-wrap{position:relative;display:flex;align-items:stretch;gap:8px}
     .gs-input-wrap .gs-control{flex:1;min-width:0}
-    .gs-input-wrap .gs-input{width:100%;padding-inline-end:14px;text-align:end;font-variant-numeric:tabular-nums;direction:ltr}
-    .gs-unit{flex:none;display:inline-flex;align-items:center;gap:4px;align-self:center;
-        font-size:11.5px;font-weight:800;color:#64748b;background:#eef1f6;border:1px solid #e2e8f0;
-        padding:7px 12px;border-radius:999px;pointer-events:none;min-width:52px;justify-content:center;position:static;transform:none}
+    .gs-amount{display:flex;align-items:center;gap:6px;background:#f8fafd;border:1.8px solid #e3e8f2;border-radius:14px;
+        padding-inline-start:6px;padding-inline-end:6px;height:54px;transition:border-color .16s,box-shadow .16s,background .16s;flex:1;min-width:0}
+    .gs-amount:hover{border-color:#c9d2e8;background:#fff}
+    .gs-amount:focus-within{border-color:var(--gs-accent,#059669);background:#fff;
+        box-shadow:0 0 0 4px color-mix(in srgb,var(--gs-accent,#059669) 16%,transparent)}
+    .gs-amount .gs-input{flex:1;min-width:0;height:100%;border:0;background:transparent;padding:0 10px;
+        font-weight:800;font-size:17px;color:#0f172a;font-variant-numeric:tabular-nums;direction:ltr;text-align:center}
+    .gs-amount .gs-input:focus{outline:none;box-shadow:none;border:0;background:transparent}
+    .gs-amount .gs-step{display:flex;flex-direction:column;gap:3px;flex:none}
+    .gs-amount .gs-step button{width:24px;height:19px;border:1px solid #e2e8f0;background:#fff;border-radius:7px;font-size:10px;line-height:1;
+        color:#64748b;cursor:pointer;display:grid;place-items:center;padding:0;transition:all .12s}
+    .gs-amount .gs-step button:hover{border-color:var(--gs-accent,#059669);color:var(--gs-accent,#059669);background:#f0fdf4}
+    .gs-unit{flex:none;display:inline-flex;align-items:center;gap:5px;align-self:center;white-space:nowrap;
+        font-size:12px;font-weight:800;color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0;
+        padding:8px 13px;border-radius:999px;pointer-events:none;justify-content:center;position:static;transform:none}
+    .gs-unit i{font-size:13px}
 
     .gs-days{display:flex;gap:8px;flex-wrap:wrap}
     .pick-pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -103,29 +115,41 @@
     .day-pill input:checked+span{background:#ecfdf5;border-color:#059669;color:#065f46;box-shadow:0 6px 14px -8px rgba(5,150,105,.6)}
     .day-pill input:checked+span i{opacity:1}
     .day-pill input:focus-visible+span{box-shadow:0 0 0 4px rgba(5,150,105,.2)}
-    .curve-options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .curve-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .curve-opt{position:relative;min-width:0}
     .curve-opt input{position:absolute;opacity:0;width:1px;height:1px}
-    .curve-opt span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 10px;border-radius:15px;
+    .curve-opt span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;
+        min-height:132px;height:100%;padding:14px 10px 12px;border-radius:16px;text-align:center;
         border:1.8px solid #e3e8f2;background:#f8fafd;cursor:pointer;transition:all .16s;font-size:13px;font-weight:900;color:#5b6579}
-    .curve-opt span i{font-size:20px;color:#a3aec4;transition:color .16s}
-    .curve-opt span small{font-size:11px;font-weight:600;color:#9aa3b7}
+    .curve-opt .c-ico{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;
+        font-size:21px;background:#eef2ff;color:#6366f1;transition:all .16s}
+    .curve-opt span small{font-size:11px;font-weight:600;color:#9aa3b7;line-height:1.8}
+    .curve-opt:hover span{border-color:#c9d2e8;background:#fff}
     .curve-opt input:checked+span{background:#eef2ff;border-color:#4f46e5;color:#3730a3;box-shadow:0 8px 18px -10px rgba(79,70,229,.55)}
-    .curve-opt input:checked+span i{color:#4f46e5}
+    .curve-opt input:checked+span .c-ico{background:linear-gradient(135deg,#4f46e5,#8b5cf6);color:#fff;
+        box-shadow:0 8px 16px -8px rgba(79,70,229,.6)}
     .curve-opt input:checked+span small{color:#6366f1}
+    .curve-opt input:focus-visible+span{box-shadow:0 0 0 4px rgba(79,70,229,.2)}
 
     .gs-preview{border-radius:18px;padding:18px;background:linear-gradient(180deg,#f8faff,#eef4ff);
         border:1.5px dashed #a5b4fc;overflow:hidden;position:relative}
-    .gs-preview-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+    .gs-preview-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
     .gs-preview-title{font-size:13.5px;font-weight:900;color:#3730a3;display:flex;align-items:center;gap:8px}
     .gs-preview-title i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:14px}
     .gs-preview-days{font-size:12px;font-weight:900;color:#065f46;background:#ecfdf5;border:1px solid #6ee7b7;padding:5px 13px;border-radius:999px}
-    .gs-ramp-line{position:relative;height:10px;background:#e0e7ff;border-radius:999px;margin:20px 4px 10px;overflow:hidden}
+    .gs-story{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:6px;align-items:stretch;margin-top:4px}
+    .gs-story-card{background:#fff;border:1.5px solid #e3e8f2;border-radius:14px;padding:10px 12px;text-align:center;min-width:0;
+        display:flex;flex-direction:column;gap:2px;justify-content:center}
+    .gs-story-card b{font-size:17px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums;direction:ltr}
+    .gs-story-card span{font-size:11px;font-weight:700;color:#7c86a0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .gs-story-card.hl{border-color:#4f46e5;background:#eef2ff;box-shadow:0 8px 18px -12px rgba(79,70,229,.5)}
+    .gs-story-card.hl b{color:#3730a3}
+    .gs-story-arrow{align-self:center;color:#a5b4fc;font-size:18px;flex:none}
+    .gs-story-sent{margin-top:12px;font-size:13px;font-weight:700;color:#334155;line-height:2;
+        background:#fff;border:1px solid #e3e8f2;border-radius:12px;padding:10px 14px}
+    .gs-story-sent b{color:#0f172a;font-variant-numeric:tabular-nums}
+    .gs-ramp-line{position:relative;height:8px;background:#e0e7ff;border-radius:999px;margin:14px 4px 2px;overflow:hidden}
     .gs-ramp-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#8b5cf6,#10b981);transition:width .35s}
-    .gs-ramp-dots{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
-    .gs-ramp-dot{display:grid;gap:2px;font-size:12px;min-width:0;flex:1}
-    .gs-ramp-dot:first-child{text-align:start}.gs-ramp-dot:nth-child(2){text-align:center}.gs-ramp-dot:last-child{text-align:end}
-    .gs-ramp-dot b{font-size:15px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums}
-    .gs-ramp-dot span{color:#7c86a0;font-weight:700;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .gs-alert-err{background:#fef2f2;border:1.5px solid #fecaca;border-radius:15px;padding:12px 15px;margin-bottom:14px;font-size:13px;font-weight:600;color:#b91c1c}
     .gs-alert-ok{background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:15px;padding:12px 15px;margin-bottom:14px;font-size:13px;color:#047857;font-weight:800}
     .gs-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:700;color:#92400e;
@@ -151,14 +175,18 @@
         .gs-sec{padding:16px 14px}
         .gs-grid-2,.gs-grid-3{grid-template-columns:1fr}
         .kind-grid{grid-template-columns:1fr}
-        .curve-options{grid-template-columns:1fr 1fr 1fr;gap:7px}
+        .curve-options{grid-template-columns:1fr;gap:8px}
+        .curve-opt span{min-height:0;flex-direction:row;justify-content:flex-start;text-align:start;padding:12px 14px}
+        .curve-opt .c-ico{width:38px;height:38px;font-size:18px}
+        .gs-story{grid-template-columns:1fr;gap:4px}
+        .gs-story-arrow{transform:rotate(-90deg);justify-self:center}
         .gs-actions{position:sticky;bottom:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
             border:1.5px solid #e2e8f0;border-radius:16px;padding:10px;box-shadow:0 14px 32px -12px rgba(15,23,42,.4)}
         .btn-gs-primary{flex:1;justify-content:center}
         .habit-add{grid-template-columns:1fr 1fr}
         .habit-add .btn-gs-primary{grid-column:1/-1}
     }
-    @media (max-width:400px){.curve-options{grid-template-columns:1fr}.habit-add{grid-template-columns:1fr}}
+    @media (max-width:400px){.habit-add{grid-template-columns:1fr}}
 </style>
 @endpush
 
@@ -298,20 +326,18 @@
             </div>
             <div class="gs-grid-2" style="margin-top:14px;">
                 <label class="gs-field"><span class="lbl"><i class="bi bi-cloud-sun"></i>{{ __('Gentle start') }}</span>
-                    <span class="gs-input-wrap">
-                        <span class="gs-control no-ico" style="display:block;">
-                            <input type="number" name="baseline_daily_minutes" required min="0" max="1440" value="{{ old('baseline_daily_minutes', $goal?->baseline_daily_minutes ?? 30) }}" class="gs-input @error('baseline_daily_minutes') is-invalid @enderror">
-                        </span>
-                        <span class="gs-unit">{{ __('min') }}</span>
+                    <span class="gs-amount">
+                        <span class="gs-step"><button type="button" data-gs-plus="baseline_daily_minutes">▲</button><button type="button" data-gs-minus="baseline_daily_minutes">▼</button></span>
+                        <input type="number" data-gs-num name="baseline_daily_minutes" required min="0" max="1440" step="1" inputmode="numeric" value="{{ old('baseline_daily_minutes', $goal?->baseline_daily_minutes ?? 30) }}" class="gs-input @error('baseline_daily_minutes') is-invalid @enderror">
+                        <span class="gs-unit"><i class="bi bi-clock"></i>{{ __('minutes a day') }}</span>
                     </span>
                     <span class="gs-hint"><i class="bi bi-emoji-smile"></i> {{ __('How many minutes feels easy to begin with?') }}</span>
                 </label>
                 <label class="gs-field"><span class="lbl"><i class="bi bi-stars"></i>{{ __('Dream pace') }}</span>
-                    <span class="gs-input-wrap">
-                        <span class="gs-control no-ico" style="display:block;">
-                            <input type="number" name="ideal_daily_minutes" required min="0" max="1440" value="{{ old('ideal_daily_minutes', $goal?->ideal_daily_minutes ?? 180) }}" class="gs-input @error('ideal_daily_minutes') is-invalid @enderror">
-                        </span>
-                        <span class="gs-unit">{{ __('min') }}</span>
+                    <span class="gs-amount">
+                        <span class="gs-step"><button type="button" data-gs-plus="ideal_daily_minutes">▲</button><button type="button" data-gs-minus="ideal_daily_minutes">▼</button></span>
+                        <input type="number" data-gs-num name="ideal_daily_minutes" required min="0" max="1440" step="1" inputmode="numeric" value="{{ old('ideal_daily_minutes', $goal?->ideal_daily_minutes ?? 180) }}" class="gs-input @error('ideal_daily_minutes') is-invalid @enderror">
+                        <span class="gs-unit"><i class="bi bi-clock"></i>{{ __('minutes a day') }}</span>
                     </span>
                     <span class="gs-hint"><i class="bi bi-heart"></i> {{ __('Where would you love to arrive, with no pressure?') }}</span>
                 </label>
@@ -330,37 +356,35 @@
             </div>
             <div class="gs-grid-3">
                 <label class="gs-field"><span class="lbl"><i class="bi bi-stopwatch-fill"></i>{{ __('Calm focus block') }}</span>
-                    <span class="gs-input-wrap">
-                        <span class="gs-control no-ico" style="display:block;">
-                            <input type="number" name="block_min_minutes" min="1" max="255" value="{{ old('block_min_minutes', $goal?->block_min_minutes ?? 25) }}" class="gs-input">
-                        </span>
-                        <span class="gs-unit">{{ __('min') }}</span>
+                    <span class="gs-amount">
+                        <span class="gs-step"><button type="button" data-gs-plus="block_min_minutes">▲</button><button type="button" data-gs-minus="block_min_minutes">▼</button></span>
+                        <input type="number" data-gs-num name="block_min_minutes" min="1" max="255" step="1" inputmode="numeric" value="{{ old('block_min_minutes', $goal?->block_min_minutes ?? 25) }}" class="gs-input">
+                        <span class="gs-unit"><i class="bi bi-clock"></i>{{ __('min') }}</span>
                     </span>
                     <span class="gs-hint"><i class="bi bi-cup-hot"></i> {{ __('How long is one easy session? e.g. 25') }}</span>
                 </label>
                 <label class="gs-field"><span class="lbl"><i class="bi bi-lightning-charge-fill"></i>{{ __('Minimum for a day to count') }}</span>
-                    <span class="gs-input-wrap">
-                        <span class="gs-control no-ico" style="display:block;">
-                            <input type="number" name="active_day_min_minutes" min="1" max="255" value="{{ old('active_day_min_minutes', $goal?->active_day_min_minutes ?? 20) }}" class="gs-input">
-                        </span>
-                        <span class="gs-unit">{{ __('min') }}</span>
+                    <span class="gs-amount">
+                        <span class="gs-step"><button type="button" data-gs-plus="active_day_min_minutes">▲</button><button type="button" data-gs-minus="active_day_min_minutes">▼</button></span>
+                        <input type="number" data-gs-num name="active_day_min_minutes" min="1" max="255" step="1" inputmode="numeric" value="{{ old('active_day_min_minutes', $goal?->active_day_min_minutes ?? 20) }}" class="gs-input">
+                        <span class="gs-unit"><i class="bi bi-clock"></i>{{ __('min') }}</span>
                     </span>
                     <span class="gs-hint"><i class="bi bi-emoji-smile"></i> {{ __('Below this we gently count the day as rest') }}</span>
                 </label>
                 <div class="gs-field"><span class="lbl"><i class="bi bi-bezier2"></i>{{ __('Growth rhythm') }}</span>
                     @php $curve = old('ramp_curve', $goal?->ramp_curve ?? 'linear'); @endphp
-                    <div class="curve-options">
+                    <div class="curve-options" role="radiogroup">
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="linear" @checked($curve === 'linear')>
-                            <span><i class="bi bi-graph-up"></i>{{ __('Steady') }}</span>
+                            <span><span class="c-ico"><i class="bi bi-slash-lg"></i></span>{{ __('Steady') }}<small>{{ __('Same pace every week') }}</small></span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_in" @checked($curve === 'ease_in')>
-                            <span><i class="bi bi-flower1"></i>{{ __('Gentle beginning') }}</span>
+                            <span><span class="c-ico"><i class="bi bi-sunrise-fill"></i></span>{{ __('Gentle beginning') }}<small>{{ __('Start easy, grow later') }}</small></span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_out" @checked($curve === 'ease_out')>
-                            <span><i class="bi bi-rocket-takeoff-fill"></i>{{ __('Strong finish') }}</span>
+                            <span><span class="c-ico"><i class="bi bi-rocket-takeoff-fill"></i></span>{{ __('Strong finish') }}<small>{{ __('Push harder at the end') }}</small></span>
                         </label>
                     </div>
                 </div>
@@ -387,12 +411,15 @@
                 <span class="gs-preview-title"><i class="bi bi-stars"></i> {{ __('Your ramp at a glance') }}</span>
                 <span class="gs-preview-days" data-gs-days-badge>–</span>
             </div>
-            <div class="gs-ramp-line"><div class="gs-ramp-fill" data-gs-fill style="width:0%"></div></div>
-            <div class="gs-ramp-dots">
-                <div class="gs-ramp-dot"><b data-gs-b>–</b><span data-gs-s>–</span></div>
-                <div class="gs-ramp-dot"><b data-gs-m>–</b><span data-gs-m-label>≈</span></div>
-                <div class="gs-ramp-dot"><b data-gs-e>–</b><span data-gs-r>–</span></div>
+            <div class="gs-story">
+                <div class="gs-story-card"><b data-gs-b>–</b><span data-gs-s>–</span><span>{{ __('Gentle start') }}</span></div>
+                <span class="gs-story-arrow">←</span>
+                <div class="gs-story-card hl"><b data-gs-m>–</b><span data-gs-m-date>–</span><span data-gs-m-label>≈</span></div>
+                <span class="gs-story-arrow">←</span>
+                <div class="gs-story-card"><b data-gs-e>–</b><span data-gs-r>–</span><span data-gs-e-label>{{ __('Dream pace') }}</span></div>
             </div>
+            <div class="gs-story-sent" data-gs-sent>–</div>
+            <div class="gs-ramp-line"><div class="gs-ramp-fill" data-gs-fill style="width:0%"></div></div>
             <div data-ramp-preview style="display:none;"></div>
         </div>
 
@@ -474,8 +501,11 @@
     const examInput = document.querySelector('[name="exam_date"]');
     const baseInput = document.querySelector('[name="baseline_daily_minutes"]');
     const idealInput = document.querySelector('[name="ideal_daily_minutes"]');
+    const numInputs = document.querySelectorAll('[data-gs-num]');
     const box = document.querySelector('[data-ramp-preview]');
     const unit = @json(__('min'));
+    const unitDay = @json(__('minutes a day'));
+    const dayWord = @json(__('Day'));
     const daysNum = document.querySelector('[data-gs-days-num]');
     const daysBadge = document.querySelector('[data-gs-days-badge]');
     const chipDays = document.querySelector('[data-gs-chip-days]');
@@ -483,10 +513,12 @@
     const fill = document.querySelector('[data-gs-fill]');
     const bEl = document.querySelector('[data-gs-b]');
     const mEl = document.querySelector('[data-gs-m]');
+    const mDate = document.querySelector('[data-gs-m-date]');
     const mLabel = document.querySelector('[data-gs-m-label]');
     const eEl = document.querySelector('[data-gs-e]');
     const sEl = document.querySelector('[data-gs-s]');
     const rEl = document.querySelector('[data-gs-r]');
+    const sent = document.querySelector('[data-gs-sent]');
     const targetWrap = document.querySelector('[data-gs-target-wrap]');
     const targetLabel = document.querySelector('[data-gs-target-label]');
     const targetHint = document.querySelector('[data-gs-target-hint]');
@@ -496,6 +528,57 @@
     const txtSteady = @json(__('No end date, just a kind rhythm'));
     const txtDaysLeft = @json(__('days left'));
     const txtNoDeadline = @json(__('no deadline — steady pace'));
+
+    /* ── numeric-only, same convention as planner/workouts: fa/ar digits → en, strip the rest ── */
+    const FA = '۰۱۲۳۴۵۶۷۸۹', AR = '٠١٢٣٤٥٦٧٨٩';
+    function normNum(str) {
+        return String(str ?? '')
+            .replace(/[۰-۹]/g, d => FA.indexOf(d))
+            .replace(/[٠-٩]/g, d => AR.indexOf(d))
+            .replace(/[^0-9]/g, '');
+    }
+    numInputs.forEach(el => {
+        el.addEventListener('beforeinput', (ev) => {
+            if (ev.data == null) return;
+            if (/[^0-9۰-۹٠-٩]/.test(ev.data)) ev.preventDefault();
+        });
+        el.addEventListener('input', () => {
+            const clean = normNum(el.value).slice(0, 4);
+            if (el.value !== clean) el.value = clean;
+            clamp(el);
+            tick();
+        });
+        el.addEventListener('blur', () => {
+            const clean = normNum(el.value).slice(0, 4);
+            el.value = clean;
+            clamp(el);
+            tick();
+        });
+        el.addEventListener('wheel', () => el.blur(), { passive: true });
+    });
+    function clamp(el) {
+        if (el.value === '') return;
+        const min = parseInt(el.min || '0', 10), max = parseInt(el.max || '1440', 10);
+        let v = parseInt(el.value, 10);
+        if (isNaN(v)) { el.value = ''; return; }
+        if (v < min) el.value = String(min);
+        if (v > max) el.value = String(max);
+    }
+    document.querySelectorAll('[data-gs-plus],[data-gs-minus]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const name = btn.getAttribute('data-gs-plus') || btn.getAttribute('data-gs-minus');
+            const input = document.querySelector('[name="' + name + '"]');
+            if (!input) return;
+            const step = 5;
+            let v = parseInt(normNum(input.value) || '0', 10);
+            v = btn.hasAttribute('data-gs-plus') ? v + step : v - step;
+            const min = parseInt(input.min || '0', 10), max = parseInt(input.max || '1440', 10);
+            v = Math.min(max, Math.max(min, v));
+            input.value = String(v);
+            tick();
+        });
+    });
+
     function kind() {
         const c = document.querySelector('input[name="kind"]:checked');
         return c ? c.value : 'exam';
@@ -516,19 +599,22 @@
         syncKind();
         const k = kind();
         const s = startInput?.value, e = examInput?.value;
-        const b = parseInt(baseInput?.value || '0', 10), i = parseInt(idealInput?.value || '0', 10);
+        const b = parseInt(normNum(baseInput?.value) || '0', 10), i = parseInt(normNum(idealInput?.value) || '0', 10);
         if (k === 'habit' || !s || (k !== 'habit' && !e)) {
             if (k === 'habit') {
                 if (daysNum) daysNum.textContent = '∞';
                 if (daysBadge) daysBadge.textContent = txtNoDeadline;
                 if (chipDays) chipDays.style.display = '';
                 if (growthEl) growthEl.textContent = b + ' → ' + i + ' ' + unit;
-                if (bEl) bEl.textContent = b + ' ' + unit;
-                if (mEl) mEl.textContent = '≈ ' + Math.round((b + i) / 2) + ' ' + unit;
-                if (eEl) eEl.textContent = i + ' ' + unit;
+                if (bEl) bEl.textContent = b;
+                if (mEl) mEl.textContent = '≈ ' + Math.round((b + i) / 2);
+                if (mDate) mDate.textContent = '–';
+                if (eEl) eEl.textContent = i;
                 if (sEl) sEl.textContent = fmt(s);
                 if (rEl) rEl.textContent = txtSteady;
                 if (mLabel) mLabel.textContent = @json(__('Dream pace'));
+                if (sent) sent.innerHTML = '';
+                if (sent) sent.textContent = b + ' ' + unitDay + ' → ' + i + ' ' + unitDay + ' · ' + txtSteady;
                 if (fill) fill.style.width = '55%';
                 if (box) box.textContent = '';
                 return;
@@ -547,17 +633,27 @@
         }
         const days = Math.round((ed - sd) / 864e5);
         const midVal = Math.round((b + i) / 2);
+        const midDate = new Date((sd.getTime() + ed.getTime()) / 2).toISOString().slice(0, 10);
         const growth = days > 0 ? ((i - b) / days) : 0;
         if (box) box.textContent = fmt(s) + ' → ' + b + unit + ' · ≈ ' + midVal + unit + ' · → ' + fmt(e);
         if (daysNum) daysNum.textContent = days;
         if (daysBadge) daysBadge.textContent = days + ' ' + txtDaysLeft;
-        if (growthEl) growthEl.textContent = (growth >= 0 ? '+' : '') + growth.toFixed(1) + ' ' + unit + '/' + @json(__('Day'));
-        if (bEl) bEl.textContent = b + ' ' + unit;
-        if (mEl) mEl.textContent = '≈ ' + midVal + ' ' + unit;
-        if (eEl) eEl.textContent = i + ' ' + unit;
+        if (growthEl) growthEl.textContent = (growth >= 0 ? '+' : '') + growth.toFixed(1) + ' ' + unit + '/' + dayWord;
+        if (bEl) bEl.textContent = b;
+        if (mEl) mEl.textContent = '≈ ' + midVal;
+        if (mDate) mDate.textContent = fmt(midDate);
+        if (eEl) eEl.textContent = i;
         if (sEl) sEl.textContent = fmt(s);
         if (rEl) rEl.textContent = fmt(e);
-        if (mLabel) mLabel.textContent = '≈ ' + @json(__('Dream pace'));
+        if (mLabel) mLabel.textContent = @json(__('Dream pace'));
+        if (sent) sent.innerHTML = '';
+        if (sent) {
+            const parts = [];
+            parts.push('<b>' + days + '</b> ' + txtDaysLeft);
+            parts.push('：<b>' + b + '</b> → <b>' + midVal + '</b> → <b>' + i + '</b> ' + unitDay);
+            parts.push(' · ' + (growth >= 0 ? '+' : '') + growth.toFixed(1) + ' ' + unit + '/' + dayWord);
+            sent.innerHTML = parts.join(' ');
+        }
         if (fill) {
             const pct = Math.min(100, Math.max(8, (b / Math.max(1, i)) * 100));
             fill.style.width = (100 - pct * 0.3) + '%';
