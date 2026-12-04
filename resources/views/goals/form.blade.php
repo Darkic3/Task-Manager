@@ -2,94 +2,348 @@
 
 @section('title', $mode === 'setup' ? __('Set up your goal') : __('Edit goal'))
 
+@push('styles')
+<style>
+    /* ── Goal Setup v2 : typography / inputs / icons / sections ── */
+    .gs-wrap{max-width:900px;margin:0 auto;padding:24px 16px 56px;
+        font-family:'Vazirmatn',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+        font-feature-settings:"ss01","tnum";letter-spacing:0;color:#1e293b}
+    .gs-wrap input,.gs-wrap select,.gs-wrap button{font-family:inherit}
+    .gs-hero{position:relative;overflow:hidden;border-radius:24px;padding:28px 28px 24px;color:#fff;
+        background:linear-gradient(135deg,#312e81 0%,#4f46e5 38%,#7c3aed 68%,#059669 135%);
+        box-shadow:0 24px 50px -22px rgba(79,70,229,.6);margin-bottom:18px;isolation:isolate}
+    .gs-hero::before{content:'';position:absolute;inset:0;pointer-events:none;
+        background:radial-gradient(420px 200px at 85% -10%,rgba(255,255,255,.22),transparent 60%),
+        radial-gradient(300px 200px at 10% 110%,rgba(16,185,129,.35),transparent 60%)}
+    .gs-hero-ring{position:absolute;inset-inline-end:-30px;top:-30px;width:170px;height:170px;border-radius:50%;
+        border:28px solid rgba(255,255,255,.12);pointer-events:none}
+    .gs-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;
+        background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.28);padding:6px 13px;border-radius:999px;margin-bottom:12px;backdrop-filter:blur(6px)}
+    .gs-title{font-size:clamp(21px,3.4vw,27px);font-weight:900;margin:0 0 6px;line-height:1.6}
+    .gs-sub{font-size:13.8px;font-weight:500;opacity:.93;margin:0;max-width:60ch;line-height:2}
+    .gs-steps{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
+    .gs-step{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;background:rgba(255,255,255,.13);
+        border:1px solid rgba(255,255,255,.2);padding:6px 12px;border-radius:999px}
+    .gs-step .n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;background:#fff;color:#4f46e5}
+    .gs-step.on{background:#fff;color:#312e81}.gs-step.on .n{background:#4f46e5;color:#fff}
+    .gs-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .gs-chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;
+        background:rgba(255,255,255,.96);color:#312e81;padding:7px 14px;border-radius:999px}
+    .gs-chip i{color:#059669}
+    .gs-chip b{font-variant-numeric:tabular-nums}
+
+    .gs-sec{background:#fff;border:1px solid #e6e9f2;border-radius:20px;padding:20px 20px 18px;margin-bottom:14px;
+        box-shadow:0 10px 30px -20px rgba(15,23,42,.25);position:relative;overflow:hidden}
+    .gs-sec::before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--gs-accent,#6366f1);opacity:.9}
+    .gs-sec.s1{--gs-accent:#6366f1}.gs-sec.s2{--gs-accent:#059669}.gs-sec.s3{--gs-accent:#f59e0b}
+    .gs-sec-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .gs-num{width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:900;
+        color:#fff;background:var(--gs-accent);box-shadow:0 6px 14px -6px var(--gs-accent)}
+    .gs-sec-ico{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:19px;color:#fff;
+        background:linear-gradient(135deg,var(--gs-accent),color-mix(in srgb,var(--gs-accent) 60%,#fff 0%));box-shadow:0 10px 20px -10px var(--gs-accent)}
+    .gs-sec-title{font-size:15.5px;font-weight:900;color:#0f172a;margin:0;line-height:1.6}
+    .gs-sec-desc{font-size:12.5px;font-weight:500;color:#8a94a8;margin:1px 0 0}
+    .gs-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .gs-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+    .gs-field{display:grid;gap:8px;font-size:13.5px;font-weight:800;color:#0f172a;min-width:0}
+    .gs-field>span.lbl{display:flex;align-items:center;gap:7px}
+    .gs-field>span.lbl i{color:var(--gs-accent,#6366f1);font-size:15px}
+    .gs-hint{font-size:11.8px;font-weight:500;color:#9aa3b7;line-height:1.8}
+    .gs-control{position:relative}
+    .gs-control>i{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);color:#a3aec4;font-size:16px;pointer-events:none;transition:color .15s}
+    .gs-control:focus-within>i{color:var(--gs-accent,#6366f1)}
+    .gs-input,.gs-select{width:100%;height:50px;padding:0 14px;padding-inline-start:42px;border:1.8px solid #e3e8f2;border-radius:14px;
+        font-weight:700;font-size:14.5px;color:#0f172a;background:#f8fafd;transition:border-color .16s,box-shadow .16s,background .16s,transform .16s;
+        font-variant-numeric:tabular-nums}
+    .gs-input:hover,.gs-select:hover{border-color:#c9d2e8;background:#fff}
+    .gs-input:focus,.gs-select:focus{outline:none;border-color:var(--gs-accent,#6366f1);background:#fff;
+        box-shadow:0 0 0 4px color-mix(in srgb,var(--gs-accent,#6366f1) 16%,transparent)}
+    .gs-input::placeholder{color:#b3bdd1;font-weight:500}
+    .gs-control.no-ico .gs-input,.gs-control.no-ico .gs-select{padding-inline-start:14px}
+    select.gs-select{cursor:pointer;appearance:none;-webkit-appearance:none;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L2 5h12z'/%3E%3C/svg%3E");
+        background-repeat:no-repeat;background-position:left 14px center;padding-inline-end:14px}
+    [dir="rtl"] select.gs-select{background-position:left 14px center}
+    [dir="ltr"] select.gs-select{background-position:right 14px center}
+    input[type=number].gs-input::-webkit-outer-spin-button,input[type=number].gs-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+    input[type=number].gs-input{-moz-appearance:textfield}
+    .gs-input.is-invalid,.gs-select.is-invalid{border-color:#ef4444;background:#fff7f7;box-shadow:0 0 0 4px rgba(239,68,68,.1)}
+    .gs-err{font-size:12px;font-weight:700;color:#dc2626;display:flex;align-items:center;gap:5px}
+
+    .gs-input-wrap{position:relative}
+    .gs-input-wrap .gs-input{padding-inline-end:66px}
+    .gs-unit{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);
+        font-size:11.5px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--gs-accent,#6366f1),#8b5cf6);
+        padding:5px 11px;border-radius:999px;pointer-events:none;min-width:46px;text-align:center}
+    .s2 .gs-unit{background:linear-gradient(135deg,#059669,#10b981)}
+    .s3 .gs-unit{background:linear-gradient(135deg,#d97706,#f59e0b)}
+    .gs-stepper{position:absolute;inset-inline-end:62px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
+    .gs-stepper button{width:20px;height:15px;border:1px solid #e2e8f0;background:#fff;border-radius:5px;font-size:9px;line-height:1;
+        color:#64748b;cursor:pointer;display:grid;place-items:center;padding:0}
+    .gs-stepper button:hover{border-color:var(--gs-accent);color:var(--gs-accent)}
+
+    .gs-days{display:flex;gap:8px;flex-wrap:wrap}
+    .day-pill input{position:absolute;opacity:0;width:1px;height:1px}
+    .day-pill span{display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:800;
+        border:1.8px solid #e3e8f2;background:#f8fafd;color:#5b6579;cursor:pointer;transition:all .16s;user-select:none}
+    .day-pill span i{font-size:13px;opacity:.6}
+    .day-pill input:checked+span{background:#ecfdf5;border-color:#059669;color:#065f46;box-shadow:0 6px 14px -8px rgba(5,150,105,.6)}
+    .day-pill input:checked+span i{opacity:1}
+    .day-pill input:focus-visible+span{box-shadow:0 0 0 4px rgba(5,150,105,.2)}
+    .curve-options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .curve-opt input{position:absolute;opacity:0;width:1px;height:1px}
+    .curve-opt span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 10px;border-radius:15px;
+        border:1.8px solid #e3e8f2;background:#f8fafd;cursor:pointer;transition:all .16s;font-size:13px;font-weight:900;color:#5b6579}
+    .curve-opt span i{font-size:20px;color:#a3aec4;transition:color .16s}
+    .curve-opt span small{font-size:11px;font-weight:600;color:#9aa3b7}
+    .curve-opt input:checked+span{background:#eef2ff;border-color:#4f46e5;color:#3730a3;box-shadow:0 8px 18px -10px rgba(79,70,229,.55)}
+    .curve-opt input:checked+span i{color:#4f46e5}
+    .curve-opt input:checked+span small{color:#6366f1}
+
+    .gs-preview{border-radius:18px;padding:18px;background:linear-gradient(180deg,#f8faff,#eef4ff);
+        border:1.5px dashed #a5b4fc;overflow:hidden;position:relative}
+    .gs-preview-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+    .gs-preview-title{font-size:13.5px;font-weight:900;color:#3730a3;display:flex;align-items:center;gap:8px}
+    .gs-preview-title i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:14px}
+    .gs-preview-days{font-size:12px;font-weight:900;color:#065f46;background:#ecfdf5;border:1px solid #6ee7b7;padding:5px 13px;border-radius:999px}
+    .gs-ramp-line{position:relative;height:10px;background:#e0e7ff;border-radius:999px;margin:20px 4px 10px;overflow:hidden}
+    .gs-ramp-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#8b5cf6,#10b981);transition:width .35s cubic-bezier(.2,.9,.3,1.2)}
+    .gs-ramp-dots{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+    .gs-ramp-dot{display:grid;gap:2px;font-size:12px;min-width:0;flex:1}
+    .gs-ramp-dot:first-child{text-align:start}.gs-ramp-dot:nth-child(2){text-align:center}.gs-ramp-dot:last-child{text-align:end}
+    .gs-ramp-dot b{font-size:15px;font-weight:900;color:#0f172a;font-variant-numeric:tabular-nums}
+    .gs-ramp-dot span{color:#7c86a0;font-weight:700;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .gs-alert-err{background:#fef2f2;border:1.5px solid #fecaca;border-radius:15px;padding:12px 15px;margin-bottom:14px;font-size:13px;font-weight:600;color:#b91c1c}
+    .gs-alert-ok{background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:15px;padding:12px 15px;margin-bottom:14px;font-size:13px;color:#047857;font-weight:800}
+    .gs-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:700;color:#92400e;
+        background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:12px 15px;cursor:pointer;line-height:1.9}
+    .gs-check input{width:19px;height:19px;accent-color:#d97706;margin-top:4px;flex:none}
+    .gs-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+    .btn-gs-primary{display:inline-flex;align-items:center;gap:8px;padding:13px 32px;border-radius:14px;border:none;
+        background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;font-size:15px;cursor:pointer;
+        box-shadow:0 14px 26px -10px rgba(5,150,105,.65);transition:transform .15s,box-shadow .15s,filter .15s}
+    .btn-gs-primary:hover{transform:translateY(-2px);filter:brightness(1.05);box-shadow:0 18px 30px -10px rgba(5,150,105,.7)}
+    .btn-gs-danger{display:inline-flex;align-items:center;gap:7px;padding:13px 22px;border-radius:14px;border:1.8px solid #fecaca;background:#fff;color:#b91c1c;font-weight:800;font-size:14px;cursor:pointer}
+    .btn-gs-danger:hover{background:#fef2f2}
+    .gs-habits{margin-top:14px}
+    .habit-row{display:flex;gap:10px;align-items:center;font-size:13px;padding:12px 4px;border-top:1px solid #f1f5f9;flex-wrap:wrap}
+    .habit-ico{width:38px;height:38px;flex:none;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#eef2ff,#e0f2fe);font-size:17px;color:#4f46e5}
+    .habit-stats{display:inline-flex;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#64748b;font-weight:800}
+    .habit-stats i{font-style:normal;background:#f1f5f9;padding:3px 10px;border-radius:999px}
+    .habit-add{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:10px;margin-top:14px;align-items:end}
+    @media (max-width:680px){
+        .gs-wrap{padding:14px 10px 40px}
+        .gs-hero{padding:22px 18px;border-radius:20px}
+        .gs-ring,.gs-hero-ring{display:none}
+        .gs-sec{padding:16px 14px}
+        .gs-grid-2,.gs-grid-3{grid-template-columns:1fr}
+        .curve-options{grid-template-columns:1fr 1fr 1fr;gap:7px}
+        .gs-actions{position:sticky;bottom:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
+            border:1.5px solid #e2e8f0;border-radius:16px;padding:10px;box-shadow:0 14px 32px -12px rgba(15,23,42,.4)}
+        .btn-gs-primary{flex:1;justify-content:center}
+        .habit-add{grid-template-columns:1fr 1fr}
+        .habit-add .btn-gs-primary{grid-column:1/-1}
+    }
+    @media (max-width:400px){.curve-options{grid-template-columns:1fr}.habit-add{grid-template-columns:1fr}}
+</style>
+@endpush
+
 @section('content')
-<div dir="rtl" style="max-width:720px;margin:0 auto;padding:20px;">
-    <h1 style="font-size:19px;font-weight:800;margin-bottom:4px;">{{ $mode === 'setup' ? __('Set up your goal') : __('Edit goal') }}</h1>
-    <p style="font-size:13px;color:#64748b;margin-bottom:16px;">{{ __('One active goal. Weekly levels and reviews come in later steps.') }}</p>
+<div class="gs-wrap">
+    <div class="gs-hero">
+        <div class="gs-hero-ring"></div>
+        <span class="gs-eyebrow"><i class="bi bi-bullseye"></i> {{ $mode === 'setup' ? __('Set up your goal') : __('Edit goal') }}</span>
+        <h1 class="gs-title">{{ $mode === 'setup' ? __('Where do you want to go?') : __('Edit goal') }}</h1>
+        <p class="gs-sub">{{ __('One active goal. Weekly levels and reviews come in later steps.') }}</p>
+        <div class="gs-steps">
+            <span class="gs-step on"><span class="n">۱</span> {{ __('Goal') }}</span>
+            <span style="opacity:.6;">←</span>
+            <span class="gs-step"><span class="n">۲</span> {{ __('Timeline & pace') }}</span>
+            <span style="opacity:.6;">←</span>
+            <span class="gs-step"><span class="n">۳</span> {{ __('Study system') }}</span>
+        </div>
+        <div class="gs-meta">
+            <span class="gs-chip"><i class="bi bi-calendar-event-fill"></i> <b data-gs-days-num>–</b>&nbsp;{{ __('days to exam') }}</span>
+            <span class="gs-chip"><i class="bi bi-graph-up-arrow"></i> <b data-gs-growth>–</b></span>
+        </div>
+    </div>
 
     @if($errors->any())
-        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#b91c1c;">
+        <div class="gs-alert-err">
+            <div style="font-weight:900;margin-bottom:6px;"><i class="bi bi-exclamation-octagon-fill"></i> {{ __('Please check the fields below and try again.') }}</div>
             <ul style="margin:0;padding-inline-start:18px;">
                 @foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach
             </ul>
         </div>
     @endif
     @if(session('success'))
-        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#047857;">{{ session('success') }}</div>
+        <div class="gs-alert-ok"><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
     @endif
 
-    <form method="POST" action="{{ $mode === 'setup' ? route('goals.store') : route('goals.update') }}" style="display:grid;gap:12px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px;">
+    <form method="POST" action="{{ $mode === 'setup' ? route('goals.store') : route('goals.update') }}">
         @csrf
         @if($mode !== 'setup') @method('PUT') @endif
 
-        <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Title') }}
-            <input type="text" name="title" required maxlength="120" value="{{ old('title', $goal?->title) }}" placeholder="{{ __('e.g. Senior exam') }}" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-        </label>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Start date') }}
-                <x-jalali-date name="start_date" :value="old('start_date', $goal?->start_date?->toDateString())" required />
-            </label>
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Exam date') }}
-                <x-jalali-date name="exam_date" :value="old('exam_date', $goal?->exam_date?->toDateString())" required />
-            </label>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Baseline (min/day)') }}
-                <input type="number" name="baseline_daily_minutes" required min="0" max="1440" value="{{ old('baseline_daily_minutes', $goal?->baseline_daily_minutes ?? 30) }}" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-            </label>
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Ideal (min/day)') }}
-                <input type="number" name="ideal_daily_minutes" required min="0" max="1440" value="{{ old('ideal_daily_minutes', $goal?->ideal_daily_minutes ?? 180) }}" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-            </label>
-        </div>
-
-        <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Study project (root)') }}
-            <select name="project_id" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-                <option value="">{{ __('No project') }}</option>
-                @foreach($projects as $p)
-                    <option value="{{ $p->id }}" @selected((string) old('project_id', $goal?->project_id) === (string) $p->id)>{{ $p->name }}</option>
-                @endforeach
-            </select>
-        </label>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Block min (min)') }}
-                <input type="number" name="block_min_minutes" min="1" max="255" value="{{ old('block_min_minutes', $goal?->block_min_minutes ?? 25) }}" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-            </label>
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Active day min') }}
-                <input type="number" name="active_day_min_minutes" min="1" max="255" value="{{ old('active_day_min_minutes', $goal?->active_day_min_minutes ?? 20) }}" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-            </label>
-            <label style="display:grid;gap:4px;font-size:13px;font-weight:700;">{{ __('Ramp curve') }}
-                <select name="ramp_curve" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-weight:400;">
-                    @foreach(['linear' => __('Linear'), 'ease_in' => __('Ease in'), 'ease_out' => __('Ease out')] as $k => $lbl)
-                        <option value="{{ $k }}" @selected(old('ramp_curve', $goal?->ramp_curve ?? 'linear') === $k)>{{ $lbl }}</option>
-                    @endforeach
-                </select>
-            </label>
-        </div>
-
-        <fieldset style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;">
-            <legend style="font-size:12.5px;font-weight:800;padding:0 6px;">{{ __('Rest weekdays (0=Saturday)') }}</legend>
-            @php $rest = old('rest_weekdays', $goal?->rest_weekdays ?? [6]); if (!is_array($rest)) $rest = []; @endphp
-            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px;">
-                @foreach([0 => __('Sat'), 1 => __('Sun'), 2 => __('Mon'), 3 => __('Tue'), 4 => __('Wed'), 5 => __('Thu'), 6 => __('Fri')] as $d => $lbl)
-                    <label style="display:flex;gap:4px;align-items:center;font-weight:400;"><input type="checkbox" name="rest_weekdays[]" value="{{ $d }}" @checked(in_array($d, array_map('intval', $rest), true))> {{ $lbl }}</label>
-                @endforeach
+        {{-- 01 Goal --}}
+        <div class="gs-sec s1">
+            <div class="gs-sec-head">
+                <span class="gs-num">۰۱</span>
+                <span class="gs-sec-ico"><i class="bi bi-flag-fill"></i></span>
+                <div>
+                    <p class="gs-sec-title">{{ __('Goal') }}</p>
+                    <p class="gs-sec-desc">{{ __('e.g. Senior exam') }}</p>
+                </div>
             </div>
-        </fieldset>
+            <div style="display:grid;gap:14px;">
+                <label class="gs-field"><span class="lbl"><i class="bi bi-bullseye"></i>{{ __('Title') }}</span>
+                    <span class="gs-control">
+                        <i class="bi bi-type"></i>
+                        <input type="text" name="title" required maxlength="120" value="{{ old('title', $goal?->title) }}" placeholder="{{ __('e.g. Senior exam') }}" class="gs-input @error('title') is-invalid @enderror">
+                    </span>
+                    @error('title')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                </label>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-folder-fill"></i>{{ __('Study project (root)') }}</span>
+                    <span class="gs-control">
+                        <i class="bi bi-diagram-3-fill"></i>
+                        <select name="project_id" class="gs-select @error('project_id') is-invalid @enderror">
+                            <option value="">{{ __('No project') }}</option>
+                            @foreach($projects as $p)
+                                <option value="{{ $p->id }}" @selected((string) old('project_id', $goal?->project_id) === (string) $p->id)>{{ $p->name }}</option>
+                            @endforeach
+                        </select>
+                    </span>
+                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Shown exactly as stored — no conversion is applied.') }}</span>
+                </label>
+            </div>
+        </div>
+
+        {{-- 02 Timeline --}}
+        <div class="gs-sec s2">
+            <div class="gs-sec-head">
+                <span class="gs-num">۰۲</span>
+                <span class="gs-sec-ico"><i class="bi bi-calendar-range-fill"></i></span>
+                <div>
+                    <p class="gs-sec-title">{{ __('Timeline & pace') }}</p>
+                    <p class="gs-sec-desc">{{ __('Start strong, finish stronger') }}</p>
+                </div>
+            </div>
+            <div class="gs-grid-2">
+                <label class="gs-field"><span class="lbl"><i class="bi bi-calendar-check-fill"></i>{{ __('Start date') }}</span>
+                    <span class="gs-control">
+                        <i class="bi bi-calendar3"></i>
+                        <x-jalali-date name="start_date" :value="old('start_date', $goal?->start_date?->toDateString())" required class="gs-input @error('start_date') is-invalid @enderror" />
+                    </span>
+                    @error('start_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                </label>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-calendar-x-fill"></i>{{ __('Exam date') }}</span>
+                    <span class="gs-control">
+                        <i class="bi bi-flag-fill"></i>
+                        <x-jalali-date name="exam_date" :value="old('exam_date', $goal?->exam_date?->toDateString())" required class="gs-input @error('exam_date') is-invalid @enderror" />
+                    </span>
+                    @error('exam_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                </label>
+            </div>
+            <div class="gs-grid-2" style="margin-top:14px;">
+                <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-bar-right"></i>{{ __('Baseline (min/day)') }}</span>
+                    <span class="gs-input-wrap">
+                        <span class="gs-control no-ico" style="display:block;">
+                            <input type="number" name="baseline_daily_minutes" required min="0" max="1440" value="{{ old('baseline_daily_minutes', $goal?->baseline_daily_minutes ?? 30) }}" class="gs-input @error('baseline_daily_minutes') is-invalid @enderror">
+                        </span>
+                        <span class="gs-unit">{{ __('min') }}</span>
+                    </span>
+                </label>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-bar-up"></i>{{ __('Ideal (min/day)') }}</span>
+                    <span class="gs-input-wrap">
+                        <span class="gs-control no-ico" style="display:block;">
+                            <input type="number" name="ideal_daily_minutes" required min="0" max="1440" value="{{ old('ideal_daily_minutes', $goal?->ideal_daily_minutes ?? 180) }}" class="gs-input @error('ideal_daily_minutes') is-invalid @enderror">
+                        </span>
+                        <span class="gs-unit">{{ __('min') }}</span>
+                    </span>
+                </label>
+            </div>
+        </div>
+
+        {{-- 03 System --}}
+        <div class="gs-sec s3">
+            <div class="gs-sec-head">
+                <span class="gs-num">۰۳</span>
+                <span class="gs-sec-ico"><i class="bi bi-sliders"></i></span>
+                <div>
+                    <p class="gs-sec-title">{{ __('Study system') }}</p>
+                    <p class="gs-sec-desc">{{ __('Ramp curve') }}</p>
+                </div>
+            </div>
+            <div class="gs-grid-3">
+                <label class="gs-field"><span class="lbl"><i class="bi bi-stopwatch-fill"></i>{{ __('Block min (min)') }}</span>
+                    <span class="gs-input-wrap">
+                        <span class="gs-control no-ico" style="display:block;">
+                            <input type="number" name="block_min_minutes" min="1" max="255" value="{{ old('block_min_minutes', $goal?->block_min_minutes ?? 25) }}" class="gs-input">
+                        </span>
+                        <span class="gs-unit">{{ __('min') }}</span>
+                    </span>
+                </label>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-lightning-charge-fill"></i>{{ __('Active day min') }}</span>
+                    <span class="gs-input-wrap">
+                        <span class="gs-control no-ico" style="display:block;">
+                            <input type="number" name="active_day_min_minutes" min="1" max="255" value="{{ old('active_day_min_minutes', $goal?->active_day_min_minutes ?? 20) }}" class="gs-input">
+                        </span>
+                        <span class="gs-unit">{{ __('min') }}</span>
+                    </span>
+                </label>
+                <div class="gs-field"><span class="lbl"><i class="bi bi-bezier2"></i>{{ __('Ramp curve') }}</span>
+                    @php $curve = old('ramp_curve', $goal?->ramp_curve ?? 'linear'); @endphp
+                    <div class="curve-options">
+                        <label class="curve-opt">
+                            <input type="radio" name="ramp_curve" value="linear" @checked($curve === 'linear')>
+                            <span><i class="bi bi-graph-up"></i>{{ __('Linear') }}<small>📈</small></span>
+                        </label>
+                        <label class="curve-opt">
+                            <input type="radio" name="ramp_curve" value="ease_in" @checked($curve === 'ease_in')>
+                            <span><i class="bi bi-flower1"></i>{{ __('Ease in') }}<small>🌱</small></span>
+                        </label>
+                        <label class="curve-opt">
+                            <input type="radio" name="ramp_curve" value="ease_out" @checked($curve === 'ease_out')>
+                            <span><i class="bi bi-rocket-takeoff-fill"></i>{{ __('Ease out') }}<small>🚀</small></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <fieldset style="border:0;padding:0;margin:16px 0 0;">
+                <legend class="gs-field" style="margin-bottom:9px;"><span class="lbl"><i class="bi bi-cup-hot-fill"></i>{{ __('Rest weekdays (0=Saturday)') }}</span></legend>
+                @php $rest = old('rest_weekdays', $goal?->rest_weekdays ?? [6]); if (!is_array($rest)) $rest = []; @endphp
+                <div class="gs-days">
+                    @foreach([0 => [__('Sat'), 'شنبه'], 1 => [__('Sun'), '۱ش'], 2 => [__('Mon'), '۲ش'], 3 => [__('Tue'), '۳ش'], 4 => [__('Wed'), '۴ش'], 5 => [__('Thu'), '۵ش'], 6 => [__('Fri'), 'ج']] as $d => [$lbl, $short])
+                        <label class="day-pill"><input type="checkbox" name="rest_weekdays[]" value="{{ $d }}" @checked(in_array($d, array_map('intval', $rest), true))><span><i class="bi bi-moon-stars"></i>{{ $lbl }}</span></label>
+                    @endforeach
+                </div>
+            </fieldset>
+        </div>
 
         @if($mode === 'setup' && \App\Models\Goal::forUser(auth()->id())->active()->exists())
-            <label style="display:flex;gap:8px;align-items:center;font-size:13px;"><input type="checkbox" name="archive_others" value="1"> {{ __('Archive my current active goal and replace it') }}</label>
+            <label class="gs-check"><input type="checkbox" name="archive_others" value="1"><span><i class="bi bi-archive-fill"></i> {{ __('Archive my current active goal and replace it') }}</span></label>
         @endif
 
-        <div data-ramp-preview style="font-size:13px;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:10px 12px;"></div>
+        <div class="gs-preview" style="margin-top:14px;">
+            <div class="gs-preview-top">
+                <span class="gs-preview-title"><i class="bi bi-stars"></i> {{ __('Your ramp at a glance') }}</span>
+                <span class="gs-preview-days" data-gs-days-badge>–</span>
+            </div>
+            <div class="gs-ramp-line"><div class="gs-ramp-fill" data-gs-fill style="width:0%"></div></div>
+            <div class="gs-ramp-dots">
+                <div class="gs-ramp-dot"><b data-gs-b>–</b><span data-gs-s>–</span></div>
+                <div class="gs-ramp-dot"><b data-gs-m>–</b><span>≈ {{ __('Ideal (min/day)') }}</span></div>
+                <div class="gs-ramp-dot"><b data-gs-e>–</b><span data-gs-r>–</span></div>
+            </div>
+            <div data-ramp-preview style="display:none;"></div>
+        </div>
 
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <div class="gs-actions">
             @if($mode !== 'setup')
-                <button type="submit" form="goalArchiveForm" style="padding:9px 18px;border-radius:9px;border:1px solid #fecaca;background:#fff;color:#b91c1c;font-weight:700;">{{ __('Archive') }}</button>
+                <button type="submit" form="goalArchiveForm" class="btn-gs-danger"><i class="bi bi-archive"></i>{{ __('Archive') }}</button>
             @endif
-            <button type="submit" style="padding:9px 22px;border-radius:9px;border:none;background:#059669;color:#fff;font-weight:800;">{{ $mode === 'setup' ? __('Create goal') : __('Save') }}</button>
+            <button type="submit" class="btn-gs-primary"><i class="bi bi-check2-circle"></i>{{ $mode === 'setup' ? __('Create goal') : __('Save') }}</button>
         </div>
     </form>
 
@@ -98,55 +352,60 @@
     @endif
 
     @if($mode !== 'setup' && isset($goal))
-    <div style="margin-top:14px;display:grid;gap:10px;">
-        <a href="{{ route('goals.review.show') }}" style="display:block;text-align:center;padding:10px;border-radius:10px;background:#0d9488;color:#fff;font-weight:800;text-decoration:none;">{{ __('Weekly review') }}</a>
-        <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;">
-            <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;">{{ __('Supporting habits') }}</h2>
-            @forelse(($routineLinks ?? collect()) as $link)
-                @php $st = ($routineStats ?? [])[$link->id] ?? []; $r = $link->routine; @endphp
-                <div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid #f8fafc;">
-                    <span>💤</span>
-                    <span style="font-weight:800;">{{ $r?->title ?? __('Removed routine') }}</span>
-                    @if($r && $st && !($st['trashed'] ?? false))
-                        <span style="color:#64748b;">{{ $link->role }}</span>
-                        <span style="color:#64748b;">7d: {{ $st['adherence7'] ?? 0 }}% · 30d: {{ $st['adherence30'] ?? 0 }}% · 🔥{{ $st['streak'] ?? 0 }}</span>
-                        @if($r->isTimeValue() && ($st['avg_this'] ?? null) !== null)
-                            <span style="color:#047857;">{{ $r->formatValue($st['avg_this']) }} vs {{ $st['avg_prev'] !== null ? $r->formatValue($st['avg_prev']) : '–' }}</span>
-                        @endif
-                        @if($link->target_note)<span style="color:#94a3b8;">{{ $link->target_note }}</span>@endif
-                    @elseif($r && ($st['trashed'] ?? false))
-                        <span style="color:#b91c1c;">{{ __('Removed') }}</span>
+    <div class="gs-sec gs-habits">
+        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px;">
+            <div class="gs-sec-head" style="margin:0;">
+                <span class="gs-sec-ico"><i class="bi bi-heart-pulse-fill"></i></span>
+                <p class="gs-sec-title">{{ __('Supporting habits') }}</p>
+            </div>
+            <a href="{{ route('goals.review.show') }}" class="btn-gs-primary" style="text-decoration:none;padding:10px 20px;font-size:13px;"><i class="bi bi-journal-check"></i>{{ __('Weekly review') }}</a>
+        </div>
+        @forelse(($routineLinks ?? collect()) as $link)
+            @php $st = ($routineStats ?? [])[$link->id] ?? []; $r = $link->routine; @endphp
+            <div class="habit-row">
+                <span class="habit-ico"><i class="bi bi-stars"></i></span>
+                <strong>{{ $r?->title ?? __('Removed routine') }}</strong>
+                @if($r && $st && !($st['trashed'] ?? false))
+                    <span class="habit-stats"><i>{{ $link->role }}</i><i>7d: {{ $st['adherence7'] ?? 0 }}%</i><i>30d: {{ $st['adherence30'] ?? 0 }}%</i><i>🔥{{ $st['streak'] ?? 0 }}</i></span>
+                    @if($r->isTimeValue() && ($st['avg_this'] ?? null) !== null)
+                        <span style="color:#047857;font-weight:800;">{{ $r->formatValue($st['avg_this']) }} vs {{ $st['avg_prev'] !== null ? $r->formatValue($st['avg_prev']) : '–' }}</span>
                     @endif
-                    <form method="POST" action="{{ route('goals.routines.destroy', $link) }}" style="margin-inline-start:auto;">@csrf @method('DELETE')
-                        <button style="border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:8px;padding:4px 10px;font-size:12px;">{{ __('Remove') }}</button>
-                    </form>
-                </div>
-            @empty
-                <p style="font-size:13px;color:#94a3b8;">{{ __('No habits linked yet.') }}</p>
-            @endforelse
-            <form method="POST" action="{{ route('goals.routines.store') }}" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:flex-end;">
-                @csrf
-                <label style="font-size:12px;font-weight:700;">{{ __('Routine') }}<br>
-                    <select name="routine_id" required style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;min-width:180px;">
-                        <option value="">—</option>
-                        @foreach(($routines ?? []) as $r)
-                            <option value="{{ $r->id }}">{{ $r->title }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label style="font-size:12px;font-weight:700;">{{ __('Role') }}<br>
-                    <select name="role" required style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;">
-                        @foreach(['wake' => __('Wake'), 'sleep' => __('Sleep'), 'avoid' => __('Avoid'), 'build' => __('Build'), 'other' => __('Other')] as $k => $lbl)
-                            <option value="{{ $k }}">{{ $lbl }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label style="font-size:12px;font-weight:700;">{{ __('Note') }}<br>
-                    <input type="text" name="target_note" maxlength="255" style="padding:8px;border:1.5px solid #e2e8f0;border-radius:8px;">
-                </label>
-                <button style="padding:9px 18px;border:none;border-radius:9px;background:#059669;color:#fff;font-weight:800;">{{ __('Link') }}</button>
-            </form>
-        </section>
+                    @if($link->target_note)<span style="color:#94a3b8;">{{ $link->target_note }}</span>@endif
+                @elseif($r && ($st['trashed'] ?? false))
+                    <span style="color:#b91c1c;font-weight:800;">{{ __('Removed') }}</span>
+                @endif
+                <form method="POST" action="{{ route('goals.routines.destroy', $link) }}" style="margin-inline-start:auto;">@csrf @method('DELETE')
+                    <button class="btn-gs-danger" style="padding:6px 13px;font-size:12px;"><i class="bi bi-trash3"></i>{{ __('Remove') }}</button>
+                </form>
+            </div>
+        @empty
+            <p style="font-size:13px;color:#94a3b8;"><i class="bi bi-inbox"></i> {{ __('No habits linked yet.') }}</p>
+        @endforelse
+        <form method="POST" action="{{ route('goals.routines.store') }}" class="habit-add">
+            @csrf
+            <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-repeat"></i>{{ __('Routine') }}</span>
+                <span class="gs-control"><i class="bi bi-list-check"></i>
+                <select name="routine_id" required class="gs-select">
+                    <option value="">—</option>
+                    @foreach(($routines ?? []) as $r)
+                        <option value="{{ $r->id }}">{{ $r->title }}</option>
+                    @endforeach
+                </select></span>
+            </label>
+            <label class="gs-field"><span class="lbl"><i class="bi bi-tag-fill"></i>{{ __('Role') }}</span>
+                <span class="gs-control"><i class="bi bi-bookmark-fill"></i>
+                <select name="role" required class="gs-select">
+                    @foreach(['wake' => __('Wake'), 'sleep' => __('Sleep'), 'avoid' => __('Avoid'), 'build' => __('Build'), 'other' => __('Other')] as $k => $lbl)
+                        <option value="{{ $k }}">{{ $lbl }}</option>
+                    @endforeach
+                </select></span>
+            </label>
+            <label class="gs-field"><span class="lbl"><i class="bi bi-pencil-fill"></i>{{ __('Note') }}</span>
+                <span class="gs-control"><i class="bi bi-chat-left-text"></i>
+                <input type="text" name="target_note" maxlength="255" class="gs-input"></span>
+            </label>
+            <button class="btn-gs-primary" style="padding:12px 22px;"><i class="bi bi-link-45deg"></i>{{ __('Link') }}</button>
+        </form>
     </div>
     @endif
 </div>
@@ -158,21 +417,62 @@
     const baseInput = document.querySelector('[name="baseline_daily_minutes"]');
     const idealInput = document.querySelector('[name="ideal_daily_minutes"]');
     const box = document.querySelector('[data-ramp-preview]');
+    const unit = @json(__('min'));
+    const daysNum = document.querySelector('[data-gs-days-num]');
+    const daysBadge = document.querySelector('[data-gs-days-badge]');
+    const growthEl = document.querySelector('[data-gs-growth]');
+    const fill = document.querySelector('[data-gs-fill]');
+    const bEl = document.querySelector('[data-gs-b]');
+    const mEl = document.querySelector('[data-gs-m]');
+    const eEl = document.querySelector('[data-gs-e]');
+    const sEl = document.querySelector('[data-gs-s]');
+    const rEl = document.querySelector('[data-gs-r]');
     function fmt(d) { return d || '–'; }
     function tick() {
         const s = startInput?.value, e = examInput?.value;
         const b = parseInt(baseInput?.value || '0', 10), i = parseInt(idealInput?.value || '0', 10);
-        const unit = @json(__('min'));
-        if (!s || !e) { box.textContent = ''; return; }
+        if (!s || !e) {
+            if (box) box.textContent = '';
+            if (daysNum) daysNum.textContent = '–';
+            if (daysBadge) daysBadge.textContent = '–';
+            if (fill) fill.style.width = '0%';
+            return;
+        }
         const sd = new Date(s), ed = new Date(e);
-        if (isNaN(sd) || isNaN(ed)) { box.textContent = ''; return; }
+        if (isNaN(sd) || isNaN(ed) || ed <= sd) {
+            if (daysBadge) daysBadge.textContent = '–';
+            if (fill) fill.style.width = '0%';
+            return;
+        }
+        const days = Math.round((ed - sd) / 864e5);
         const mid = new Date((sd.getTime() + ed.getTime()) / 2);
         const midVal = Math.round((b + i) / 2);
+        const growth = days > 0 ? ((i - b) / days) : 0;
         const rampEnd = new Date(ed.getTime() - 21 * 864e5);
-        box.textContent = @json(__('Ramp preview')) + ': ' + fmt(s) + ' → ' + b + unit + ' · ' + fmt(mid.toISOString().slice(0,10)) + ' ≈ ' + midVal + unit + ' · ' + fmt(rampEnd.toISOString().slice(0,10)) + ' → ' + fmt(e);
+        if (box) box.textContent = @json(__('Ramp preview')) + ': ' + fmt(s) + ' → ' + b + unit + ' · ' + fmt(mid.toISOString().slice(0,10)) + ' ≈ ' + midVal + unit + ' · ' + fmt(rampEnd.toISOString().slice(0,10)) + ' → ' + fmt(e);
+        if (daysNum) daysNum.textContent = days;
+        if (daysBadge) daysBadge.textContent = days + ' ' + @json(__('days to exam'));
+        if (growthEl) growthEl.textContent = (growth >= 0 ? '+' : '') + growth.toFixed(1) + ' ' + unit + '/' + @json(__('Day'));
+        if (bEl) bEl.textContent = b + ' ' + unit;
+        if (mEl) mEl.textContent = '≈ ' + midVal + ' ' + unit;
+        if (eEl) eEl.textContent = i + ' ' + unit;
+        if (sEl) sEl.textContent = fmt(s);
+        if (rEl) rEl.textContent = fmt(e);
+        if (fill) {
+            const pct = Math.min(100, Math.max(8, (b / Math.max(1, i)) * 100));
+            fill.style.width = (100 - pct * 0.3) + '%';
+        }
     }
-    [startInput, examInput, baseInput, idealInput].forEach(el => el && el.addEventListener('input', tick));
+    [startInput, examInput, baseInput, idealInput].forEach(el => {
+        if (!el) return;
+        el.addEventListener('input', tick);
+        el.addEventListener('change', tick);
+    });
+    document.addEventListener('change', (ev) => {
+        if (ev.target && ev.target.matches('[name="start_date"],[name="exam_date"]')) tick();
+    });
     tick();
+    setTimeout(tick, 400);
 })();
 </script>
 @endsection
