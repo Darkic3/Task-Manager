@@ -99,6 +99,30 @@ class PlanDayController extends Controller
     }
 
     /**
+     * Rest state for the viewed date (B7.4): gentle indicator + one-tap
+     * toggle target. Null when no active goal.
+     *
+     * @return array{is_rest:bool, date:string, week_start:string}|null
+     */
+    private function goalRestFor($user, $goal, Carbon $day): ?array
+    {
+        if (! $goal) {
+            return null;
+        }
+        $week = WeeklyPlan::weekStartFor($day);
+        $target = \App\Models\GoalWeekTarget::where('user_id', $user->id)
+            ->where('goal_id', $goal->id)
+            ->whereDate('week_start', $week->toDateString())
+            ->first(['rest_dates']);
+        $dates = array_map(fn ($d) => substr((string) $d, 0, 10), (array) ($target?->rest_dates ?? []));
+        $restWeekdays = array_map('intval', (array) ($goal->rest_weekdays ?? []));
+        $key = $day->toDateString();
+        $isRest = in_array($key, $dates, true)
+            || in_array(($day->dayOfWeek + 1) % 7, $restWeekdays, true);
+
+        return ['is_rest' => $isRest, 'date' => $key, 'week_start' => $week->toDateString()];
+    }
+    /**
      * Shared day payload: plan + items + groups + counters.
      * View-data keys are frozen (WeeklyExecutionTest asserts them).
      */
@@ -144,6 +168,19 @@ class PlanDayController extends Controller
         // B3: compact goal summary (cached 60s, week of the viewed day).
         $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $day);
 
+        // B7.3/B7.4: today's day-targets + project options + rest state.
+        $activeGoal = \App\Models\Goal::forUser($user->id)->active()->first();
+        $todayKey = today()->toDateString();
+        $goalDayTargets = $activeGoal
+            ? \App\Models\GoalDayTarget::where('user_id', $user->id)->where('goal_id', $activeGoal->id)
+                ->whereDate('date', $todayKey)->with('project:id,name')->get()
+            : collect();
+        $goalDayProjects = ($activeGoal && $activeGoal->project_id !== null)
+            ? \App\Models\Project::where('user_id', $user->id)->where('parent_id', $activeGoal->project_id)
+                ->orderBy('sort_order')->orderBy('id')->pluck('name', 'id')
+            : collect();
+        $goalRest = $this->goalRestFor($user, $activeGoal, $day);
+
         return [
             'day' => $day,
             'dayLabel' => app()->getLocale() === 'fa'
@@ -162,6 +199,9 @@ class PlanDayController extends Controller
             'actualQuantity' => $actualQuantity,
             'planStats' => $planStats,
             'goalCard' => $goalCard,
+            'goalDayTargets' => $goalDayTargets,
+            'goalDayProjects' => $goalDayProjects,
+            'goalRest' => $goalRest,
             'periodMeta' => $this->planPeriodMeta(),
             'periodOrder' => $this->planPeriodOrder(),
         ];

@@ -6,6 +6,7 @@ use App\Models\Goal;
 use App\Models\GoalReview;
 use App\Models\GoalWeekTarget;
 use App\Models\PlanItem;
+use App\Models\Task;
 use App\Models\WeeklyPlan;
 use App\Services\Goals\GoalMetricsService;
 use Carbon\Carbon;
@@ -72,6 +73,10 @@ class GoalReviewController extends Controller
             })
             ->sortByDesc('minutes')->take(5)->values();
 
+        // B7.7: per-project summary + planned-but-undone sections.
+        $projectRows = \App\Services\Goals\GoalWeekCardService::projectRows($user, $goal, $week, $metrics);
+        $undone = $this->undoneSections($user, $goal, $week);
+
         return view('goals.review', [
             'goal' => $goal,
             'week' => $week,
@@ -85,7 +90,79 @@ class GoalReviewController extends Controller
             'carried' => $carried,
             'leaks' => $leaks,
             'nextLevels' => $nextTarget?->levels ?? [],
+            'projectRows' => $projectRows,
+            'undone' => $undone,
         ]);
+    }
+
+    /**
+     * Planned-but-undone sections in the reviewed week: allocations whose
+     * task (inside the goal subtree) is still not completed, with the
+     * task's study totals from one batched stats call (fixed queries).
+     *
+     * @return array<int, array{title:string, date:string, expected:float, unit:?string, task_status:string, done:float}>
+     */
+    private function undoneSections($user, Goal $goal, Carbon $week): array
+    {
+        if ($goal->project_id === null) {
+            return [];
+        }
+        $pids = array_merge([(int) $goal->project_id], self::descendantsOf($user->id, (int) $goal->project_id));
+        $taskIds = Task::where('user_id', $user->id)->whereIn('project_id', $pids)->pluck('id')->map(fn ($v) => (int) $v)->all();
+        if ($taskIds === []) {
+            return [];
+        }
+        $items = PlanItem::forUser($user->id)
+            ->whereIn('task_id', $taskIds)
+            ->whereBetween('date', [$week->toDateString(), $week->copy()->addDays(6)->toDateString()])
+            ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])
+            ->with(['task:id,title,status'])
+            ->orderBy('date')->orderBy('id')
+            ->get();
+        $open = $items->filter(fn ($i) => ($i->task?->status ?? '') !== 'completed')->values();
+        if ($open->isEmpty()) {
+            return [];
+        }
+        $stats = \App\Services\Study\TaskPlanStatsService::forTasks($user, $open->map(fn ($i) => (int) $i->task_id)->unique()->values()->all());
+        $rows = [];
+        foreach ($open as $it) {
+            $st = $stats[(int) $it->task_id] ?? null;
+            $rows[] = [
+                'title' => $it->task?->title ?? $it->title ?? ('#'.$it->id),
+                'date' => $it->date->toDateString(),
+                'expected' => $it->expected_quantity !== null ? round((float) $it->expected_quantity, 1) : 0.0,
+                'unit' => $it->quantity_unit,
+                'task_status' => $it->task?->status ?? '',
+                'done' => round((float) ($st['done_pages'] ?? 0.0), 1),
+            ];
+        }
+
+        return array_slice($rows, 0, 30);
+    }
+
+    /** @return array<int> */
+    private static function descendantsOf(int $userId, int $root): array
+    {
+        $childrenOf = [];
+        foreach (\App\Models\Project::where('user_id', $userId)->get(['id', 'parent_id']) as $p) {
+            if ($p->parent_id !== null) {
+                $childrenOf[(int) $p->parent_id][] = (int) $p->id;
+            }
+        }
+        $ids = [];
+        $stack = [$root];
+        $guard = 0;
+        while ($stack !== [] && $guard++ < 1000) {
+            $cur = array_pop($stack);
+            foreach ($childrenOf[$cur] ?? [] as $ch) {
+                if (! in_array($ch, $ids, true)) {
+                    $ids[] = $ch;
+                    $stack[] = $ch;
+                }
+            }
+        }
+
+        return $ids;
     }
 
     public function store(Request $request, string $weekStart)

@@ -97,4 +97,39 @@ class Goal extends Model
     {
         return WeeklyPlan::weekStartFor($date);
     }
+
+    /**
+     * Project ids under any of the user's ACTIVE goals (B7.9).
+     * Time recorded against these counts as study (is_study=true).
+     *
+     * @return array<int>
+     */
+    public static function studyProjectIdsForUser(int $userId): array
+    {
+        $roots = static::forUser($userId)->active()->whereNotNull('project_id')->pluck('project_id')->map(fn ($v) => (int) $v)->all();
+        if ($roots === []) {
+            return [];
+        }
+        $childrenOf = [];
+        foreach (\App\Models\Project::where('user_id', $userId)->get(['id', 'parent_id']) as $p) {
+            if ($p->parent_id !== null) {
+                $childrenOf[(int) $p->parent_id][] = (int) $p->id;
+            }
+        }
+        $ids = [];
+        $stack = $roots;
+        $guard = 0;
+        while ($stack !== [] && $guard++ < 1000) {
+            $cur = array_pop($stack);
+            if (in_array($cur, $ids, true)) {
+                continue;
+            }
+            $ids[] = $cur;
+            foreach ($childrenOf[$cur] ?? [] as $ch) {
+                $stack[] = $ch;
+            }
+        }
+
+        return $ids;
+    }
 }

@@ -27,6 +27,7 @@ class TimeEntry extends Model
         'is_study',
         'pages_read',
         'activity_type',
+        'block_override',
     ];
 
     protected $casts = [

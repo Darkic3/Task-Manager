@@ -336,6 +336,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/time/entries/{entry}/pause', [TimeTrackingController::class, 'pause'])->name('time.pause');
     Route::post('/time/entries/{entry}/resume', [TimeTrackingController::class, 'resume'])->name('time.resume');
     Route::post('/time/entries/{entry}/stop', [TimeTrackingController::class, 'stop'])->name('time.stop');
+    Route::patch('/time/entries/{entry}/block', [TimeTrackingController::class, 'block'])->name('time.entries.block');
     Route::post('/time/entries/{entry}/outcome', [TimeTrackingController::class, 'outcome'])->name('time.outcome');
     Route::get('/time/reports', [TimeTrackingController::class, 'reports'])->name('time.reports');
     Route::post('/time/entries', [TimeTrackingController::class, 'store'])->name('time.entries.store');
@@ -467,6 +468,8 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/goals/weeks/{weekStart}/suggest', [\App\Http\Controllers\GoalWeekTargetController::class, 'suggest'])->name('goals.weeks.suggest');
     Route::put('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'update'])->name('goals.weeks.update');
     Route::post('/goals/weeks/{weekStart}/copy', [\App\Http\Controllers\GoalWeekTargetController::class, 'copy'])->name('goals.weeks.copy');
+    Route::post('/goals/weeks/{weekStart}/rest', [\App\Http\Controllers\GoalWeekTargetController::class, 'toggleRest'])->name('goals.weeks.rest.toggle');
+    Route::post('/goals/day-targets', [\App\Http\Controllers\GoalDayTargetController::class, 'store'])->name('goals.day-targets.store');
     // B5: weekly review + routine links.
     Route::get('/goals/review/{weekStart?}', [\App\Http\Controllers\GoalReviewController::class, 'show'])->name('goals.review.show');
     Route::post('/goals/review/{weekStart}', [\App\Http\Controllers\GoalReviewController::class, 'store'])->name('goals.review.store');

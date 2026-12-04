@@ -13,6 +13,12 @@ $isWorkout = $isPlan && !empty($row['ids']['workout_day_id']);
 $workout = $row['workout'] ?? null;
 $wsid = $row['ids']['session_id'] ?? null;
 $primaryDone = $isPlan && !$isWorkout && $canDecide;
+$blockEntry = $row['single_entry'] ?? null;
+if ($blockEntry === null && !$isPlan && ($row['ids']['time_entry_id'] ?? null)) {
+    $blockEntry = ['id' => $row['ids']['time_entry_id'], 'override' => $row['block_override'] ?? 'auto'];
+}
+$blockNext = ['auto' => 'block', 'block' => 'skip', 'skip' => 'auto'][$blockEntry['override'] ?? 'auto'] ?? 'block';
+$blockLabel = ['auto' => '▢', 'block' => '■', 'skip' => '🚫'][$blockEntry['override'] ?? 'auto'] ?? '▢';
 $primaryStart = $isWorkout && $row['state'] !== 'completed' && $row['state'] !== 'cancelled';
 $startHref = $wsid && $row['state'] === 'in_progress'
     ? route('workouts.sessions.show', $wsid)
@@ -139,6 +145,9 @@ $startHref = $wsid && $row['state'] === 'in_progress'
             @endif
         </div>
         <div class="pl-actions">
+            @if($blockEntry)
+                <button type="button" class="pl-ibtn" data-action="block" data-url="{{ route('time.entries.block', $blockEntry['id']) }}" data-next="{{ $blockNext }}" aria-label="{{ __('Count as block') }}" title="{{ __('Block override') }}: {{ $blockEntry['override'] ?? 'auto' }}">{{ $blockLabel }}</button>
+            @endif
             @if($primaryDone)
                 <button type="button" class="pl-ibtn" data-action="done" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" aria-label="{{ __('Done') }}" style="color:var(--pl-accent);">✓</button>
             @elseif($primaryStart && $startHref)

@@ -25,6 +25,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
+        // Goal payloads (week card + dashboard) are versioned per user;
+        // study-relevant writes bump the version (60s TTL stays as fallback).
+        \App\Models\TimeEntry::observe(\App\Observers\GoalCacheObserver::class);
+        \App\Models\DayLog::observe(\App\Observers\GoalCacheObserver::class);
+        \App\Models\Task::observe(\App\Observers\GoalCacheObserver::class);
+
         // Safety guard: destructive DB commands (fresh/refresh/wipe/reset)
         // are REFUSED when the resolved database is the main dev database
         // (`task`). Real data was wiped before because `--env=testing` had

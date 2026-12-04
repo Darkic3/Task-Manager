@@ -120,6 +120,7 @@ final class RampService
 
         $levels = self::splitLevels($target, $cfg);
         $blocks = self::blockLevels($user, $goal, $prev, $target, $cfg);
+        $pages = self::pagesFromSpeed($user, $goal, $target, $reasons);
 
         // Side rules (reasons only).
         $carried = self::carriedItems($user, $prevWeek, (int) $cfg['carried_threshold']);
@@ -139,11 +140,48 @@ final class RampService
             $reasons[] = $trend;
         }
 
+        $out = ['minutes' => $levels, 'blocks' => $blocks];
+        if ($pages !== null) {
+            $out['pages'] = $pages;
+        }
+
         return [
-            'levels' => ['minutes' => $levels, 'blocks' => $blocks],
+            'levels' => $out,
             'reasons' => $reasons,
             'baseline_week' => self::baselineWeek($prevWeek, $prev),
         ];
+    }
+
+    /**
+     * B7.6: minute→page conversion from the real reading speed.
+     * Only when confidence is medium/high; appends the explainer reason.
+     *
+     * @return array{floor:int,target:int,stretch:int}|null
+     */
+    private static function pagesFromSpeed(User $user, Goal $goal, int $minutesTarget, array &$reasons): ?array
+    {
+        if ($goal->project_id === null) {
+            return null;
+        }
+        $speed = \App\Services\Study\StudySpeedService::forProjects($user, [(int) $goal->project_id]);
+        $s = $speed[(int) $goal->project_id] ?? null;
+        if (! $s || ! in_array($s['confidence'] ?? null, ['medium', 'high'], true)) {
+            return null;
+        }
+        $rate = (float) ($s['pages_per_hour'] ?? 0);
+        if ($rate <= 0) {
+            return null;
+        }
+        $cfg = config('goals');
+        $target = max(1, (int) round($minutesTarget / 60 * $rate));
+        $book = \App\Models\Project::where('id', $goal->project_id)->where('user_id', $user->id)->first(['name']);
+        $reasons[] = self::reason(
+            'speed_pages',
+            'با سرعت :speed صفحه/ساعت در کتاب :book، سطح صفحه این هفته ≈ :pages است.',
+            ['speed' => $s['pages_per_hour'], 'book' => $book?->name ?? ('#'.$goal->project_id), 'pages' => $target]
+        );
+
+        return self::splitLevels($target, $cfg);
     }
 
     /** @return array{floor:int,target:int,stretch:int} */

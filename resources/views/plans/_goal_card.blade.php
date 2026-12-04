@@ -10,6 +10,8 @@
         'tasks' => ['label' => __('Tasks'), 'unit' => '', 'actual' => $gc['metrics']['tasks_done_leaf'] ?? 0],
     ];
     $fmt = fn ($v) => rtrim(rtrim(number_format((float) $v, 1, '.', ''), '0'), '.');
+    $studyDays = max(1, (int) ($gc['study_days'] ?? 7));
+    $avgFmt = fn ($v) => $v === null ? '–' : $fmt($v / $studyDays);
 @endphp
 <div data-goal-card style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin-bottom:12px;">
     @if(! $gc || ! ($gc['goal'] ?? null))
@@ -48,6 +50,8 @@
                     <span style="font-weight:800;">{{ $meta['label'] }}</span>
                     <span style="color:#0f172a;font-weight:800;">{{ $fmt($actual) }} {{ $meta['unit'] }}</span>
                     <span style="color:#64748b;">/ {{ $fmt($lv['floor'] ?? 0) }} · {{ $fmt($lv['target'] ?? 0) }} · {{ $fmt($lv['stretch'] ?? 0) }}</span>
+                    <span style="color:#94a3b8;font-size:11.5px;">({{ $avgFmt($lv['floor'] ?? null) }}/{{ $avgFmt($lv['target'] ?? null) }}/{{ $avgFmt($lv['stretch'] ?? null) }} {{ __('per day') }})</span>
+                    <span style="color:#94a3b8;">({{ $avgFmt($lv['floor'] ?? null) }}/{{ $avgFmt($lv['target'] ?? null) }}/{{ $avgFmt($lv['stretch'] ?? null) }} {{ __('per day') }})</span>
                     <span style="margin-inline-start:auto;color:#475569;">{{ $msg }}</span>
                 </div>
                 <div style="position:relative;height:8px;background:#f1f5f9;border-radius:99px;margin-top:4px;">
@@ -61,6 +65,23 @@
             </div>
             @endif
         @endforeach
+        @if(! empty($gc['projects']))
+            <div data-goal-projects style="border-top:1px dashed #e2e8f0;margin-top:8px;padding-top:6px;display:grid;gap:4px;">
+                @foreach($gc['projects'] as $pr)
+                    @php
+                        $plv = $pr['levels']['minutes'] ?? null;
+                        $hasPl = is_array($plv) && (($plv['floor'] ?? null) !== null || ($plv['target'] ?? null) !== null || ($plv['stretch'] ?? null) !== null);
+                    @endphp
+                    @if($hasPl || ($pr['minutes'] ?? 0) > 0)
+                    <div data-goal-project-row="{{ $pr['project_id'] }}" style="display:flex;gap:8px;font-size:12px;color:#475569;">
+                        <span style="font-weight:800;">📁 {{ $pr['name'] }}</span>
+                        <span>{{ $fmt($pr['minutes'] ?? 0) }} {{ __('min') }}</span>
+                        @if($hasPl)<span style="color:#94a3b8;">/ {{ $fmt($plv['floor'] ?? 0) }} · {{ $fmt($plv['target'] ?? 0) }} · {{ $fmt($plv['stretch'] ?? 0) }}</span>@endif
+                    </div>
+                    @endif
+                @endforeach
+            </div>
+        @endif
         @if($shown === 0)
             <p style="font-size:12.5px;color:#64748b;margin:4px 0;">{{ __('No weekly levels yet — set minimum / target / stretch below.') }}</p>
         @endif
@@ -83,6 +104,11 @@
                 @csrf @method('PUT')
                 <input type="hidden" name="origin" value="manual" data-goal-origin>
                 <input type="hidden" name="suggested_levels" value="" data-goal-suggested>
+                <div style="display:flex;gap:12px;align-items:center;font-size:12.5px;margin-bottom:8px;">
+                    <span style="font-weight:800;">{{ __('Enter as') }}:</span>
+                    <label style="display:flex;gap:4px;align-items:center;"><input type="radio" name="input_mode" value="total" checked> {{ __('Weekly total') }}</label>
+                    <label style="display:flex;gap:4px;align-items:center;"><input type="radio" name="input_mode" value="daily"> {{ __('Daily average') }} (× {{ $studyDays }} {{ __('study days') }})</label>
+                </div>
                 <table style="font-size:12.5px;border-collapse:collapse;min-width:100%;">
                     <thead><tr style="color:#94a3b8;">
                         <th></th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th><th>{{ __('Last week') }}</th>
@@ -109,6 +135,30 @@
                     <button type="submit" form="goalCopyForm" style="padding:8px 18px;border-radius:9px;border:1px solid #a7f3d0;background:#fff;color:#047857;font-weight:700;">{{ __('Copy from last week') }}</button>
                     <button type="button" data-goal-suggest data-url="{{ route('goals.weeks.suggest', $gc['week_start']) }}" style="padding:8px 18px;border-radius:9px;border:1.5px dashed #059669;background:#ecfdf5;color:#047857;font-weight:800;">✨ {{ __('Suggest') }}</button>
                 </div>
+                @if(! empty($gc['projects']))
+                <details data-goal-projects-form style="margin-top:8px;">
+                    <summary style="font-size:12.5px;font-weight:800;color:#059669;cursor:pointer;">{{ __('Per-project levels') }}</summary>
+                    <div style="margin-top:6px;display:grid;gap:8px;">
+                        @foreach($gc['projects'] as $pr)
+                            <div style="border:1px solid #eef2f7;border-radius:8px;padding:6px 8px;">
+                                <div style="font-size:12.5px;font-weight:800;">📁 {{ $pr['name'] }}</div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                                    @foreach(['minutes' => __('Min'), 'blocks' => __('Blocks'), 'pages' => __('Pages'), 'tasks' => __('Tasks')] as $m => $mlbl)
+                                        <div style="font-size:11.5px;color:#64748b;">{{ $mlbl }}<br>
+                                            @foreach(['floor' => 'F', 'target' => 'T', 'stretch' => 'S'] as $k => $kabbr)
+                                                <input type="number" step="any" min="0" max="999999" name="project_levels[{{ $pr['project_id'] }}][{{ $m }}][{{ $k }}]"
+                                                    value="{{ old("project_levels.{$pr['project_id']}.{$m}.{$k}", $pr['levels'][$m][$k] ?? '') }}"
+                                                    placeholder="{{ $kabbr }}" title="{{ $kabbr }}"
+                                                    style="width:64px;padding:5px 6px;border:1.5px solid #e2e8f0;border-radius:7px;">
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </details>
+                @endif
                 <div data-goal-suggest-result style="margin-top:8px;display:grid;gap:6px;"></div>
             </form>
             <form id="goalCopyForm" method="POST" action="{{ route('goals.weeks.copy', $gc['week_start']) }}">@csrf</form>

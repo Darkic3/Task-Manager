@@ -270,6 +270,8 @@ class DayTimelineService
             'goal_class' => $goalClass,
             'plan_item_id' => $item->id,
             'ids' => ['task_id' => $item->task_id, 'workout_day_id' => $item->workout_day_id, 'session_id' => $sessionId, 'time_entry_id' => null, 'daylog_id' => null],
+            'time_entry_ids' => $entries->pluck('id')->map(fn ($v) => (int) $v)->values()->all(),
+            'single_entry' => $this->singleEntryInfo($entries),
             'moves_count' => (int) ($item->moves_count ?? 0),
             'is_ghost' => $this->isGhost($start, $end, $actualStart?->format('H:i'), $actualEnd?->format('H:i')),
             'workout' => $workout,
@@ -302,9 +304,34 @@ class DayTimelineService
             'goal_class' => null,
             'plan_item_id' => null,
             'ids' => ['task_id' => $entry->task_id, 'workout_day_id' => null, 'session_id' => null, 'time_entry_id' => $entry->id, 'daylog_id' => null],
+            'block_override' => self::overrideKey($entry->getAttribute('block_override')),
             'moves_count' => 0,
             'is_ghost' => false,
         ];
+    }
+
+    /**
+     * Single-entry info for the block-override button (B7.5): only rows
+     * with exactly one stopped time entry get the toggle.
+     */
+    private function singleEntryInfo(Collection $entries): ?array
+    {
+        $stopped = $entries->where('status', TimeEntry::STATUS_STOPPED)->values();
+        if ($stopped->count() !== 1) {
+            return null;
+        }
+        $e = $stopped->first();
+
+        return ['id' => (int) $e->id, 'override' => self::overrideKey($e->getAttribute('block_override'))];
+    }
+
+    private static function overrideKey(mixed $raw): string
+    {
+        if ($raw === null) {
+            return 'auto';
+        }
+
+        return (bool) $raw ? 'block' : 'skip';
     }
 
     private function dayLogRow(DayLog $log, array $resolved): array

@@ -69,6 +69,9 @@ class PlanExecutionController extends Controller
                     'duration_seconds' => $seconds,
                     'status' => TimeEntry::STATUS_STOPPED,
                     'description' => $item->task ? null : $item->title,
+                    // B7.9: work on a task inside an active goal's study
+                    // project counts as a flagged study session.
+                    'is_study' => $this->isStudyProjectTask($item->task),
                 ]);
             }
 
@@ -136,6 +139,8 @@ class PlanExecutionController extends Controller
             'description' => $task ? null : $item->title,
             'status' => TimeEntry::STATUS_RUNNING,
             'started_at' => now(),
+            // B7.9: timers on study-project tasks are flagged study sessions.
+            'is_study' => $this->isStudyProjectTask($task),
         ]);
 
         return response()->json(['ok' => true, 'active' => [
@@ -221,5 +226,23 @@ class PlanExecutionController extends Controller
     {
         abort_if($item->user_id !== Auth::id(), 403);
         abort_if($item->plan === null || $item->plan->user_id !== Auth::id(), 403);
+    }
+
+    /**
+     * True when the task sits inside an active goal's study project (B7.9).
+     * Standalone items (no task) are never auto-flagged.
+     */
+    private function isStudyProjectTask(?Task $task): bool
+    {
+        if (! $task || ! $task->project_id) {
+            return false;
+        }
+        static $cache = [];
+        $uid = (int) $task->user_id;
+        if (! array_key_exists($uid, $cache)) {
+            $cache[$uid] = \App\Models\Goal::studyProjectIdsForUser($uid);
+        }
+
+        return in_array((int) $task->project_id, $cache[$uid], true);
     }
 }

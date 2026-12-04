@@ -214,6 +214,9 @@
                         </select>
                     </span>
                     <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Shown exactly as stored — no conversion is applied.') }}</span>
+                    @if(empty(old('project_id', $goal?->project_id)))
+                        <span class="gs-hint" style="color:#92400e;"><i class="bi bi-exclamation-triangle"></i> {{ __('Heads up: without a project, only flagged study sessions (is_study) are counted.') }}</span>
+                    @endif
                 </label>
             </div>
         </div>

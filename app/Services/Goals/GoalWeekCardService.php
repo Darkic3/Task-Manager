@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Cached "goal this week" card payload (B3, 60s TTL).
- * Key: user+goal+week. Invalidated on target update/copy (forget);
- * TimeEntry/task changes rely on TTL (documented decision).
+ * Key: user+goal+week+CACHE VERSION. Invalidated on target update/copy
+ * (forget) and on study-relevant writes (version bump via GoalCacheObserver).
  */
 final class GoalWeekCardService
 {
-    /** @return array{goal:?Goal, week_start:string, levels:array, metrics:array, prev_levels:array, prev_actual:array, today:array} */
+    /** @return array{goal:?Goal, week_start:string, levels:array, metrics:array, prev_levels:array, prev_actual:array, today:array, study_days:int, projects:array} */
     public static function data(User $user, Carbon $week): array
     {
         $weekStart = WeeklyPlan::weekStartFor($week)->startOfDay();
@@ -25,11 +25,12 @@ final class GoalWeekCardService
             return [
                 'goal' => null, 'week_start' => $weekStart->toDateString(),
                 'levels' => [], 'metrics' => [], 'prev_levels' => [],
-                'prev_actual' => [], 'today' => [],
+                'prev_actual' => [], 'today' => [], 'study_days' => 7,
+                'projects' => [],
             ];
         }
 
-        $key = "goalcard:{$user->id}:{$goal->id}:{$weekStart->toDateString()}";
+        $key = 'goalcard:'.GoalCache::version($user->id).":{$user->id}:{$goal->id}:{$weekStart->toDateString()}";
 
         return Cache::remember($key, 60, function () use ($user, $goal, $weekStart) {
             $metrics = GoalMetricsService::week($user, $goal, $weekStart);
@@ -57,13 +58,53 @@ final class GoalWeekCardService
                     'tasks' => $prevMetrics['tasks_done_leaf'],
                 ],
                 'today' => GoalMetricsService::today($user, $goal, today()),
+                'study_days' => (int) ($metrics['study_days'] ?? 7),
+                'projects' => self::projectRows($user, $goal, $weekStart, $metrics),
             ];
         });
     }
 
+    /**
+     * Per-project rows for the card/review: actual vs that project's levels.
+     *
+     * @return array<int, array{project_id:int, name:string, minutes:int, blocks:int, pages:float, tasks:int, levels:array}>
+     */
+    public static function projectRows(User $user, Goal $goal, Carbon $weekStart, array $metrics): array
+    {
+        if ($goal->project_id === null) {
+            return [];
+        }
+        $levels = \App\Models\GoalWeekProjectTarget::where('user_id', $user->id)
+            ->where('goal_id', $goal->id)
+            ->whereDate('week_start', $weekStart->toDateString())
+            ->get(['project_id', 'levels'])
+            ->keyBy('project_id');
+        // Direct children of the goal project (stable order).
+        $children = \App\Models\Project::where('user_id', $user->id)
+            ->where('parent_id', $goal->project_id)
+            ->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name']);
+        $actual = collect($metrics['by_project'] ?? [])->keyBy('project_id');
+        $rows = [];
+        foreach ($children as $ch) {
+            $a = $actual->get($ch->id, ['minutes' => 0, 'blocks' => 0, 'pages' => 0.0, 'tasks' => 0]);
+            $rows[] = [
+                'project_id' => (int) $ch->id,
+                'name' => $ch->name,
+                'minutes' => (int) ($a['minutes'] ?? 0),
+                'blocks' => (int) ($a['blocks'] ?? 0),
+                'pages' => round((float) ($a['pages'] ?? 0.0), 1),
+                'tasks' => (int) ($a['tasks'] ?? 0),
+                'levels' => $levels->get($ch->id)?->levels ?? [],
+            ];
+        }
+
+        return $rows;
+    }
+
     public static function forget(User $user, Goal $goal, Carbon $weekStart): void
     {
-        $key = 'goalcard:'.$user->id.':'.$goal->id.':'.WeeklyPlan::weekStartFor($weekStart)->toDateString();
+        $key = 'goalcard:'.GoalCache::version($user->id).':'.$user->id.':'.$goal->id.':'.WeeklyPlan::weekStartFor($weekStart)->toDateString();
         Cache::forget($key);
     }
 }

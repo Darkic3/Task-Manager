@@ -8,6 +8,7 @@ use App\Models\GoalWeekTarget;
 use App\Models\WeeklyPlan;
 use App\Services\Goals\GoalWeekCardService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class GoalWeekTargetController extends Controller
@@ -71,15 +72,65 @@ class GoalWeekTargetController extends Controller
             abort(422, __('Invalid week.'));
         }
 
+        $levels = $request->levels();
+        if ($request->input('input_mode') === 'daily') {
+            // B7.1: daily averages → weekly totals (× study days of this week).
+            $days = self::studyDays($user, $goal, $week);
+            foreach ($levels as $m => $row) {
+                foreach (['floor', 'target', 'stretch'] as $k) {
+                    if ($row[$k] === null) {
+                        continue;
+                    }
+                    $levels[$m][$k] = $m === 'pages'
+                        ? round($row[$k] * $days, 1)
+                        : (int) round($row[$k] * $days);
+                }
+            }
+        }
+
         $target = GoalWeekTarget::updateOrCreate(
             ['goal_id' => $goal->id, 'week_start' => $week->toDateString()],
             [
                 'user_id' => $user->id,
-                'levels' => $request->levels(),
+                'levels' => $levels,
                 'note' => $request->input('note'),
                 'origin' => self::resolveOrigin($request),
             ]
         );
+
+        // B7.2: per-project levels (only inside the goal subtree).
+        $allowed = $goal->project_id !== null
+            ? array_merge([$goal->project_id], self::descendantsOf($user->id, (int) $goal->project_id))
+            : [];
+        foreach ($request->projectLevels() as $pid => $metrics) {
+            if ($goal->project_id === null || ! in_array($pid, $allowed, true)) {
+                abort(422, __('Invalid project.'));
+            }
+            if ($metrics === []) {
+                \App\Models\GoalWeekProjectTarget::where('user_id', $user->id)
+                    ->where('goal_id', $goal->id)
+                    ->whereDate('week_start', $week->toDateString())
+                    ->where('project_id', $pid)->delete();
+                continue;
+            }
+            if ($request->input('input_mode') === 'daily') {
+                $days = self::studyDays($user, $goal, $week);
+                foreach ($metrics as $m => $row) {
+                    foreach (['floor', 'target', 'stretch'] as $k) {
+                        if ($row[$k] === null) {
+                            continue;
+                        }
+                        $metrics[$m][$k] = $m === 'pages'
+                            ? round($row[$k] * $days, 1)
+                            : (int) round($row[$k] * $days);
+                    }
+                }
+            }
+            \App\Models\GoalWeekProjectTarget::updateOrCreate(
+                ['goal_id' => $goal->id, 'week_start' => $week->toDateString(), 'project_id' => $pid],
+                ['user_id' => $user->id, 'levels' => $metrics]
+            );
+        }
         GoalWeekCardService::forget($user, $goal, $week);
 
         if ($request->expectsJson()) {
@@ -126,6 +177,93 @@ class GoalWeekTargetController extends Controller
     }
 
     /**
+     * One-tap rest-day toggle for a date (B7.4). Stored in the week's
+     * rest_dates; creates the week target row if missing (levels stay empty).
+     */
+    public function toggleRest(Request $request, string $weekStart)
+    {
+        $user = Auth::user();
+        $goal = Goal::forUser($user->id)->active()->first();
+        abort_if(! $goal, 404);
+        abort_if($goal->user_id !== $user->id, 403);
+        try {
+            $week = WeeklyPlan::weekStartFor($weekStart);
+        } catch (\Throwable $e) {
+            abort(422, __('Invalid week.'));
+        }
+        $data = $request->validate(['date' => 'required|date']);
+        $date = Carbon::parse($data['date'])->toDateString();
+        abort_unless($date >= $week->toDateString() && $date <= $week->copy()->addDays(6)->toDateString(), 422, __('Date is outside this week.'));
+
+        $target = GoalWeekTarget::firstOrCreate(
+            ['goal_id' => $goal->id, 'week_start' => $week->toDateString()],
+            ['user_id' => $user->id, 'levels' => [], 'origin' => 'manual']
+        );
+        $dates = array_values(array_filter(array_map(fn ($d) => substr((string) $d, 0, 10), (array) ($target->rest_dates ?? []))));
+        if (in_array($date, $dates, true)) {
+            $dates = array_values(array_diff($dates, [$date]));
+            $rest = false;
+        } else {
+            $dates[] = $date;
+            sort($dates);
+            $rest = true;
+        }
+        $target->update(['rest_dates' => $dates]);
+        GoalWeekCardService::forget($user, $goal, $week);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'date' => $date, 'is_rest' => $rest, 'rest_dates' => $dates]);
+        }
+
+        return back()->with('success', $rest ? __('Rest day set.') : __('Rest day cleared.'));
+    }
+
+    /** Study days of a week: 7 minus rest weekdays and rest_dates. */
+    public static function studyDays($user, Goal $goal, Carbon $week): int
+    {
+        $rest = array_map('intval', (array) ($goal->rest_weekdays ?? []));
+        $dates = GoalWeekTarget::where('user_id', $user->id)
+            ->where('goal_id', $goal->id)
+            ->whereDate('week_start', $week->toDateString())
+            ->first(['rest_dates'])?->rest_dates ?? [];
+        $dates = array_flip(array_map(fn ($d) => substr((string) $d, 0, 10), (array) $dates));
+        $count = 0;
+        for ($i = 0; $i < 7; $i++) {
+            $d = $week->copy()->addDays($i);
+            if (! isset($dates[$d->toDateString()]) && ! in_array(($d->dayOfWeek + 1) % 7, $rest, true)) {
+                $count++;
+            }
+        }
+
+        return max(1, $count);
+    }
+
+    /** @return array<int> */
+    private static function descendantsOf(int $userId, int $root): array
+    {
+        $childrenOf = [];
+        foreach (\App\Models\Project::where('user_id', $userId)->get(['id', 'parent_id']) as $p) {
+            if ($p->parent_id !== null) {
+                $childrenOf[(int) $p->parent_id][] = (int) $p->id;
+            }
+        }
+        $ids = [];
+        $stack = [$root];
+        $guard = 0;
+        while ($stack !== [] && $guard++ < 1000) {
+            $cur = array_pop($stack);
+            foreach ($childrenOf[$cur] ?? [] as $ch) {
+                if (! in_array($ch, $ids, true)) {
+                    $ids[] = $ch;
+                    $stack[] = $ch;
+                }
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
      * Origin for the saved levels: suggestion (applied untouched) or
      * edited_suggestion (touched after applying). Defaults to manual.
      */
@@ -166,3 +304,4 @@ class GoalWeekTargetController extends Controller
         return $asked;
     }
 }
+

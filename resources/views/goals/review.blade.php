@@ -76,6 +76,41 @@
         </div>
     </section>
 
+    {{-- B7.7: per-project summary --}}
+    @if(! empty($projectRows))
+    <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;">
+        <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;">{{ __('By project') }}</h2>
+        <table style="width:100%;font-size:13px;border-collapse:collapse;">
+            <thead><tr style="color:#94a3b8;"><th></th><th>{{ __('Minutes') }}</th><th>{{ __('Blocks') }}</th><th>{{ __('Pages') }}</th><th>{{ __('Tasks') }}</th></tr></thead>
+            <tbody>
+            @foreach($projectRows as $pr)
+                <tr data-review-project-row="{{ $pr['project_id'] }}" style="border-top:1px solid #f1f5f9;">
+                    <td style="font-weight:800;padding:6px;">📁 {{ $pr['name'] }}</td>
+                    <td style="padding:6px;">{{ $pr['minutes'] }}@if(! empty($pr['levels']['minutes'])) <span style="color:#94a3b8;">/ {{ $pr['levels']['minutes']['floor'] ?? '–' }}·{{ $pr['levels']['minutes']['target'] ?? '–' }}·{{ $pr['levels']['minutes']['stretch'] ?? '–' }}</span>@endif</td>
+                    <td style="padding:6px;">{{ $pr['blocks'] }}</td>
+                    <td style="padding:6px;">{{ $pr['pages'] }}</td>
+                    <td style="padding:6px;">{{ $pr['tasks'] }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </section>
+    @endif
+
+    {{-- B7.7: planned but undone sections --}}
+    @if(! empty($undone))
+    <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;">
+        <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;">{{ __('Planned but not done yet') }}</h2>
+        @foreach($undone as $u)
+            <div data-undone-row style="display:flex;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #f8fafc;">
+                <span style="font-weight:700;">{{ $u['title'] }}</span>
+                <span style="color:#94a3b8;">{{ $u['date'] }}</span>
+                <span style="margin-inline-start:auto;color:#475569;">{{ $u['expected'] }} {{ $u['unit'] ?? '' }} · {{ __('done') }} {{ $u['done'] }}</span>
+            </div>
+        @endforeach
+    </section>
+    @endif
+
     {{-- Big leaks (no judgment) --}}
     <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;">
         <h2 style="font-size:14px;font-weight:800;margin:0 0 8px;">{{ __('Biggest leaks of the week') }}</h2>
@@ -116,6 +151,12 @@
             @csrf @method('PUT')
             <input type="hidden" name="origin" value="manual" id="rvOrigin">
             <input type="hidden" name="suggested_levels" value="" id="rvSuggested">
+            @php $rvStudyDays = \App\Http\Controllers\GoalWeekTargetController::studyDays(auth()->user(), $goal, $nextWeek); @endphp
+            <div style="display:flex;gap:12px;align-items:center;font-size:13px;margin-bottom:8px;">
+                <span style="font-weight:800;">{{ __('Enter as') }}:</span>
+                <label style="display:flex;gap:4px;align-items:center;"><input type="radio" name="input_mode" value="total" checked> {{ __('Weekly total') }}</label>
+                <label style="display:flex;gap:4px;align-items:center;"><input type="radio" name="input_mode" value="daily"> {{ __('Daily average') }} (× {{ $rvStudyDays }} {{ __('study days') }})</label>
+            </div>
             <table style="font-size:13px;border-collapse:collapse;">
                 <thead><tr style="color:#94a3b8;"><th></th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th></tr></thead>
                 <tbody>

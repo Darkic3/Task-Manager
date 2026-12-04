@@ -23,7 +23,7 @@ class GoalController extends Controller
         }
 
         $data = \Illuminate\Support\Facades\Cache::remember(
-            "goals:dashboard:{$user->id}:{$goal->id}",
+            'goals:dashboard:'.\App\Services\Goals\GoalCache::version($user->id).":{$user->id}:{$goal->id}",
             60,
             fn () => $this->dashboardData($user, $goal)
         );

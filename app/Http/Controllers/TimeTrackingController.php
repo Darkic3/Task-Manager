@@ -184,6 +184,29 @@ class TimeTrackingController extends Controller
         ]);
     }
 
+    /**
+     * B7.5: manual block override for one entry (3-state cycle handled
+     * client-side; here we just store auto|block|skip).
+     */
+    public function block(Request $request, TimeEntry $entry)
+    {
+        $this->authorizeEntry($entry);
+        $data = $request->validate([
+            'state' => ['required', Rule::in(['auto', 'block', 'skip'])],
+        ]);
+
+        $entry->update(['block_override' => match ($data['state']) {
+            'block' => true,
+            'skip' => false,
+            default => null,
+        }]);
+
+        return response()->json([
+            'ok' => true,
+            'block_override' => $entry->fresh()->block_override,
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
