@@ -168,13 +168,17 @@ class PlanDayController extends Controller
         // B3: compact goal summary (cached 60s, week of the viewed day).
         $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $day);
 
-        // B7.3/B7.4: today's day-targets + project options + rest state.
+        // B7.3/B7.4: day-targets + project options + rest state for the VIEWED day.
         $activeGoal = \App\Models\Goal::forUser($user->id)->active()->first();
-        $todayKey = today()->toDateString();
+        $dayKey = $day->toDateString();
         $goalDayTargets = $activeGoal
             ? \App\Models\GoalDayTarget::where('user_id', $user->id)->where('goal_id', $activeGoal->id)
-                ->whereDate('date', $todayKey)->with('project:id,name')->get()
+                ->whereDate('date', $dayKey)->with('project:id,name')->get()
             : collect();
+        if ($activeGoal) {
+            // The widget follows the viewed day, not the real today.
+            $goalCard['today'] = \App\Services\Goals\GoalMetricsService::today($user, $activeGoal, $day);
+        }
         $goalDayProjects = ($activeGoal && $activeGoal->project_id !== null)
             ? \App\Models\Project::where('user_id', $user->id)->where('parent_id', $activeGoal->project_id)
                 ->orderBy('sort_order')->orderBy('id')->pluck('name', 'id')

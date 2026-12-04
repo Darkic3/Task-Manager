@@ -796,5 +796,10 @@
     "Rest day set.": "Rest day set.",
     "Rest day cleared.": "Rest day cleared.",
     "Today goal saved.": "Today goal saved.",
-    "Today goal cleared.": "Today goal cleared."
+    "Today goal cleared.": "Today goal cleared.",
+    "Track weekly levels toward your goal.": "Track weekly levels toward your goal.",
+    "Set a target for today or log what you did.": "Set a target for today or log what you did.",
+    "Set a target for this day or log what you did.": "Set a target for this day or log what you did.",
+    "Day target saved for :date.": "Day target saved for :date.",
+    "Day target cleared for :date.": "Day target cleared for :date."
 }

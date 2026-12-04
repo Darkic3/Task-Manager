@@ -2845,5 +2845,10 @@
     "Rest day set.": "روز استراحت ثبت شد.",
     "Rest day cleared.": "روز استراحت پاک شد.",
     "Today goal saved.": "هدف امروز ذخیره شد.",
-    "Today goal cleared.": "هدف امروز پاک شد."
+    "Today goal cleared.": "هدف امروز پاک شد.",
+    "Track weekly levels toward your goal.": "سطح‌های هفتگی را به‌سمت هدفت دنبال کن.",
+    "Set a target for today or log what you did.": "برای امروز هدف تعیین کن یا عملکردت را ثبت کن.",
+    "Set a target for this day or log what you did.": "برای این روز هدف تعیین کن یا عملکرد را ثبت کن.",
+    "Day target saved for :date.": "هدف روز :date ذخیره شد.",
+    "Day target cleared for :date.": "هدف روز :date پاک شد."
 }

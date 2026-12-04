@@ -54,7 +54,9 @@ class GoalDayTargetController extends Controller
                 return response()->json(['ok' => true, 'cleared' => true]);
             }
 
-            return back()->with('success', __('Today goal cleared.'));
+            return back()->with('success', $date === today()->toDateString()
+                ? __('Today goal cleared.')
+                : __('Day target cleared for :date.', ['date' => app_date($date)]));
         }
 
         // updateOrCreate with null project_id generates `where null`
@@ -65,7 +67,9 @@ class GoalDayTargetController extends Controller
             return response()->json(['ok' => true, 'id' => $row->id, 'target' => $row->fresh()]);
         }
 
-        return back()->with('success', __('Today goal saved.'));
+        return back()->with('success', $date === today()->toDateString()
+            ? __('Today goal saved.')
+            : __('Day target saved for :date.', ['date' => app_date($date)]));
     }
 
     /** @return array<int> */

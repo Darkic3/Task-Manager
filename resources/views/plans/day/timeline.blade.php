@@ -61,19 +61,20 @@ $tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday')
         <div class="tl-notice warn" role="alert">
             <span class="tl-notice-ico" aria-hidden="true">⚠</span>
             <span>{{ __(':count unfinished activities from earlier days still need a decision.', ['count' => app_num($pendingPastCount)]) }}</span>
-            <a href="{{ route('plans.needs.index') }}">{{ __('Review now') }}</a>
+            <a class="tl-notice-btn" href="{{ route('plans.needs.index') }}">{{ __('Review now') }}</a>
         </div>
     @endif
 
     @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
     @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null), 'dayTargets' => ($goalDayTargets ?? collect()), 'dayProjects' => ($goalDayProjects ?? collect())])
     @if(! empty($goalRest) && ($goalRest['is_rest'] ?? false))
-        <div data-goal-rest style="display:flex;align-items:center;gap:8px;background:#fefce8;border:1px solid #fde68a;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:12.5px;color:#854d0e;">
-            <span>🌙 {{ __('Rest day') }} — {{ __('study still counts in the total') }}</span>
-            <form method="POST" action="{{ route('goals.weeks.rest.toggle', $goalRest['week_start']) }}" style="margin-inline-start:auto;">
+        <div class="tl-notice rest" data-goal-rest>
+            <span class="tl-notice-ico" aria-hidden="true">🌙</span>
+            <span>{{ __('Rest day') }} — {{ __('study still counts in the total') }}</span>
+            <form method="POST" action="{{ route('goals.weeks.rest.toggle', $goalRest['week_start']) }}">
                 @csrf
                 <input type="hidden" name="date" value="{{ $goalRest['date'] }}">
-                <button type="submit" style="border:1px solid #f59e0b;background:#fff;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800;color:#92400e;">
+                <button type="submit" class="tl-notice-btn">
                     {{ $goalRest['is_rest'] ? __('Unmark') : __('Mark rest') }}
                 </button>
             </form>
