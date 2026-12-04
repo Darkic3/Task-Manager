@@ -1373,15 +1373,15 @@
         </div>
     </header>
 
-        {{-- System flash messages — shown as self-dismissing corner toasts --}}
+        {{-- System flash messages — idle until first interaction, then a single 5s countdown --}}
         @php
             $tmFlashMap = [
-                'success' => ['bi-check-circle-fill', 'success', 4200],
-                'status' => ['bi-check-circle-fill', 'success', 4200],
-                'error' => ['bi-exclamation-octagon-fill', 'error', 8000],
-                'warning' => ['bi-exclamation-triangle-fill', 'warning', 6500],
-                'info' => ['bi-info-circle-fill', 'info', 5200],
-                'message' => ['bi-info-circle-fill', 'info', 5200],
+                'success' => ['bi-check-circle-fill', 'success', 5000],
+                'status' => ['bi-check-circle-fill', 'success', 5000],
+                'error' => ['bi-exclamation-octagon-fill', 'error', 5000],
+                'warning' => ['bi-exclamation-triangle-fill', 'warning', 5000],
+                'info' => ['bi-info-circle-fill', 'info', 5000],
+                'message' => ['bi-info-circle-fill', 'info', 5000],
             ];
         @endphp
         <div class="tm-toasts" id="tmToasts" aria-live="polite" aria-atomic="false">
@@ -1490,44 +1490,72 @@
             if (window.innerWidth > 768) setSidebar(false);
         });
 
-        // ── System flash messages as self-dismissing corner toasts ──
+        // ── System flash messages: stay until first interaction, then one 5s countdown ──
+        // First click / key / mouse-move / scroll / touch starts the timer once.
+        // Later activity never restarts or shortens it; ✕ always dismisses now.
         (function () {
             const stack = document.getElementById('tmToasts');
             if (!stack) return;
 
-            const dismiss = function (el) {
-                if (!el || el.dataset.tmClosing) return;
-                el.dataset.tmClosing = '1';
-                el.classList.add('is-out');
-                window.setTimeout(function () {
-                    el.remove();
-                    if (!stack.querySelector('[data-tm-toast]')) stack.remove();
-                }, 260);
-            };
+            const DISMISS_AFTER = 5000;
+            const arms = [];
 
             stack.querySelectorAll('[data-tm-toast]').forEach(function (el) {
-                const bar = el.querySelector('.tm-toast-bar');
-                let remaining = parseInt(el.dataset.duration, 10) || 4200;
-                let startedAt = 0;
                 let timer = null;
+                let remaining = DISMISS_AFTER;
+                let startedAt = 0;
+                let armed = false;
 
-                const arm = function (ms) {
-                    startedAt = Date.now();
-                    timer = window.setTimeout(function () { dismiss(el); }, ms);
+                const bar = el.querySelector('.tm-toast-bar');
+                if (bar) {
+                    // Freeze the progress bar at full until the countdown starts.
+                    bar.style.animation = 'none';
+                    void bar.offsetWidth;
+                    bar.style.animation = '';
+                    bar.style.animationPlayState = 'paused';
+                    el.style.setProperty('--tm-ms', DISMISS_AFTER + 'ms');
+                }
+                el.dataset.duration = String(DISMISS_AFTER);
+
+                const dismiss = function () {
+                    if (!el || el.dataset.tmClosing) return;
+                    el.dataset.tmClosing = '1';
+                    if (timer !== null) {
+                        window.clearTimeout(timer);
+                        timer = null;
+                    }
+                    el.classList.add('is-out');
+                    window.setTimeout(function () {
+                        el.remove();
+                        if (!stack.querySelector('[data-tm-toast]')) stack.remove();
+                    }, 260);
                 };
+
+                const arm = function () {
+                    // Only the FIRST interaction counts — later clicks/keys can't shorten this.
+                    if (armed || el.dataset.tmClosing) return;
+                    armed = true;
+                    startedAt = Date.now();
+                    remaining = DISMISS_AFTER;
+                    if (bar) bar.style.animationPlayState = 'running';
+                    timer = window.setTimeout(dismiss, remaining);
+                };
+                arms.push(arm);
+
                 // Hovering or focusing a toast freezes its countdown (bar included).
                 const hold = function () {
-                    if (timer === null) return;
+                    if (!armed || timer === null) return;
                     window.clearTimeout(timer);
                     timer = null;
                     remaining = Math.max(0, remaining - (Date.now() - startedAt));
                     if (bar) bar.style.animationPlayState = 'paused';
                 };
                 const resume = function () {
-                    if (timer !== null || el.dataset.tmClosing) return;
+                    if (!armed || timer !== null || el.dataset.tmClosing) return;
                     if (bar) bar.style.animationPlayState = 'running';
-                    if (remaining <= 0) { dismiss(el); return; }
-                    arm(remaining);
+                    if (remaining <= 0) { dismiss(); return; }
+                    startedAt = Date.now();
+                    timer = window.setTimeout(dismiss, remaining);
                 };
 
                 el.addEventListener('mouseenter', hold);
@@ -1542,16 +1570,27 @@
                 if (closeBtn) {
                     closeBtn.addEventListener('click', function (e) {
                         e.preventDefault();
-                        dismiss(el);
+                        e.stopPropagation();
+                        dismiss();
                     });
                 }
-                el.addEventListener('click', function (e) {
-                    if (e.target.closest('button, a')) return;
-                    dismiss(el);
-                });
-
-                arm(remaining);
+                // NOTE: no click-on-toast dismiss — a click only starts the 5s timer.
             });
+
+            const onFirstActivity = function () {
+                arms.forEach(function (arm) { arm(); });
+                window.removeEventListener('pointerdown', onFirstActivity);
+                window.removeEventListener('keydown', onFirstActivity);
+                window.removeEventListener('mousemove', onFirstActivity);
+                window.removeEventListener('wheel', onFirstActivity);
+                window.removeEventListener('touchstart', onFirstActivity);
+            };
+
+            window.addEventListener('pointerdown', onFirstActivity);
+            window.addEventListener('keydown', onFirstActivity);
+            window.addEventListener('mousemove', onFirstActivity);
+            window.addEventListener('wheel', onFirstActivity, { passive: true });
+            window.addEventListener('touchstart', onFirstActivity, { passive: true });
         })();
     </script>
     @include('time._store')

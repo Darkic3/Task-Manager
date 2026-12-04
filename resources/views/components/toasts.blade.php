@@ -1,12 +1,12 @@
 {{-- Reusable flash → toast. Include anywhere (app layout or guest pages). --}}
 @php
     $toastMap = [
-        'success' => ['✓', 'success', 4200],
-        'status'  => ['✓', 'success', 4200],
-        'error'   => ['!', 'error', 8000],
-        'warning' => ['!', 'warning', 6500],
-        'info'    => ['i', 'info', 5200],
-        'message' => ['i', 'info', 5200],
+        'success' => ['✓', 'success', 5000],
+        'status'  => ['✓', 'success', 5000],
+        'error'   => ['!', 'error', 5000],
+        'warning' => ['!', 'warning', 5000],
+        'info'    => ['i', 'info', 5000],
+        'message' => ['i', 'info', 5000],
     ];
     $toasts = [];
     foreach ($toastMap as $k => $meta) {
@@ -44,14 +44,24 @@
     @endforeach
 </div>
 <script>
-(function(){var s=document.getElementById('tmToasts');if(!s||s.dataset.tmInit)return;s.dataset.tmInit='1';
-var dis=function(el){if(!el||el.dataset.tmClosing)return;el.dataset.tmClosing='1';el.classList.add('is-out');setTimeout(function(){el.remove();if(!s.querySelector('[data-tm-toast]'))s.remove();},260);};
-s.querySelectorAll('[data-tm-toast]').forEach(function(el){var rem=parseInt(el.dataset.duration,10)||4200,t=null,st=0,bar=el.querySelector('.tm-toast-bar');
-var arm=function(ms){st=Date.now();t=setTimeout(function(){dis(el);},ms);};
-var hold=function(){if(t===null)return;clearTimeout(t);t=null;rem=Math.max(0,rem-(Date.now()-st));if(bar)bar.style.animationPlayState='paused';};
-var res=function(){if(t!==null||el.dataset.tmClosing)return;if(bar)bar.style.animationPlayState='running';if(rem<=0){dis(el);return;}arm(rem);};
+(function(){
+var s=document.getElementById('tmToasts');if(!s||s.dataset.tmInit)return;s.dataset.tmInit='1';
+var AFTER=5000,arms=[];
+s.querySelectorAll('[data-tm-toast]').forEach(function(el){
+var timer=null,remaining=AFTER,startedAt=0,armed=false;
+var bar=el.querySelector('.tm-toast-bar');
+if(bar){bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';bar.style.animationPlayState='paused';el.style.setProperty('--tm-ms',AFTER+'ms');}
+el.dataset.duration=String(AFTER);
+var dis=function(){if(!el||el.dataset.tmClosing)return;el.dataset.tmClosing='1';if(timer!==null){clearTimeout(timer);timer=null;}el.classList.add('is-out');setTimeout(function(){el.remove();if(!s.querySelector('[data-tm-toast]'))s.remove();},260);};
+var arm=function(){if(armed||el.dataset.tmClosing)return;armed=true;startedAt=Date.now();remaining=AFTER;if(bar)bar.style.animationPlayState='running';timer=setTimeout(dis,remaining);};
+arms.push(arm);
+var hold=function(){if(!armed||timer===null)return;clearTimeout(timer);timer=null;remaining=Math.max(0,remaining-(Date.now()-startedAt));if(bar)bar.style.animationPlayState='paused';};
+var res=function(){if(!armed||timer!==null||el.dataset.tmClosing)return;if(bar)bar.style.animationPlayState='running';if(remaining<=0){dis();return;}startedAt=Date.now();timer=setTimeout(dis,remaining);};
 el.addEventListener('mouseenter',hold);el.addEventListener('mouseleave',res);el.addEventListener('focusin',hold);el.addEventListener('focusout',res);
-var b=el.querySelector('[data-tm-toast-close]');if(b)b.addEventListener('click',function(e){e.preventDefault();dis(el);});
-el.addEventListener('click',function(e){if(e.target.closest('button,a'))return;dis(el);});arm(rem);});})();
+var b=el.querySelector('[data-tm-toast-close]');if(b)b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();dis();});
+});
+var onFirst=function(){for(var i=0;i<arms.length;i++)arms[i]();window.removeEventListener('pointerdown',onFirst);window.removeEventListener('keydown',onFirst);window.removeEventListener('mousemove',onFirst);window.removeEventListener('wheel',onFirst);window.removeEventListener('touchstart',onFirst);};
+window.addEventListener('pointerdown',onFirst);window.addEventListener('keydown',onFirst);window.addEventListener('mousemove',onFirst);window.addEventListener('wheel',onFirst,{passive:true});window.addEventListener('touchstart',onFirst,{passive:true});
+})();
 </script>
 @endif
