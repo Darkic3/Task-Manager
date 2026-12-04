@@ -29,7 +29,7 @@
     <h1>{{ __('Reset Password') }}</h1>
     <p>{{ __('Enter the email address you added to your profile. If it is linked to an account, we will send a reset link.') }}</p>
 
-    @if (session('status'))<p class="status" role="status">{{ session('status') }}</p>@endif
+    @include('components.toasts')
     @error('email')<p class="error" role="alert">{{ $message }}</p>@enderror
 
     <form method="POST" action="{{ route('password.email') }}">

@@ -28,6 +28,7 @@
     <h1>{{ __('Choose a new password') }}</h1>
     <p>{{ __('Use at least 10 characters for your new password.') }}</p>
 
+    @include('components.toasts')
     <form method="POST" action="{{ route('password.update') }}">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">

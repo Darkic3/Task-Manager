@@ -244,9 +244,6 @@
             </ul>
         </div>
     @endif
-    @if(session('success'))
-        <div class="gs-alert-ok"><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
-    @endif
 
     <form method="POST" action="{{ $mode === 'setup' ? route('goals.store') : route('goals.update') }}">
         @csrf

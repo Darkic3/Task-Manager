@@ -9,7 +9,6 @@
         <h1 class="h3 mb-0">{{ __('Tags') }}</h1>
         <a href="{{ route('journal.tags.create') }}" class="btn btn-primary btn-sm">{{ __('New tag') }}</a>
     </div>
-    @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
     <ul class="list-group">
         @foreach ($tags as $t)
             <li class="list-group-item d-flex justify-content-between align-items-center">

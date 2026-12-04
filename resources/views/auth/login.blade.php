@@ -763,9 +763,7 @@
             <h1 class="panel-title">{{ __('Welcome back') }}</h1>
             <p class="panel-sub">{{ __('Sign in to your account to continue') }}</p>
 
-            @if (session('status'))
-                <div class="status-banner" role="status">{{ session('status') }}</div>
-            @endif
+            @include('components.toasts')
 
             @if ($errors->has('username') && $errors->first('username') === __('auth.failed'))
                 <div class="alert" role="alert">

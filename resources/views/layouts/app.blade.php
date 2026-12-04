@@ -1377,9 +1377,11 @@
         @php
             $tmFlashMap = [
                 'success' => ['bi-check-circle-fill', 'success', 4200],
+                'status' => ['bi-check-circle-fill', 'success', 4200],
                 'error' => ['bi-exclamation-octagon-fill', 'error', 8000],
                 'warning' => ['bi-exclamation-triangle-fill', 'warning', 6500],
                 'info' => ['bi-info-circle-fill', 'info', 5200],
+                'message' => ['bi-info-circle-fill', 'info', 5200],
             ];
         @endphp
         <div class="tm-toasts" id="tmToasts" aria-live="polite" aria-atomic="false">

@@ -34,6 +34,7 @@
     <h1>{{ __('Create an account') }}</h1>
     <p class="intro">{{ __('Choose a username and password to get started.') }}</p>
 
+    @include('components.toasts')
     @if ($errors->any())
         <div class="alert" role="alert">{{ __('Please check the fields below and try again.') }}</div>
     @endif

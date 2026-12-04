@@ -9,7 +9,6 @@
         <h1 class="h3 mb-0">{{ __('Moods') }}</h1>
         <a href="{{ route('journal.moods.create') }}" class="btn btn-primary btn-sm">{{ __('New mood') }}</a>
     </div>
-    @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
     <ul class="list-group">
         @foreach ($moods as $m)
             <li class="list-group-item d-flex justify-content-between align-items-center">

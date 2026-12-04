@@ -16,8 +16,6 @@
             </a>
         </div>
 
-        @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
-
         @if ($books->isEmpty())
             <div class="jn-card text-center text-muted">{{ __('No books yet.') }}</div>
         @else
