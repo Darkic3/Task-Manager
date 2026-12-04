@@ -13,6 +13,8 @@ $tlPlanned = max(0, (int) ($s['planned_minutes'] ?? 0));
 $tlDone = max(0, (int) ($s['done_minutes'] ?? 0));
 $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
 $tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($tlDone > 0 ? 100 : 0);
+// Center nav button always shows where you are: today / yesterday / tomorrow, else full date + weekday.
+$tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday') : ($day->isTomorrow() ? __('Tomorrow') : $dayLabel));
 @endphp
 
     {{-- ── Day hero: date + progress + navigation ── --}}
@@ -35,7 +37,11 @@ $tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($
         <div class="tl-hero-nav">
             <span class="tl-nav-group">
                 <a class="tl-nav-btn" href="{{ route('plans.day.index', ['date' => $prevDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Previous day') }}">‹ <span>{{ __('Previous day') }}</span></a>
-                @unless($isToday)<a class="tl-nav-btn solid" href="{{ route('plans.day.index') }}" aria-label="{{ __('Today') }}">● <span>{{ __('Today') }}</span></a>@endunless
+                @if($isToday)
+                    <span class="tl-nav-btn solid" aria-current="date">● <span>{{ $tlCenterLabel }}</span></span>
+                @else
+                    <a class="tl-nav-btn solid" href="{{ route('plans.day.index') }}" title="{{ __('Go to Today') }}" aria-label="{{ $tlCenterLabel }} · {{ __('Go to Today') }}">● <span>{{ $tlCenterLabel }}</span></a>
+                @endif
                 <a class="tl-nav-btn" href="{{ route('plans.day.index', ['date' => $nextDay->toDateString()] + ($gapsOn ? [] : ['gaps' => 0])) }}" aria-label="{{ __('Next day') }}"><span>{{ __('Next day') }}</span> ›</a>
             </span>
             <details class="pl-menu">
