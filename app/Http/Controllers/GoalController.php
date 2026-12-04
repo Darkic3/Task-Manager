@@ -215,7 +215,13 @@ class GoalController extends Controller
         abort_if(! $goal, 404);
         abort_if($goal->user_id !== Auth::id(), 403);
 
-        $goal->update($request->validated());
+        $data = $request->validated();
+        if (($data['kind'] ?? $goal->kind) === Goal::KIND_HABIT && empty($data['exam_date'])) {
+            $data['exam_date'] = null;
+            $data['ramp_end_date'] = $data['ramp_end_date'] ?? null;
+        }
+
+        $goal->update($data);
 
         return redirect()->route('goals.edit')->with('success', __('Goal updated.'));
     }

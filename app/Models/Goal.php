@@ -13,6 +13,10 @@ class Goal extends Model
     use HasFactory;
 
     public const KIND_EXAM = 'exam';
+    public const KIND_PROJECT = 'project';
+    public const KIND_HABIT = 'habit';
+
+    public const KINDS = [self::KIND_EXAM, self::KIND_PROJECT, self::KIND_HABIT];
 
     public const STATUS_ACTIVE = 'active';
 
@@ -91,6 +95,18 @@ class Goal extends Model
     public function scopeActive($query)
     {
         return $query->where('goals.status', self::STATUS_ACTIVE);
+    }
+
+    public function isDated(): bool
+    {
+        return in_array($this->kind ?? self::KIND_EXAM, [self::KIND_EXAM, self::KIND_PROJECT], true)
+            && $this->exam_date !== null;
+    }
+
+    /** Generic target date (exam date / deadline). Null = ongoing habit. */
+    public function targetDate(): ?\Carbon\Carbon
+    {
+        return $this->exam_date?->copy();
     }
 
     public static function weekStartFor($date): Carbon

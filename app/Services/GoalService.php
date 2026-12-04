@@ -29,6 +29,12 @@ class GoalService
 
             $data['user_id'] = $user->id;
             $data['status'] = Goal::STATUS_ACTIVE;
+            $kind = $data['kind'] ?? Goal::KIND_EXAM;
+            $data['kind'] = in_array($kind, Goal::KINDS, true) ? $kind : Goal::KIND_EXAM;
+            if (($data['kind'] ?? null) === Goal::KIND_HABIT) {
+                $data['exam_date'] = $data['exam_date'] ?? null;
+                $data['ramp_end_date'] = $data['ramp_end_date'] ?? null;
+            }
             if (empty($data['ramp_end_date']) && ! empty($data['exam_date'])) {
                 $data['ramp_end_date'] = Carbon::parse($data['exam_date'])->subDays(21)->toDateString();
             }

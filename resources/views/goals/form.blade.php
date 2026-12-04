@@ -4,7 +4,6 @@
 
 @push('styles')
 <style>
-    /* ── Goal Setup v2 : typography / inputs / icons / sections ── */
     .gs-wrap{max-width:900px;margin:0 auto;padding:24px 16px 56px;
         font-family:'Vazirmatn',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
         font-feature-settings:"ss01","tnum";letter-spacing:0;color:#1e293b}
@@ -21,12 +20,7 @@
         background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.28);padding:6px 13px;border-radius:999px;margin-bottom:12px;backdrop-filter:blur(6px)}
     .gs-title{font-size:clamp(21px,3.4vw,27px);font-weight:900;margin:0 0 6px;line-height:1.6}
     .gs-sub{font-size:13.8px;font-weight:500;opacity:.93;margin:0;max-width:60ch;line-height:2}
-    .gs-steps{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}
-    .gs-step{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;background:rgba(255,255,255,.13);
-        border:1px solid rgba(255,255,255,.2);padding:6px 12px;border-radius:999px}
-    .gs-step .n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;background:#fff;color:#4f46e5}
-    .gs-step.on{background:#fff;color:#312e81}.gs-step.on .n{background:#4f46e5;color:#fff}
-    .gs-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .gs-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
     .gs-chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;
         background:rgba(255,255,255,.96);color:#312e81;padding:7px 14px;border-radius:999px}
     .gs-chip i{color:#059669}
@@ -46,15 +40,31 @@
     .gs-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
     .gs-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
 
+    .kind-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .kind-card input{position:absolute;opacity:0;width:1px;height:1px}
+    .kind-card span{display:flex;gap:11px;align-items:flex-start;padding:14px;border-radius:16px;cursor:pointer;
+        border:1.8px solid #e3e8f2;background:#f8fafd;transition:all .16s;height:100%}
+    .kind-card span i{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;font-size:19px;
+        background:#eef2ff;color:#6366f1;transition:all .16s}
+    .kind-card b{display:block;font-size:13.5px;font-weight:900;color:#0f172a}
+    .kind-card small{display:block;font-size:11.5px;font-weight:500;color:#8a94a8;line-height:1.7;margin-top:2px}
+    .kind-card input:checked+span{border-color:#4f46e5;background:#eef2ff;box-shadow:0 10px 22px -12px rgba(79,70,229,.55)}
+    .kind-card input:checked+span i{background:linear-gradient(135deg,#4f46e5,#8b5cf6);color:#fff}
+    .kind-card:nth-child(2) input:checked+span{border-color:#059669;background:#ecfdf5;box-shadow:0 10px 22px -12px rgba(5,150,105,.5)}
+    .kind-card:nth-child(2) input:checked+span i{background:linear-gradient(135deg,#059669,#10b981);color:#fff}
+    .kind-card:nth-child(3) input:checked+span{border-color:#d97706;background:#fffbeb;box-shadow:0 10px 22px -12px rgba(217,119,6,.45)}
+    .kind-card:nth-child(3) input:checked+span i{background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff}
+
     .gs-field{display:grid;gap:8px;font-size:13.5px;font-weight:800;color:#0f172a;min-width:0}
     .gs-field>span.lbl{display:flex;align-items:center;gap:7px}
     .gs-field>span.lbl i{color:var(--gs-accent,#6366f1);font-size:15px}
-    .gs-hint{font-size:11.8px;font-weight:500;color:#9aa3b7;line-height:1.8}
+    .gs-hint{font-size:12px;font-weight:500;color:#8a94a8;line-height:1.9;display:flex;gap:6px;align-items:flex-start}
+    .gs-hint i{font-size:13px;margin-top:4px;flex:none}
     .gs-control{position:relative}
     .gs-control>i{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);color:#a3aec4;font-size:16px;pointer-events:none;transition:color .15s}
     .gs-control:focus-within>i{color:var(--gs-accent,#6366f1)}
     .gs-input,.gs-select{width:100%;height:50px;padding:0 14px;padding-inline-start:42px;border:1.8px solid #e3e8f2;border-radius:14px;
-        font-weight:700;font-size:14.5px;color:#0f172a;background:#f8fafd;transition:border-color .16s,box-shadow .16s,background .16s,transform .16s;
+        font-weight:700;font-size:14.5px;color:#0f172a;background:#f8fafd;transition:border-color .16s,box-shadow .16s,background .16s;
         font-variant-numeric:tabular-nums}
     .gs-input:hover,.gs-select:hover{border-color:#c9d2e8;background:#fff}
     .gs-input:focus,.gs-select:focus{outline:none;border-color:var(--gs-accent,#6366f1);background:#fff;
@@ -64,7 +74,6 @@
     select.gs-select{cursor:pointer;appearance:none;-webkit-appearance:none;
         background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L2 5h12z'/%3E%3C/svg%3E");
         background-repeat:no-repeat;background-position:left 14px center;padding-inline-end:14px}
-    [dir="rtl"] select.gs-select{background-position:left 14px center}
     [dir="ltr"] select.gs-select{background-position:right 14px center}
     input[type=number].gs-input::-webkit-outer-spin-button,input[type=number].gs-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
     input[type=number].gs-input{-moz-appearance:textfield}
@@ -74,14 +83,8 @@
     .gs-input-wrap{position:relative}
     .gs-input-wrap .gs-input{padding-inline-end:66px}
     .gs-unit{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);
-        font-size:11.5px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--gs-accent,#6366f1),#8b5cf6);
+        font-size:11.5px;font-weight:800;color:#64748b;background:#eef1f6;
         padding:5px 11px;border-radius:999px;pointer-events:none;min-width:46px;text-align:center}
-    .s2 .gs-unit{background:linear-gradient(135deg,#059669,#10b981)}
-    .s3 .gs-unit{background:linear-gradient(135deg,#d97706,#f59e0b)}
-    .gs-stepper{position:absolute;inset-inline-end:62px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
-    .gs-stepper button{width:20px;height:15px;border:1px solid #e2e8f0;background:#fff;border-radius:5px;font-size:9px;line-height:1;
-        color:#64748b;cursor:pointer;display:grid;place-items:center;padding:0}
-    .gs-stepper button:hover{border-color:var(--gs-accent);color:var(--gs-accent)}
 
     .gs-days{display:flex;gap:8px;flex-wrap:wrap}
     .day-pill input{position:absolute;opacity:0;width:1px;height:1px}
@@ -108,7 +111,7 @@
     .gs-preview-title i{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font-size:14px}
     .gs-preview-days{font-size:12px;font-weight:900;color:#065f46;background:#ecfdf5;border:1px solid #6ee7b7;padding:5px 13px;border-radius:999px}
     .gs-ramp-line{position:relative;height:10px;background:#e0e7ff;border-radius:999px;margin:20px 4px 10px;overflow:hidden}
-    .gs-ramp-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#8b5cf6,#10b981);transition:width .35s cubic-bezier(.2,.9,.3,1.2)}
+    .gs-ramp-fill{position:absolute;inset:0;border-radius:999px;background:linear-gradient(90deg,#4f46e5,#8b5cf6,#10b981);transition:width .35s}
     .gs-ramp-dots{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
     .gs-ramp-dot{display:grid;gap:2px;font-size:12px;min-width:0;flex:1}
     .gs-ramp-dot:first-child{text-align:start}.gs-ramp-dot:nth-child(2){text-align:center}.gs-ramp-dot:last-child{text-align:end}
@@ -123,7 +126,7 @@
     .btn-gs-primary{display:inline-flex;align-items:center;gap:8px;padding:13px 32px;border-radius:14px;border:none;
         background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;font-size:15px;cursor:pointer;
         box-shadow:0 14px 26px -10px rgba(5,150,105,.65);transition:transform .15s,box-shadow .15s,filter .15s}
-    .btn-gs-primary:hover{transform:translateY(-2px);filter:brightness(1.05);box-shadow:0 18px 30px -10px rgba(5,150,105,.7)}
+    .btn-gs-primary:hover{transform:translateY(-2px);filter:brightness(1.05)}
     .btn-gs-danger{display:inline-flex;align-items:center;gap:7px;padding:13px 22px;border-radius:14px;border:1.8px solid #fecaca;background:#fff;color:#b91c1c;font-weight:800;font-size:14px;cursor:pointer}
     .btn-gs-danger:hover{background:#fef2f2}
     .gs-habits{margin-top:14px}
@@ -135,9 +138,10 @@
     @media (max-width:680px){
         .gs-wrap{padding:14px 10px 40px}
         .gs-hero{padding:22px 18px;border-radius:20px}
-        .gs-ring,.gs-hero-ring{display:none}
+        .gs-hero-ring{display:none}
         .gs-sec{padding:16px 14px}
         .gs-grid-2,.gs-grid-3{grid-template-columns:1fr}
+        .kind-grid{grid-template-columns:1fr}
         .curve-options{grid-template-columns:1fr 1fr 1fr;gap:7px}
         .gs-actions{position:sticky;bottom:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
             border:1.5px solid #e2e8f0;border-radius:16px;padding:10px;box-shadow:0 14px 32px -12px rgba(15,23,42,.4)}
@@ -150,21 +154,15 @@
 @endpush
 
 @section('content')
+@php $kind = old('kind', $goal?->kind ?? 'exam'); @endphp
 <div class="gs-wrap">
     <div class="gs-hero">
         <div class="gs-hero-ring"></div>
         <span class="gs-eyebrow"><i class="bi bi-bullseye"></i> {{ $mode === 'setup' ? __('Set up your goal') : __('Edit goal') }}</span>
         <h1 class="gs-title">{{ $mode === 'setup' ? __('Where do you want to go?') : __('Edit goal') }}</h1>
         <p class="gs-sub">{{ __('One active goal. Weekly levels and reviews come in later steps.') }}</p>
-        <div class="gs-steps">
-            <span class="gs-step on"><span class="n">۱</span> {{ __('Goal') }}</span>
-            <span style="opacity:.6;">←</span>
-            <span class="gs-step"><span class="n">۲</span> {{ __('Timeline & pace') }}</span>
-            <span style="opacity:.6;">←</span>
-            <span class="gs-step"><span class="n">۳</span> {{ __('Study system') }}</span>
-        </div>
         <div class="gs-meta">
-            <span class="gs-chip"><i class="bi bi-calendar-event-fill"></i> <b data-gs-days-num>–</b>&nbsp;{{ __('days to exam') }}</span>
+            <span class="gs-chip" data-gs-chip-days><i class="bi bi-calendar-event-fill"></i> <b data-gs-days-num>–</b>&nbsp;{{ __('days to exam') }}</span>
             <span class="gs-chip"><i class="bi bi-graph-up-arrow"></i> <b data-gs-growth>–</b></span>
         </div>
     </div>
@@ -185,17 +183,31 @@
         @csrf
         @if($mode !== 'setup') @method('PUT') @endif
 
-        {{-- 01 Goal --}}
+        {{-- 00 kind --}}
         <div class="gs-sec s1">
             <div class="gs-sec-head">
                 <span class="gs-num">۰۱</span>
-                <span class="gs-sec-ico"><i class="bi bi-flag-fill"></i></span>
+                <span class="gs-sec-ico"><i class="bi bi-signpost-2-fill"></i></span>
                 <div>
-                    <p class="gs-sec-title">{{ __('Goal') }}</p>
-                    <p class="gs-sec-desc">{{ __('e.g. Senior exam') }}</p>
+                    <p class="gs-sec-title">{{ __('Goal type') }}</p>
+                    <p class="gs-sec-desc">{{ __('What kind of journey is this?') }}</p>
                 </div>
             </div>
-            <div style="display:grid;gap:14px;">
+            <div class="kind-grid">
+                <label class="kind-card">
+                    <input type="radio" name="kind" value="exam" @checked($kind === 'exam')>
+                    <span><i class="bi bi-mortarboard-fill"></i><span><b>{{ __('Exam') }}</b><small>{{ __('With a fixed date and countdown') }}</small></span></span>
+                </label>
+                <label class="kind-card">
+                    <input type="radio" name="kind" value="project" @checked($kind === 'project')>
+                    <span><i class="bi bi-folder-check"></i><span><b>{{ __('Project with deadline') }}</b><small>{{ __('You have a due date, but it is not an exam') }}</small></span></span>
+                </label>
+                <label class="kind-card">
+                    <input type="radio" name="kind" value="habit" @checked($kind === 'habit')>
+                    <span><i class="bi bi-infinity"></i><span><b>{{ __('Steady path') }}</b><small>{{ __('No end date, just a kind rhythm') }}</small></span></span>
+                </label>
+            </div>
+            <div style="display:grid;gap:14px;margin-top:14px;">
                 <label class="gs-field"><span class="lbl"><i class="bi bi-bullseye"></i>{{ __('Title') }}</span>
                     <span class="gs-control">
                         <i class="bi bi-type"></i>
@@ -214,9 +226,6 @@
                         </select>
                     </span>
                     <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Shown exactly as stored — no conversion is applied.') }}</span>
-                    @if(empty(old('project_id', $goal?->project_id)))
-                        <span class="gs-hint" style="color:#92400e;"><i class="bi bi-exclamation-triangle"></i> {{ __('Heads up: without a project, only flagged study sessions (is_study) are counted.') }}</span>
-                    @endif
                 </label>
             </div>
         </div>
@@ -239,30 +248,34 @@
                     </span>
                     @error('start_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
                 </label>
-                <label class="gs-field"><span class="lbl"><i class="bi bi-calendar-x-fill"></i>{{ __('Exam date') }}</span>
+                <div class="gs-field" data-gs-target-wrap>
+                    <span class="lbl"><i class="bi bi-flag-fill"></i><span data-gs-target-label>{{ $kind === 'project' ? __('Deadline') : __('Exam date') }}</span></span>
                     <span class="gs-control">
-                        <i class="bi bi-flag-fill"></i>
-                        <x-jalali-date name="exam_date" :value="old('exam_date', $goal?->exam_date?->toDateString())" required class="gs-input @error('exam_date') is-invalid @enderror" />
+                        <i class="bi bi-calendar-event"></i>
+                        <x-jalali-date name="exam_date" :value="old('exam_date', $goal?->exam_date?->toDateString())" class="gs-input @error('exam_date') is-invalid @enderror" />
                     </span>
                     @error('exam_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
-                </label>
+                    <span class="gs-hint"><i class="bi bi-heart"></i> <span data-gs-target-hint>{{ $kind === 'habit' ? __('No end date, just a kind rhythm') : __('With a fixed date and countdown') }}</span></span>
+                </div>
             </div>
             <div class="gs-grid-2" style="margin-top:14px;">
-                <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-bar-right"></i>{{ __('Baseline (min/day)') }}</span>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-cloud-sun"></i>{{ __('Gentle start') }}</span>
                     <span class="gs-input-wrap">
                         <span class="gs-control no-ico" style="display:block;">
                             <input type="number" name="baseline_daily_minutes" required min="0" max="1440" value="{{ old('baseline_daily_minutes', $goal?->baseline_daily_minutes ?? 30) }}" class="gs-input @error('baseline_daily_minutes') is-invalid @enderror">
                         </span>
                         <span class="gs-unit">{{ __('min') }}</span>
                     </span>
+                    <span class="gs-hint"><i class="bi bi-emoji-smile"></i> {{ __('How many minutes feels easy to begin with?') }}</span>
                 </label>
-                <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-bar-up"></i>{{ __('Ideal (min/day)') }}</span>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-stars"></i>{{ __('Dream pace') }}</span>
                     <span class="gs-input-wrap">
                         <span class="gs-control no-ico" style="display:block;">
                             <input type="number" name="ideal_daily_minutes" required min="0" max="1440" value="{{ old('ideal_daily_minutes', $goal?->ideal_daily_minutes ?? 180) }}" class="gs-input @error('ideal_daily_minutes') is-invalid @enderror">
                         </span>
                         <span class="gs-unit">{{ __('min') }}</span>
                     </span>
+                    <span class="gs-hint"><i class="bi bi-heart"></i> {{ __('Where would you love to arrive, with no pressure?') }}</span>
                 </label>
             </div>
         </div>
@@ -274,50 +287,53 @@
                 <span class="gs-sec-ico"><i class="bi bi-sliders"></i></span>
                 <div>
                     <p class="gs-sec-title">{{ __('Study system') }}</p>
-                    <p class="gs-sec-desc">{{ __('Ramp curve') }}</p>
+                    <p class="gs-sec-desc">{{ __('Growth rhythm') }}</p>
                 </div>
             </div>
             <div class="gs-grid-3">
-                <label class="gs-field"><span class="lbl"><i class="bi bi-stopwatch-fill"></i>{{ __('Block min (min)') }}</span>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-stopwatch-fill"></i>{{ __('Calm focus block') }}</span>
                     <span class="gs-input-wrap">
                         <span class="gs-control no-ico" style="display:block;">
                             <input type="number" name="block_min_minutes" min="1" max="255" value="{{ old('block_min_minutes', $goal?->block_min_minutes ?? 25) }}" class="gs-input">
                         </span>
                         <span class="gs-unit">{{ __('min') }}</span>
                     </span>
+                    <span class="gs-hint"><i class="bi bi-cup-hot"></i> {{ __('How long is one easy session? e.g. 25') }}</span>
                 </label>
-                <label class="gs-field"><span class="lbl"><i class="bi bi-lightning-charge-fill"></i>{{ __('Active day min') }}</span>
+                <label class="gs-field"><span class="lbl"><i class="bi bi-lightning-charge-fill"></i>{{ __('Minimum for a day to count') }}</span>
                     <span class="gs-input-wrap">
                         <span class="gs-control no-ico" style="display:block;">
                             <input type="number" name="active_day_min_minutes" min="1" max="255" value="{{ old('active_day_min_minutes', $goal?->active_day_min_minutes ?? 20) }}" class="gs-input">
                         </span>
                         <span class="gs-unit">{{ __('min') }}</span>
                     </span>
+                    <span class="gs-hint"><i class="bi bi-emoji-smile"></i> {{ __('Below this we gently count the day as rest') }}</span>
                 </label>
-                <div class="gs-field"><span class="lbl"><i class="bi bi-bezier2"></i>{{ __('Ramp curve') }}</span>
+                <div class="gs-field"><span class="lbl"><i class="bi bi-bezier2"></i>{{ __('Growth rhythm') }}</span>
                     @php $curve = old('ramp_curve', $goal?->ramp_curve ?? 'linear'); @endphp
                     <div class="curve-options">
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="linear" @checked($curve === 'linear')>
-                            <span><i class="bi bi-graph-up"></i>{{ __('Linear') }}<small>📈</small></span>
+                            <span><i class="bi bi-graph-up"></i>{{ __('Steady') }}</span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_in" @checked($curve === 'ease_in')>
-                            <span><i class="bi bi-flower1"></i>{{ __('Ease in') }}<small>🌱</small></span>
+                            <span><i class="bi bi-flower1"></i>{{ __('Gentle beginning') }}</span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_out" @checked($curve === 'ease_out')>
-                            <span><i class="bi bi-rocket-takeoff-fill"></i>{{ __('Ease out') }}<small>🚀</small></span>
+                            <span><i class="bi bi-rocket-takeoff-fill"></i>{{ __('Strong finish') }}</span>
                         </label>
                     </div>
                 </div>
             </div>
 
             <fieldset style="border:0;padding:0;margin:16px 0 0;">
-                <legend class="gs-field" style="margin-bottom:9px;"><span class="lbl"><i class="bi bi-cup-hot-fill"></i>{{ __('Rest weekdays (0=Saturday)') }}</span></legend>
+                <legend class="gs-field" style="margin-bottom:9px;"><span class="lbl"><i class="bi bi-cup-hot-fill"></i>{{ __('Rest days') }}</span></legend>
+                <span class="gs-hint" style="margin-bottom:9px;"><i class="bi bi-heart"></i> {{ __('Choose days to fully rest, no guilt') }}</span>
                 @php $rest = old('rest_weekdays', $goal?->rest_weekdays ?? [6]); if (!is_array($rest)) $rest = []; @endphp
                 <div class="gs-days">
-                    @foreach([0 => [__('Sat'), 'شنبه'], 1 => [__('Sun'), '۱ش'], 2 => [__('Mon'), '۲ش'], 3 => [__('Tue'), '۳ش'], 4 => [__('Wed'), '۴ش'], 5 => [__('Thu'), '۵ش'], 6 => [__('Fri'), 'ج']] as $d => [$lbl, $short])
+                    @foreach([0 => __('Sat'), 1 => __('Sun'), 2 => __('Mon'), 3 => __('Tue'), 4 => __('Wed'), 5 => __('Thu'), 6 => __('Fri')] as $d => $lbl)
                         <label class="day-pill"><input type="checkbox" name="rest_weekdays[]" value="{{ $d }}" @checked(in_array($d, array_map('intval', $rest), true))><span><i class="bi bi-moon-stars"></i>{{ $lbl }}</span></label>
                     @endforeach
                 </div>
@@ -336,7 +352,7 @@
             <div class="gs-ramp-line"><div class="gs-ramp-fill" data-gs-fill style="width:0%"></div></div>
             <div class="gs-ramp-dots">
                 <div class="gs-ramp-dot"><b data-gs-b>–</b><span data-gs-s>–</span></div>
-                <div class="gs-ramp-dot"><b data-gs-m>–</b><span>≈ {{ __('Ideal (min/day)') }}</span></div>
+                <div class="gs-ramp-dot"><b data-gs-m>–</b><span data-gs-m-label>≈</span></div>
                 <div class="gs-ramp-dot"><b data-gs-e>–</b><span data-gs-r>–</span></div>
             </div>
             <div data-ramp-preview style="display:none;"></div>
@@ -415,6 +431,7 @@
 
 <script>
 (function () {
+    const kindInputs = document.querySelectorAll('input[name="kind"]');
     const startInput = document.querySelector('[name="start_date"]');
     const examInput = document.querySelector('[name="exam_date"]');
     const baseInput = document.querySelector('[name="baseline_daily_minutes"]');
@@ -423,18 +440,61 @@
     const unit = @json(__('min'));
     const daysNum = document.querySelector('[data-gs-days-num]');
     const daysBadge = document.querySelector('[data-gs-days-badge]');
+    const chipDays = document.querySelector('[data-gs-chip-days]');
     const growthEl = document.querySelector('[data-gs-growth]');
     const fill = document.querySelector('[data-gs-fill]');
     const bEl = document.querySelector('[data-gs-b]');
     const mEl = document.querySelector('[data-gs-m]');
+    const mLabel = document.querySelector('[data-gs-m-label]');
     const eEl = document.querySelector('[data-gs-e]');
     const sEl = document.querySelector('[data-gs-s]');
     const rEl = document.querySelector('[data-gs-r]');
+    const targetWrap = document.querySelector('[data-gs-target-wrap]');
+    const targetLabel = document.querySelector('[data-gs-target-label]');
+    const targetHint = document.querySelector('[data-gs-target-hint]');
+    const txtExam = @json(__('Exam date'));
+    const txtDeadline = @json(__('Deadline'));
+    const txtWithDate = @json(__('With a fixed date and countdown'));
+    const txtSteady = @json(__('No end date, just a kind rhythm'));
+    const txtDaysLeft = @json(__('days left'));
+    const txtNoDeadline = @json(__('no deadline — steady pace'));
+    function kind() {
+        const c = document.querySelector('input[name="kind"]:checked');
+        return c ? c.value : 'exam';
+    }
+    function syncKind() {
+        const k = kind();
+        const isHabit = k === 'habit';
+        if (targetWrap) targetWrap.style.display = isHabit ? 'none' : '';
+        if (targetLabel) targetLabel.textContent = k === 'project' ? txtDeadline : txtExam;
+        if (targetHint) targetHint.textContent = isHabit ? txtSteady : txtWithDate;
+        if (examInput) {
+            if (isHabit) { examInput.removeAttribute('required'); examInput.disabled = true; }
+            else { examInput.disabled = false; }
+        }
+    }
     function fmt(d) { return d || '–'; }
     function tick() {
+        syncKind();
+        const k = kind();
         const s = startInput?.value, e = examInput?.value;
         const b = parseInt(baseInput?.value || '0', 10), i = parseInt(idealInput?.value || '0', 10);
-        if (!s || !e) {
+        if (k === 'habit' || !s || (k !== 'habit' && !e)) {
+            if (k === 'habit') {
+                if (daysNum) daysNum.textContent = '∞';
+                if (daysBadge) daysBadge.textContent = txtNoDeadline;
+                if (chipDays) chipDays.style.display = '';
+                if (growthEl) growthEl.textContent = b + ' → ' + i + ' ' + unit;
+                if (bEl) bEl.textContent = b + ' ' + unit;
+                if (mEl) mEl.textContent = '≈ ' + Math.round((b + i) / 2) + ' ' + unit;
+                if (eEl) eEl.textContent = i + ' ' + unit;
+                if (sEl) sEl.textContent = fmt(s);
+                if (rEl) rEl.textContent = txtSteady;
+                if (mLabel) mLabel.textContent = @json(__('Dream pace'));
+                if (fill) fill.style.width = '55%';
+                if (box) box.textContent = '';
+                return;
+            }
             if (box) box.textContent = '';
             if (daysNum) daysNum.textContent = '–';
             if (daysBadge) daysBadge.textContent = '–';
@@ -448,24 +508,24 @@
             return;
         }
         const days = Math.round((ed - sd) / 864e5);
-        const mid = new Date((sd.getTime() + ed.getTime()) / 2);
         const midVal = Math.round((b + i) / 2);
         const growth = days > 0 ? ((i - b) / days) : 0;
-        const rampEnd = new Date(ed.getTime() - 21 * 864e5);
-        if (box) box.textContent = @json(__('Ramp preview')) + ': ' + fmt(s) + ' → ' + b + unit + ' · ' + fmt(mid.toISOString().slice(0,10)) + ' ≈ ' + midVal + unit + ' · ' + fmt(rampEnd.toISOString().slice(0,10)) + ' → ' + fmt(e);
+        if (box) box.textContent = fmt(s) + ' → ' + b + unit + ' · ≈ ' + midVal + unit + ' · → ' + fmt(e);
         if (daysNum) daysNum.textContent = days;
-        if (daysBadge) daysBadge.textContent = days + ' ' + @json(__('days to exam'));
+        if (daysBadge) daysBadge.textContent = days + ' ' + txtDaysLeft;
         if (growthEl) growthEl.textContent = (growth >= 0 ? '+' : '') + growth.toFixed(1) + ' ' + unit + '/' + @json(__('Day'));
         if (bEl) bEl.textContent = b + ' ' + unit;
         if (mEl) mEl.textContent = '≈ ' + midVal + ' ' + unit;
         if (eEl) eEl.textContent = i + ' ' + unit;
         if (sEl) sEl.textContent = fmt(s);
         if (rEl) rEl.textContent = fmt(e);
+        if (mLabel) mLabel.textContent = '≈ ' + @json(__('Dream pace'));
         if (fill) {
             const pct = Math.min(100, Math.max(8, (b / Math.max(1, i)) * 100));
             fill.style.width = (100 - pct * 0.3) + '%';
         }
     }
+    kindInputs.forEach(el => el.addEventListener('change', tick));
     [startInput, examInput, baseInput, idealInput].forEach(el => {
         if (!el) return;
         el.addEventListener('input', tick);

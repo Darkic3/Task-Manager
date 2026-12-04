@@ -16,8 +16,8 @@ class StoreGoalRequest extends FormRequest
     {
         return [
             'title' => 'required|string|max:120',
-            'kind' => ['nullable', 'string', 'max:20'],
-            'exam_date' => 'required|date',
+            'kind' => ['nullable', 'string', Rule::in(['exam', 'project', 'habit'])],
+            'exam_date' => 'nullable|date',
             'start_date' => 'required|date',
             'ramp_end_date' => 'nullable|date',
             'project_id' => [
@@ -38,8 +38,12 @@ class StoreGoalRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($v) {
+            $kind = $this->input('kind', 'exam');
             $exam = $this->input('exam_date');
             $start = $this->input('start_date');
+            if (in_array($kind, ['exam', 'project'], true) && empty($exam)) {
+                $v->errors()->add('exam_date', __('A target date is needed for this goal type.'));
+            }
             if ($exam && $start && $exam <= $start) {
                 $v->errors()->add('exam_date', __('Exam date must be after start date.'));
             }
