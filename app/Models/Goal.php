@@ -87,6 +87,25 @@ class Goal extends Model
         return $this->hasMany(GoalRoutineLink::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function projectLinks(): HasMany
+    {
+        return $this->hasMany(GoalProjectLink::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** All linked project ids: legacy project_id + pivot links. */
+    public function allProjectIds(): array
+    {
+        $ids = [];
+        if ($this->project_id) {
+            $ids[] = (int) $this->project_id;
+        }
+        foreach ($this->projectLinks as $link) {
+            $ids[] = (int) $link->project_id;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     public function scopeForUser($query, int $userId)
     {
         return $query->where('goals.user_id', $userId);
@@ -123,6 +142,10 @@ class Goal extends Model
     public static function studyProjectIdsForUser(int $userId): array
     {
         $roots = static::forUser($userId)->active()->whereNotNull('project_id')->pluck('project_id')->map(fn ($v) => (int) $v)->all();
+        $pivot = \App\Models\GoalProjectLink::where('user_id', $userId)
+            ->whereIn('goal_id', static::forUser($userId)->active()->pluck('id'))
+            ->pluck('project_id')->map(fn ($v) => (int) $v)->all();
+        $roots = array_values(array_unique(array_merge($roots, $pivot)));
         if ($roots === []) {
             return [];
         }

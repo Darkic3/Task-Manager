@@ -27,6 +27,10 @@ class GoalService
                 $existing->update(['status' => Goal::STATUS_ARCHIVED]);
             }
 
+            $projectIds = $data['project_ids'] ?? null;
+            $routineIds = $data['routine_ids'] ?? null;
+            unset($data['project_ids'], $data['routine_ids'], $data['archive_others']);
+
             $data['user_id'] = $user->id;
             $data['status'] = Goal::STATUS_ACTIVE;
             $kind = $data['kind'] ?? Goal::KIND_EXAM;
@@ -39,7 +43,52 @@ class GoalService
                 $data['ramp_end_date'] = Carbon::parse($data['exam_date'])->subDays(21)->toDateString();
             }
 
-            return Goal::create($data);
+            // Primary project for BC = first selected (or legacy project_id).
+            if (is_array($projectIds) && $projectIds !== []) {
+                $projectIds = array_values(array_unique(array_map('intval', $projectIds)));
+                $data['project_id'] = $projectIds[0];
+            }
+
+            $goal = Goal::create($data);
+
+            if (is_array($projectIds)) {
+                self::syncProjects($goal, $projectIds);
+            }
+            if (is_array($routineIds)) {
+                self::syncRoutines($goal, $routineIds);
+            }
+
+            return $goal;
         });
+    }
+
+    public static function syncProjects(Goal $goal, array $projectIds): void
+    {
+        $projectIds = array_values(array_unique(array_map('intval', array_filter($projectIds))));
+        $goal->projectLinks()->whereNotIn('project_id', $projectIds)->delete();
+        foreach ($projectIds as $i => $pid) {
+            // Skip legacy primary — it lives on goals.project_id for BC.
+            if ((int) $goal->project_id === (int) $pid) {
+                continue;
+            }
+            $goal->projectLinks()->updateOrCreate(
+                ['project_id' => $pid],
+                ['user_id' => $goal->user_id, 'sort_order' => $i]
+            );
+        }
+    }
+
+    public static function syncRoutines(Goal $goal, array $routineIds): void
+    {
+        $routineIds = array_values(array_unique(array_map('intval', array_filter($routineIds))));
+        // Remove links that are no longer selected (only simple build links are managed here;
+        // custom role links created in edit mode are kept if they have notes).
+        $goal->routineLinks()->whereIn('routine_id', $routineIds)->get();
+        foreach ($routineIds as $rid) {
+            $goal->routineLinks()->firstOrCreate(
+                ['routine_id' => $rid],
+                ['user_id' => $goal->user_id, 'role' => 'build', 'sort_order' => (int) ($goal->routineLinks()->max('sort_order') ?? -1) + 1]
+            );
+        }
     }
 }

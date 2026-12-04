@@ -80,13 +80,22 @@
     .gs-input.is-invalid,.gs-select.is-invalid{border-color:#ef4444;background:#fff7f7;box-shadow:0 0 0 4px rgba(239,68,68,.1)}
     .gs-err{font-size:12px;font-weight:700;color:#dc2626;display:flex;align-items:center;gap:5px}
 
-    .gs-input-wrap{position:relative}
-    .gs-input-wrap .gs-input{padding-inline-end:66px}
-    .gs-unit{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);
-        font-size:11.5px;font-weight:800;color:#64748b;background:#eef1f6;
-        padding:5px 11px;border-radius:999px;pointer-events:none;min-width:46px;text-align:center}
+    .gs-input-wrap{position:relative;display:flex;align-items:stretch;gap:8px}
+    .gs-input-wrap .gs-control{flex:1;min-width:0}
+    .gs-input-wrap .gs-input{width:100%;padding-inline-end:14px;text-align:end;font-variant-numeric:tabular-nums;direction:ltr}
+    .gs-unit{flex:none;display:inline-flex;align-items:center;gap:4px;align-self:center;
+        font-size:11.5px;font-weight:800;color:#64748b;background:#eef1f6;border:1px solid #e2e8f0;
+        padding:7px 12px;border-radius:999px;pointer-events:none;min-width:52px;justify-content:center;position:static;transform:none}
 
     .gs-days{display:flex;gap:8px;flex-wrap:wrap}
+    .pick-pills{display:flex;gap:8px;flex-wrap:wrap}
+    .pick-pill input{position:absolute;opacity:0;width:1px;height:1px}
+    .pick-pill span{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:13px;font-weight:800;
+        border:1.8px solid #e3e8f2;background:#f8fafd;color:#5b6579;cursor:pointer;transition:all .15s;user-select:none;max-width:100%}
+    .pick-pill span i{font-size:13px;color:#a3aec4}
+    .pick-pill input:checked+span{border-color:#4f46e5;background:#eef2ff;color:#3730a3;box-shadow:0 6px 14px -8px rgba(79,70,229,.5)}
+    .pick-pill input:checked+span i{color:#4f46e5}
+    .pick-pill input:focus-visible+span{box-shadow:0 0 0 4px rgba(79,70,229,.18)}
     .day-pill input{position:absolute;opacity:0;width:1px;height:1px}
     .day-pill span{display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:800;
         border:1.8px solid #e3e8f2;background:#f8fafd;color:#5b6579;cursor:pointer;transition:all .16s;user-select:none}
@@ -215,18 +224,47 @@
                     </span>
                     @error('title')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
                 </label>
-                <label class="gs-field"><span class="lbl"><i class="bi bi-folder-fill"></i>{{ __('Study project (root)') }}</span>
-                    <span class="gs-control">
-                        <i class="bi bi-diagram-3-fill"></i>
-                        <select name="project_id" class="gs-select @error('project_id') is-invalid @enderror">
-                            <option value="">{{ __('No project') }}</option>
+                <div class="gs-field"><span class="lbl"><i class="bi bi-folder-fill"></i>{{ __('Linked projects') }}</span>
+                    @php
+                        $selProjects = old('project_ids', $selectedProjectIds ?? ($goal ? $goal->allProjectIds() : []));
+                        if (!is_array($selProjects)) $selProjects = [];
+                        $selProjects = array_map('intval', $selProjects);
+                    @endphp
+                    @if($projects->isEmpty())
+                        <span class="gs-hint"><i class="bi bi-inbox"></i> {{ __('No projects yet — create one first') }}</span>
+                    @else
+                        <div class="pick-pills">
                             @foreach($projects as $p)
-                                <option value="{{ $p->id }}" @selected((string) old('project_id', $goal?->project_id) === (string) $p->id)>{{ $p->name }}</option>
+                                <label class="pick-pill">
+                                    <input type="checkbox" name="project_ids[]" value="{{ $p->id }}" @checked(in_array((int) $p->id, $selProjects, true))>
+                                    <span><i class="bi bi-folder-fill"></i>{{ $p->name }}</span>
+                                </label>
                             @endforeach
-                        </select>
-                    </span>
-                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Shown exactly as stored — no conversion is applied.') }}</span>
-                </label>
+                        </div>
+                    @endif
+                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Choose one or more projects — time there counts as study') }}</span>
+                    @error('project_ids')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                </div>
+                <div class="gs-field"><span class="lbl"><i class="bi bi-heart-pulse-fill"></i>{{ __('Linked routines') }}</span>
+                    @php
+                        $selRoutines = old('routine_ids', $selectedRoutineIds ?? []);
+                        if (!is_array($selRoutines)) $selRoutines = [];
+                        $selRoutines = array_map('intval', $selRoutines);
+                    @endphp
+                    @if(($routines ?? collect())->isEmpty())
+                        <span class="gs-hint"><i class="bi bi-inbox"></i> {{ __('No routines yet — create one first') }}</span>
+                    @else
+                        <div class="pick-pills">
+                            @foreach(($routines ?? []) as $r)
+                                <label class="pick-pill">
+                                    <input type="checkbox" name="routine_ids[]" value="{{ $r->id }}" @checked(in_array((int) $r->id, $selRoutines, true))>
+                                    <span><i class="bi bi-arrow-repeat"></i>{{ $r->title }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    @endif
+                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Pick routines that support this goal') }}</span>
+                </div>
             </div>
         </div>
 

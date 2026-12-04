@@ -690,5 +690,11 @@
     "Steady": "Steady",
     "Gentle beginning": "Gentle beginning",
     "Strong finish": "Strong finish",
-    "A target date is needed for this goal type.": "A target date is needed for this goal type."
+    "A target date is needed for this goal type.": "A target date is needed for this goal type.",
+    "Linked projects": "Linked projects",
+    "Choose one or more projects — time there counts as study": "Choose one or more projects — time there counts as study",
+    "No projects yet — create one first": "No projects yet — create one first",
+    "Linked routines": "Linked routines",
+    "Pick routines that support this goal": "Pick routines that support this goal",
+    "No routines yet — create one first": "No routines yet — create one first"
 }

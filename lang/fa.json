@@ -2741,5 +2741,11 @@
     "Steady": "یکدست و آروم",
     "Gentle beginning": "شروع آروم‌تر",
     "Strong finish": "اوج پایانی",
-    "A target date is needed for this goal type.": "برای این نوع هدف، یک تاریخ لازم است."
+    "A target date is needed for this goal type.": "برای این نوع هدف، یک تاریخ لازم است.",
+    "Linked projects": "پروژه‌های مرتبط",
+    "Choose one or more projects — time there counts as study": "یک یا چند پروژه انتخاب کن — زمان اونجا به‌عنوان مطالعه حساب میشه",
+    "No projects yet — create one first": "هنوز پروژه‌ای نداری — اول یکی بساز",
+    "Linked routines": "روتین‌های مرتبط",
+    "Pick routines that support this goal": "روتین‌هایی که به این هدف کمک می‌کنن انتخاب کن",
+    "No routines yet — create one first": "هنوز روتینی نداری — اول یکی بساز"
 }

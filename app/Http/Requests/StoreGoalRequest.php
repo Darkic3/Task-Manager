@@ -24,6 +24,16 @@ class StoreGoalRequest extends FormRequest
                 'nullable', 'integer',
                 Rule::exists('projects', 'id')->where('user_id', $this->user()?->id),
             ],
+            'project_ids' => 'nullable|array|max:20',
+            'project_ids.*' => [
+                'integer',
+                Rule::exists('projects', 'id')->where('user_id', $this->user()?->id),
+            ],
+            'routine_ids' => 'nullable|array|max:20',
+            'routine_ids.*' => [
+                'integer',
+                Rule::exists('routines', 'id')->where('user_id', $this->user()?->id),
+            ],
             'baseline_daily_minutes' => 'required|integer|min:0|max:1440',
             'ideal_daily_minutes' => 'required|integer|min:0|max:1440',
             'ramp_curve' => ['nullable', Rule::in(['linear', 'ease_in', 'ease_out'])],
