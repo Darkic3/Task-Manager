@@ -44,31 +44,31 @@ $startHref = $wsid && $row['state'] === 'in_progress'
             @if($row['subtitle'])<div class="pl-sub">{{ $row['subtitle'] }}</div>@endif
             <div class="pl-meta">
                 @if($row['start'] && $row['end'])
-                    <span class="pl-chip pl-tnum">{{ $row['start'] }}–{{ $row['end'] }}</span>
+                    <span class="pl-chip pl-tnum" dir="ltr">{{ app_num($row['start']) }}–{{ app_num($row['end']) }}</span>
                 @endif
                 @if($row['planned_minutes'] > 0)
-                    <span class="pl-chip">{{ __('Plan') }} <span class="pl-tnum">{{ $hm($row['planned_minutes']) }}</span></span>
+                    <span class="pl-chip">{{ __('Plan') }} <span class="pl-tnum" dir="ltr">{{ app_num($hm($row['planned_minutes'])) }}</span></span>
                 @endif
                 @if($row['actual_minutes'] > 0)
-                    <span class="pl-chip info"><span class="pl-tnum">{{ $hm($row['actual_minutes']) }}</span></span>
+                    <span class="pl-chip info"><span class="pl-tnum" dir="ltr">{{ app_num($hm($row['actual_minutes'])) }}</span></span>
                 @endif
                 @if($row['pages'] > 0)
-                    <span class="pl-chip">{{ $row['pages'] }} {{ __('pages') }}</span>
+                    <span class="pl-chip">{{ app_num($row['pages']) }} {{ __('pages') }}</span>
                 @endif
                 @if(!empty($row['quantity']))
-                    <span class="pl-chip">{{ $row['quantity'] }} {{ $row['quantity_unit'] }}</span>
+                    <span class="pl-chip">{{ app_num($row['quantity']) }} {{ $row['quantity_unit'] }}</span>
                 @endif
                 @if(!empty($workout) && (($workout['exercises'] ?? 0) > 0 || ($workout['sets'] ?? 0) > 0))
                     <span class="pl-chip info">{{ app_num($workout['exercises']) }} {{ __('moves') }} · {{ app_num($workout['sets']) }} {{ __('sets') }}</span>
                 @endif
                 @if(!empty($row['study_part']))
-                    <span class="pl-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => $row['study_part']['position'], 'total' => $row['study_part']['total']]) }}@if($row['study_part']['percent'] !== null) · {{ $row['study_part']['percent'] }}%@endif</span>
+                    <span class="pl-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => app_num($row['study_part']['position']), 'total' => app_num($row['study_part']['total'])]) }}@if($row['study_part']['percent'] !== null) · {{ app_num($row['study_part']['percent']) }}%@endif</span>
                 @endif
                 @if($isUnplanned)
                     <span class="pl-chip violet">{{ __('Unplanned') }}</span>
                 @endif
                 @if($isGhost && $row['start'] && $row['end'])
-                    <span class="pl-chip warn">{{ __('Slot') }} <span class="pl-tnum">{{ $row['start'] }}–{{ $row['end'] }}</span></span>
+                    <span class="pl-chip warn">{{ __('Slot') }} <span class="pl-tnum" dir="ltr">{{ app_num($row['start']) }}–{{ app_num($row['end']) }}</span></span>
                 @endif
                 @if($moves >= 3)
                     <span class="pl-chip">{{ __('Moved :n times', ['n' => app_num($moves)]) }}</span>
@@ -78,7 +78,7 @@ $startHref = $wsid && $row['state'] === 'in_progress'
                 <p class="pl-hint">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:var(--pl-accent-ink);font-weight:700;">{{ __('Workout plans') }}</a></p>
             @endif
             @if($isWorkout && $row['state'] === 'completed')
-                <p style="margin:6px 0 0;font-size:var(--pl-fs-meta);font-weight:800;color:#15803d;">✓ <span class="pl-tnum">{{ $hm(max($row['actual_minutes'], 1)) }}</span>@if(!empty($workout)) · {{ app_num($workout['exercises'] ?? 0) }} {{ __('moves') }} · {{ app_num($workout['sets'] ?? 0) }} {{ __('sets') }}@endif</p>
+                <p style="margin:6px 0 0;font-size:var(--pl-fs-meta);font-weight:800;color:#15803d;">✓ <span class="pl-tnum" dir="ltr">{{ app_num($hm(max($row['actual_minutes'], 1))) }}</span>@if(!empty($workout)) · {{ app_num($workout['exercises'] ?? 0) }} {{ __('moves') }} · {{ app_num($workout['sets'] ?? 0) }} {{ __('sets') }}@endif</p>
             @endif
             @if(!empty($row['ids']['daylog_id']))
                 <div class="pl-goalchips" data-goal-chips>

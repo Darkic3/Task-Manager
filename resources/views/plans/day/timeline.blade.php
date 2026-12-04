@@ -22,7 +22,8 @@ $tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($
             <div class="tl-hero-txt">
                 <p class="tl-hero-eyebrow">{{ $isToday ? __('Today') : __('Daily Timeline') }}</p>
                 <h1 class="tl-hero-title">{{ $dayLabel }}</h1>
-                <p class="tl-hero-sub">{{ __('Planned') }} <b class="pl-tnum">{{ $hm($tlPlanned) }}</b> · {{ __('Done') }} <b class="pl-tnum">{{ $hm($tlDone) }}</b> · {{ __('Unplanned') }} <b class="pl-tnum">{{ $hm($tlUnplanned) }}</b></p>
+                <p class="tl-hero-sub">{{ __('Planned') }} <b class="pl-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b> · {{ __('Done') }} <b class="pl-tnum" dir="ltr">{{ app_num($hm($tlDone)) }}</b> · {{ __('Unplanned') }} <b class="pl-tnum" dir="ltr">{{ app_num($hm($tlUnplanned)) }}</b></p>
+                <p class="tl-hero-jalali pl-tnum">{{ app_date($day) }}</p>
             </div>
             @if($isToday)
                 <span class="tl-today-badge">{{ __('Today') }}</span>
@@ -44,7 +45,7 @@ $tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($
                     <a href="{{ route('plans.week.index', ['weekStart' => $weekStart->toDateString()]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Weekly Planning') }}</a>
                     <a href="{{ route('plans.day.index', ['date' => $day->toDateString(), 'legacy' => 1]) }}" style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);text-decoration:none;border-radius:8px;">{{ __('Legacy view') }}</a>
                     <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;"><input type="checkbox" data-gaps-toggle @checked($gapsOn)> {{ __('Show gaps') }}</label>
-                    <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;">{{ __('Date') }} <input type="date" value="{{ $day->toDateString() }}" data-day-picker style="flex:1;border:1px solid var(--pl-border);border-radius:8px;padding:8px;font-size:13px;min-width:0;"></label>
+                    <label style="display:flex;align-items:center;gap:9px;padding:11px 10px;font-size:13px;font-weight:700;color:var(--pl-ink);cursor:pointer;">{{ __('Date') }} <span class="pl-tnum" style="color:var(--pl-faint);font-size:12px;">{{ app_date($day) }}</span> <input type="date" value="{{ $day->toDateString() }}" data-day-picker dir="ltr" style="flex:1;border:1px solid var(--pl-border);border-radius:8px;padding:8px;font-size:13px;min-width:0;"></label>
                 </div>
             </details>
         </div>
@@ -99,13 +100,13 @@ $tlPct = $tlPlanned > 0 ? min(100, (int) round($tlDone / $tlPlanned * 100)) : ($
 
     @if(($upcoming ?? collect())->count())
         <details class="pl-zone">
-            <summary style="padding:12px 14px;font-size:13px;font-weight:800;color:var(--pl-ink);cursor:pointer;list-style:none;">{{ __('Coming up') }} · {{ $upcoming->count() }}</summary>
+            <summary style="padding:12px 14px;font-size:13px;font-weight:800;color:var(--pl-ink);cursor:pointer;list-style:none;">{{ __('Coming up') }} · {{ app_num($upcoming->count()) }}</summary>
             <div style="padding:0 10px 10px;display:flex;flex-direction:column;gap:8px;">
                 @foreach($upcoming as $up)
                     <div class="pl-card" style="padding:9px 12px;">
                         <div class="pl-card-main">
                             <p class="pl-title">{{ $up->task?->title ?? $up->title }}</p>
-                            <div class="pl-sub pl-tnum">{{ $up->date->toDateString() }}</div>
+                            <div class="pl-sub pl-tnum">{{ app_date($up->date) }}</div>
                         </div>
                         <button type="button" class="pl-btn-primary" data-action="pull" data-url="{{ route('plans.items.pull-forward', $up) }}" style="padding:9px 14px;">{{ __('Today') }}</button>
                     </div>

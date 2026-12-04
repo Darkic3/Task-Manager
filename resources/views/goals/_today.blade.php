@@ -17,13 +17,13 @@
             <a href="{{ route('goals.setup') }}" style="margin-inline-start:auto;font-weight:800;color:#059669;">{{ __('Set up your goal') }}</a>
         </div>
     @else
-        <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">☀️ {{ __('Today') }} · {{ $td['date'] ?? '' }}
+        <div style="font-size:13.5px;font-weight:800;margin-bottom:6px;">☀️ {{ __('Today') }} · {{ app_date($td['date'] ?? today()->toDateString()) }}
             @if(! empty($td['is_rest']))<span style="font-size:11px;font-weight:700;color:#8a6d1a;background:#fef9c3;border-radius:12px;padding:2px 10px;">🌙 {{ __('Rest day') }}</span>@endif
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;">
-            <span>{{ __('Minutes') }}: <strong>{{ $f($td['minutes'] ?? 0) }}</strong></span>
-            <span>{{ __('Blocks') }}: <strong>{{ $f($td['blocks'] ?? 0) }}</strong></span>
-            <span>{{ __('Pages') }}: <strong>{{ $f($td['pages'] ?? 0) }}</strong></span>
+            <span>{{ __('Minutes') }}: <strong>{{ app_num($f($td['minutes'] ?? 0)) }}</strong></span>
+            <span>{{ __('Blocks') }}: <strong>{{ app_num($f($td['blocks'] ?? 0)) }}</strong></span>
+            <span>{{ __('Pages') }}: <strong>{{ app_num($f($td['pages'] ?? 0)) }}</strong></span>
         </div>
         @if($wholeTarget)
             @php
@@ -35,26 +35,26 @@
             <div data-today-goal-progress style="margin-top:8px;font-size:12.5px;display:grid;gap:4px;">
                 @if($tMin !== null)
                 <div>
-                    <div style="display:flex;gap:8px;"><span>{{ __('Minutes goal') }}: <strong>{{ $td['minutes'] ?? 0 }} / {{ $tMin }}</strong></span></div>
+                    <div style="display:flex;gap:8px;"><span>{{ __('Minutes goal') }}: <strong>{{ app_num($td['minutes'] ?? 0) }} / {{ app_num($tMin) }}</strong></span></div>
                     <div style="position:relative;height:8px;background:#f1f5f9;border-radius:99px;margin-top:4px;">
                         <div style="position:absolute;inset-inline-start:0;top:0;bottom:0;width:{{ max(0, min(100, ((float) ($td['minutes'] ?? 0)) / $wScale * 100)) }}%;background:#059669;border-radius:99px;"></div>
                         <span style="position:absolute;top:-2px;bottom:-2px;inset-inline-start:{{ max(0, min(100, $tMin / $wScale * 100)) }}%;width:2px;background:#0d9488;"></span>
                     </div>
                 </div>
                 @endif
-                @if($tBlk !== null)<div>{{ __('Blocks') }}: <strong>{{ $td['blocks'] ?? 0 }} / {{ $tBlk }}</strong></div>@endif
-                @if($tPag !== null)<div>{{ __('Pages') }}: <strong>{{ $f($td['pages'] ?? 0) }} / {{ $f($tPag) }}</strong></div>@endif
+                @if($tBlk !== null)<div>{{ __('Blocks') }}: <strong>{{ app_num($td['blocks'] ?? 0) }} / {{ app_num($tBlk) }}</strong></div>@endif
+                @if($tPag !== null)<div>{{ __('Pages') }}: <strong>{{ app_num($f($td['pages'] ?? 0)) }} / {{ app_num($f($tPag)) }}</strong></div>@endif
             </div>
             @foreach($projTargets as $pt)
                 <div style="font-size:12px;color:#475569;margin-top:2px;">📁 {{ $pt->project?->name ?? ('#'.$pt->project_id) }}: {{ $pt->minutes ?? '–' }}m · {{ $pt->blocks ?? '–' }}b · {{ $pt->pages ?? '–' }}p</div>
             @endforeach
         @else
             <div style="font-size:12.5px;color:#475569;margin-top:6px;display:grid;gap:2px;">
-                @if($avgDaily !== null)<span>{{ __('Weekly daily average') }}: <strong>{{ $f($avgDaily) }}</strong> {{ __('min') }}</span>@endif
+                @if($avgDaily !== null)<span>{{ __('Weekly daily average') }}: <strong>{{ app_num($f($avgDaily)) }}</strong> {{ __('min') }}</span>@endif
                 @foreach(['minutes' => __('Minutes'), 'blocks' => __('Blocks'), 'pages' => __('Pages')] as $m => $lbl)
                     @php $shF = $share[$m]['floor'] ?? null; $shT = $share[$m]['target'] ?? null; @endphp
-                    @if($shF)<span>{{ __('For the week minimum, :n :unit today is enough.', ['n' => $shF['share_today'], 'unit' => $lbl]) }} ({{ __('remaining') }} {{ $f($shF['remaining_week']) }})</span>@endif
-                    @if($shT)<span>{{ __('Remaining to week target') }} ({{ $lbl }}): <strong>{{ $f($shT['remaining_week']) }}</strong> · {{ __('today enough') }}: <strong>{{ $shT['share_today'] }}</strong></span>@endif
+                    @if($shF)<span>{{ __('For the week minimum, :n :unit today is enough.', ['n' => app_num($shF['share_today']), 'unit' => $lbl]) }} ({{ __('remaining') }} {{ app_num($f($shF['remaining_week'])) }})</span>@endif
+                    @if($shT)<span>{{ __('Remaining to week target') }} ({{ $lbl }}): <strong>{{ app_num($f($shT['remaining_week'])) }}</strong> · {{ __('today enough') }}: <strong>{{ app_num($shT['share_today']) }}</strong></span>@endif
                 @endforeach
             </div>
         @endif

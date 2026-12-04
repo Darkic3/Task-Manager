@@ -15,17 +15,17 @@ for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
     }
 }
 @endphp
-<section class="pl-zone" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" id="zone-{{ $zone['id'] }}" aria-label="{{ $zone['name'] }}" style="background:linear-gradient(180deg, {{ $tint }}, var(--pl-surface) 90%);">
+<section class="pl-zone" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" id="zone-{{ $zone['id'] }}" aria-label="{{ __($zone['name']) }}" style="background:linear-gradient(180deg, {{ $tint }}, var(--pl-surface) 90%);">
     <div class="pl-zone-head" style="border-inline-start:4px solid {{ $bar }};">
         <div class="row1">
-            <span class="zname">{{ $zone['name'] }}</span>
+            <span class="zname">{{ __($zone['name']) }}</span>
             @if($zone['start_time'] && $zone['end_time'])
-                <span class="ztime pl-tnum">{{ $zone['start_time'] }}–{{ $zone['end_time'] }}</span>
+                <span class="ztime pl-tnum" dir="ltr">{{ app_num($zone['start_time']) }}–{{ app_num($zone['end_time']) }}</span>
             @endif
             @if($isFixed)
                 <span class="pl-chip">{{ __('Fixed') }}</span>
             @endif
-            <span class="zcap"><span class="pl-tnum">{{ $hm($zone['planned_minutes']) }}</span> {{ __('of') }} {{ $cap ? $hm($cap) : '–' }}</span>
+            <span class="zcap"><span class="pl-tnum">{{ app_num($hm($zone['planned_minutes'])) }}</span> {{ __('of') }} {{ $cap ? app_num($hm($cap)) : '–' }}</span>
         </div>
         @if($pct !== null)
             <div class="pl-zone-bar" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $pct }}%;"></i></div>
@@ -46,7 +46,7 @@ for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
         @if($gapsOn)
             @foreach(($zone['gaps'] ?? []) as $gi => $gap)
                 <div class="pl-chip" style="align-self:flex-start;">
-                    <span class="pl-tnum">{{ $gap['start'] }}–{{ $gap['end'] }}</span> {{ __('free') }} <span class="pl-tnum">({{ $hm($gap['minutes']) }})</span>
+                    <span class="pl-tnum" dir="ltr">{{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}</span> {{ __('free') }} <span class="pl-tnum">({{ app_num($hm($gap['minutes'])) }})</span>
                     <button type="button" class="pl-tbtn" data-toggle-form="gap-{{ $zone['id'] }}-{{ $gi }}" style="color:var(--pl-accent-ink);padding:6px 4px;">+ {{ __('Log it') }}</button>
                 </div>
                 @include('plans.day._logform', ['formId' => 'gap-'.$zone['id'].'-'.$gi, 'day' => $day, 'start' => $gap['start'], 'end' => $gap['end'], 'open' => false])

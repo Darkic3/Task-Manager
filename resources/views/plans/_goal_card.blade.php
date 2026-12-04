@@ -39,19 +39,19 @@
                 $pct = fn ($v) => $v === null ? null : max(0, min(100, $v / $scale * 100));
                 $msg = match ($st['status']) {
                     'stretch' => __('Beyond plan ✦'),
-                    'target' => $st['next'] ? __(':n to stretch', ['n' => $fmt($st['gap'])]) : __('On target'),
-                    'floor' => __(':n to target', ['n' => $fmt($st['gap'])]),
-                    default => __(':n to minimum', ['n' => $fmt($st['gap'] ?? 0)]),
+                    'target' => $st['next'] ? __(':n to stretch', ['n' => app_num($fmt($st['gap']))]) : __('On target'),
+                    'floor' => __(':n to target', ['n' => app_num($fmt($st['gap']))]),
+                    default => __(':n to minimum', ['n' => app_num($fmt($st['gap'] ?? 0))]),
                 };
             @endphp
             @if(! $compact || $shown <= 2)
             <div data-goal-row="{{ $m }}" style="margin:8px 0;">
                 <div style="display:flex;gap:8px;align-items:baseline;font-size:12.5px;">
                     <span style="font-weight:800;">{{ $meta['label'] }}</span>
-                    <span style="color:#0f172a;font-weight:800;">{{ $fmt($actual) }} {{ $meta['unit'] }}</span>
-                    <span style="color:#64748b;">/ {{ $fmt($lv['floor'] ?? 0) }} · {{ $fmt($lv['target'] ?? 0) }} · {{ $fmt($lv['stretch'] ?? 0) }}</span>
-                    <span style="color:#94a3b8;font-size:11.5px;">({{ $avgFmt($lv['floor'] ?? null) }}/{{ $avgFmt($lv['target'] ?? null) }}/{{ $avgFmt($lv['stretch'] ?? null) }} {{ __('per day') }})</span>
-                    <span style="color:#94a3b8;">({{ $avgFmt($lv['floor'] ?? null) }}/{{ $avgFmt($lv['target'] ?? null) }}/{{ $avgFmt($lv['stretch'] ?? null) }} {{ __('per day') }})</span>
+                    <span style="color:#0f172a;font-weight:800;">{{ app_num($fmt($actual)) }} {{ $meta['unit'] }}</span>
+                    <span style="color:#64748b;">/ {{ app_num($fmt($lv['floor'] ?? 0)) }} · {{ app_num($fmt($lv['target'] ?? 0)) }} · {{ app_num($fmt($lv['stretch'] ?? 0)) }}</span>
+                    <span style="color:#94a3b8;font-size:11.5px;">({{ app_num($avgFmt($lv['floor'] ?? null)) }}/{{ app_num($avgFmt($lv['target'] ?? null)) }}/{{ app_num($avgFmt($lv['stretch'] ?? null)) }} {{ __('per day') }})</span>
+                    <span style="color:#94a3b8;">({{ app_num($avgFmt($lv['floor'] ?? null)) }}/{{ app_num($avgFmt($lv['target'] ?? null)) }}/{{ app_num($avgFmt($lv['stretch'] ?? null)) }} {{ __('per day') }})</span>
                     <span style="margin-inline-start:auto;color:#475569;">{{ $msg }}</span>
                 </div>
                 <div style="position:relative;height:8px;background:#f1f5f9;border-radius:99px;margin-top:4px;">

@@ -202,6 +202,7 @@ details.pl-more > summary { font-size: var(--pl-fs-meta); font-weight: 700; colo
 html[dir="rtl"] .tl-hero-title { line-height: 1.9; }
 .tl-hero-sub { margin: 4px 0 0; font-size: 12.5px; opacity: .92; font-weight: 500; }
 .tl-hero-sub b { font-variant-numeric: tabular-nums; }
+.tl-hero-jalali { margin: 2px 0 0; font-size: 11.5px; opacity: .8; font-weight: 600; }
 .tl-today-badge { flex: none; font-size: 10.5px; font-weight: 800; background: #fef08a; color: #713f12; border-radius: 20px; padding: 4px 12px; }
 .tl-progress { position: relative; z-index: 1; height: 8px; background: rgba(255,255,255,.22); border-radius: 99px; margin-top: 12px; overflow: hidden; }
 .tl-progress > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fef08a, #fde68a); transition: width .4s ease; }
