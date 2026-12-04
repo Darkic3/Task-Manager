@@ -29,7 +29,8 @@ class GoalService
 
             $projectIds = $data['project_ids'] ?? null;
             $routineIds = $data['routine_ids'] ?? null;
-            unset($data['project_ids'], $data['routine_ids'], $data['archive_others']);
+            $routineLinks = $data['routine_links'] ?? null;
+            unset($data['project_ids'], $data['routine_ids'], $data['routine_links'], $data['archive_others']);
 
             $data['user_id'] = $user->id;
             $data['status'] = Goal::STATUS_ACTIVE;
@@ -54,7 +55,9 @@ class GoalService
             if (is_array($projectIds)) {
                 self::syncProjects($goal, $projectIds);
             }
-            if (is_array($routineIds)) {
+            if (is_array($routineLinks)) {
+                self::syncRoutineLinks($goal, $routineLinks);
+            } elseif (is_array($routineIds)) {
                 self::syncRoutines($goal, $routineIds);
             }
 
@@ -87,8 +90,42 @@ class GoalService
         foreach ($routineIds as $rid) {
             $goal->routineLinks()->firstOrCreate(
                 ['routine_id' => $rid],
-                ['user_id' => $goal->user_id, 'role' => 'build', 'sort_order' => (int) ($goal->routineLinks()->max('sort_order') ?? -1) + 1]
+                ['user_id' => $goal->user_id, 'role' => 'build', 'direction' => \App\Models\GoalRoutineLink::DIRECTION_FOR, 'sort_order' => (int) ($goal->routineLinks()->max('sort_order') ?? -1) + 1]
             );
+        }
+    }
+
+    /**
+     * Structured sync from the unified habits UI:
+     * [routine_id => ['on'=>1, 'direction'=>for|against|wake|sleep, 'target_time'=>H:i, 'target_value'=>float]]
+     */
+    public static function syncRoutineLinks(Goal $goal, array $links): void
+    {
+        $wanted = [];
+        foreach ($links as $rid => $row) {
+            $rid = (int) $rid;
+            if ($rid <= 0 || empty($row['on'])) {
+                continue;
+            }
+            $direction = in_array($row['direction'] ?? 'for', \App\Models\GoalRoutineLink::DIRECTIONS, true)
+                ? $row['direction']
+                : \App\Models\GoalRoutineLink::DIRECTION_FOR;
+            $wanted[$rid] = [
+                'direction' => $direction,
+                'role' => \App\Models\GoalRoutineLink::DIRECTION_ROLES[$direction] ?? 'build',
+                'target_time' => isset($row['target_time']) && preg_match('/^\d{2}:\d{2}$/', (string) $row['target_time']) ? (string) $row['target_time'] : null,
+                'target_value' => isset($row['target_value']) && is_numeric($row['target_value']) ? (float) $row['target_value'] : null,
+            ];
+        }
+        $goal->routineLinks()->whereNotIn('routine_id', array_keys($wanted))->delete();
+        foreach ($wanted as $rid => $attrs) {
+            $link = $goal->routineLinks()->firstOrNew(['routine_id' => $rid]);
+            $isNew = ! $link->exists;
+            $link->fill(array_merge(['user_id' => $goal->user_id], $attrs));
+            if ($isNew) {
+                $link->sort_order = (int) ($goal->routineLinks()->max('sort_order') ?? -1) + 1;
+            }
+            $link->save();
         }
     }
 }

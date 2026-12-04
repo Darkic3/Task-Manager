@@ -133,7 +133,7 @@ class GoalController extends Controller
         $projects = Project::where('user_id', $user->id)->whereNull('parent_id')
             ->orderBy('sort_order')->orderBy('id')->get(['id', 'name']);
         $routines = \App\Models\Routine::where('user_id', $user->id)
-            ->orderBy('title')->get(['id', 'title']);
+            ->orderBy('title')->get(['id', 'title', 'tracking_mode', 'value_kind', 'value_unit', 'behavior_type']);
 
         return view('goals.form', ['goal' => null, 'projects' => $projects, 'routines' => $routines, 'mode' => 'setup']);
     }
@@ -162,14 +162,20 @@ class GoalController extends Controller
         // B5: supporting habits (read-only stats, links CRUD in form below).
         $goal->loadMissing('projectLinks');
         $habits = $this->habitsData($goal);
-        $routines = \App\Models\Routine::where('user_id', Auth::id())
-            ->orderBy('title')->get(['id', 'title', 'tracking_mode', 'value_kind']);
+        $routines = \App\Models\Routine::withTrashed()->where('user_id', Auth::id())
+            ->orderBy('title')->get(['id', 'title', 'tracking_mode', 'value_kind', 'value_unit', 'behavior_type', 'deleted_at']);
+
+        $linkMap = [];
+        foreach ($habits['links'] as $l) {
+            $linkMap[(int) $l->routine_id] = $l;
+        }
 
         return view('goals.form', [
             'goal' => $goal, 'projects' => $projects, 'mode' => 'edit',
             'routineLinks' => $habits['links'], 'routineStats' => $habits['stats'], 'routines' => $routines,
             'selectedProjectIds' => $goal->allProjectIds(),
             'selectedRoutineIds' => $habits['links']->map(fn ($l) => (int) $l->routine_id)->all(),
+            'linkMap' => $linkMap,
         ]);
     }
 
@@ -223,7 +229,8 @@ class GoalController extends Controller
         $data = $request->validated();
         $projectIds = $data['project_ids'] ?? null;
         $routineIds = $data['routine_ids'] ?? null;
-        unset($data['project_ids'], $data['routine_ids']);
+        $routineLinks = $data['routine_links'] ?? null;
+        unset($data['project_ids'], $data['routine_ids'], $data['routine_links']);
         if (($data['kind'] ?? $goal->kind) === Goal::KIND_HABIT && empty($data['exam_date'])) {
             $data['exam_date'] = null;
             $data['ramp_end_date'] = $data['ramp_end_date'] ?? null;
@@ -238,7 +245,9 @@ class GoalController extends Controller
         if (is_array($projectIds)) {
             \App\Services\GoalService::syncProjects($goal->fresh(), $projectIds);
         }
-        if (is_array($routineIds)) {
+        if (is_array($routineLinks)) {
+            \App\Services\GoalService::syncRoutineLinks($goal->fresh(), $routineLinks);
+        } elseif (is_array($routineIds)) {
             \App\Services\GoalService::syncRoutines($goal->fresh(), $routineIds);
         }
 

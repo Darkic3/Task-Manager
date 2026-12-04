@@ -20,8 +20,22 @@ class StoreGoalRoutineLinkRequest extends FormRequest
                 'required', 'integer',
                 Rule::exists('routines', 'id')->where('user_id', $this->user()?->id)->whereNull('deleted_at'),
             ],
-            'role' => ['required', Rule::in(GoalRoutineLink::ROLES)],
+            'role' => ['nullable', Rule::in(GoalRoutineLink::ROLES)],
+            'direction' => ['nullable', Rule::in(GoalRoutineLink::DIRECTIONS)],
             'target_note' => 'nullable|string|max:255',
+            'target_time' => 'nullable|date_format:H:i',
+            'target_value' => 'nullable|numeric|min:0|max:100000',
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            $dir = $this->input('direction');
+            $role = $this->input('role');
+            if (empty($dir) && empty($role)) {
+                $v->errors()->add('direction', __('Pick how this habit relates to your goal.'));
+            }
+        });
     }
 }

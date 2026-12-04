@@ -118,17 +118,18 @@
     .curve-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .curve-opt{position:relative;min-width:0}
     .curve-opt input{position:absolute;opacity:0;width:1px;height:1px}
-    .curve-opt span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;
-        min-height:132px;height:100%;padding:14px 10px 12px;border-radius:16px;text-align:center;
+    .curve-opt span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;
+        min-height:176px;height:100%;padding:14px 10px 12px;border-radius:18px;text-align:center;
         border:1.8px solid #e3e8f2;background:#f8fafd;cursor:pointer;transition:all .16s;font-size:13px;font-weight:900;color:#5b6579}
-    .curve-opt .c-ico{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;
-        font-size:21px;background:#eef2ff;color:#6366f1;transition:all .16s}
-    .curve-opt span small{font-size:11px;font-weight:600;color:#9aa3b7;line-height:1.8}
+    .curve-opt .c-ico{width:62px;height:78px;flex:none;border-radius:20px;display:grid;place-items:center;
+        font-size:27px;background:#eef2ff;color:#6366f1;transition:all .16s}
+    .curve-opt span small{font-size:11px;font-weight:600;color:#9aa3b7;line-height:1.9;min-height:58px;display:flex;align-items:flex-start;justify-content:center}
     .curve-opt:hover span{border-color:#c9d2e8;background:#fff}
     .curve-opt input:checked+span{background:#eef2ff;border-color:#4f46e5;color:#3730a3;box-shadow:0 8px 18px -10px rgba(79,70,229,.55)}
-    .curve-opt input:checked+span .c-ico{background:linear-gradient(135deg,#4f46e5,#8b5cf6);color:#fff;
+    .curve-opt input:checked+span .c-ico{background:linear-gradient(160deg,#4f46e5,#8b5cf6);color:#fff;
         box-shadow:0 8px 16px -8px rgba(79,70,229,.6)}
     .curve-opt input:checked+span small{color:#6366f1}
+    .curve-opt span b{line-height:1.7;display:block}
     .curve-opt input:focus-visible+span{box-shadow:0 0 0 4px rgba(79,70,229,.2)}
 
     .gs-preview{border-radius:18px;padding:18px;background:linear-gradient(180deg,#f8faff,#eef4ff);
@@ -168,6 +169,36 @@
     .habit-stats{display:inline-flex;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#64748b;font-weight:800}
     .habit-stats i{font-style:normal;background:#f1f5f9;padding:3px 10px;border-radius:999px}
     .habit-add{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:10px;margin-top:14px;align-items:end}
+    .hab-list{display:grid;gap:10px}
+    .hab-card{display:block;border:1.8px solid #e3e8f2;background:#f8fafd;border-radius:16px;padding:12px 14px;transition:all .16s;cursor:pointer}
+    .hab-card:hover{border-color:#c9d2e8;background:#fff}
+    .hab-card.on{border-color:#4f46e5;background:#f5f6ff;box-shadow:0 8px 20px -12px rgba(79,70,229,.5)}
+    .hab-card input[type=checkbox].hab-on{position:absolute;opacity:0;width:1px;height:1px}
+    .hab-top{display:flex;align-items:center;gap:10px}
+    .hab-box{width:22px;height:22px;flex:none;border-radius:8px;border:2px solid #cbd5e1;background:#fff;display:grid;place-items:center;
+        font-size:13px;color:transparent;transition:all .15s}
+    .hab-card.on .hab-box{background:linear-gradient(135deg,#4f46e5,#8b5cf6);border-color:#4f46e5;color:#fff}
+    .hab-title{flex:1;min-width:0;font-size:13.5px;font-weight:900;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .hab-title .hab-stats{display:block;font-size:11px;font-weight:700;color:#8a94a8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .hab-badges{display:flex;gap:5px;flex:none;flex-wrap:wrap}
+    .hab-badges i{font-style:normal;font-size:10.5px;font-weight:800;background:#eef2ff;color:#4f46e5;padding:2px 9px;border-radius:999px;white-space:nowrap}
+    .hab-badges i.avoid{background:#fef2f2;color:#b91c1c}
+    .hab-badges i.time{background:#f0f9ff;color:#075985}
+    .hab-stats{font-size:11.5px;font-weight:700;color:#8a94a8;margin-top:2px}
+    .hab-body{display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #dbe1ee;cursor:default}
+    .hab-card.on .hab-body{display:block}
+    .hab-rel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+    .rel-opt{position:relative}
+    .rel-opt input{position:absolute;opacity:0;width:1px;height:1px}
+    .rel-opt span{display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 6px;border-radius:12px;font-size:12px;font-weight:800;
+        border:1.6px solid #e3e8f2;background:#fff;color:#5b6579;cursor:pointer;transition:all .14s;text-align:center}
+    .rel-opt input:checked+span{border-color:#059669;background:#ecfdf5;color:#065f46}
+    .rel-opt.neg input:checked+span{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+    .rel-opt.wake input:checked+span{border-color:#0284c7;background:#f0f9ff;color:#075985}
+    .rel-opt.sleep input:checked+span{border-color:#7c3aed;background:#f5f3ff;color:#5b21b6}
+    .rel-opt input:focus-visible+span{box-shadow:0 0 0 4px rgba(79,70,229,.18)}
+    .hab-target{margin-top:10px;display:grid;gap:7px}
+    .hab-target input{height:46px}
     @media (max-width:680px){
         .gs-wrap{padding:14px 10px 40px}
         .gs-hero{padding:22px 18px;border-radius:20px}
@@ -178,6 +209,7 @@
         .curve-options{grid-template-columns:1fr;gap:8px}
         .curve-opt span{min-height:0;flex-direction:row;justify-content:flex-start;text-align:start;padding:12px 14px}
         .curve-opt .c-ico{width:38px;height:38px;font-size:18px}
+        .hab-rel.trio{grid-template-columns:1fr 1fr}
         .gs-story{grid-template-columns:1fr;gap:4px}
         .gs-story-arrow{transform:rotate(-90deg);justify-self:center}
         .gs-actions{position:sticky;bottom:10px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
@@ -273,25 +305,77 @@
                     <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Choose one or more projects — time there counts as study') }}</span>
                     @error('project_ids')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
                 </div>
-                <div class="gs-field"><span class="lbl"><i class="bi bi-heart-pulse-fill"></i>{{ __('Linked routines') }}</span>
+                <div class="gs-field"><span class="lbl"><i class="bi bi-heart-pulse-fill"></i>{{ __('Linked habits') }}</span>
+                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('One list for everything — pick a habit, then its relation') }}</span>
                     @php
-                        $selRoutines = old('routine_ids', $selectedRoutineIds ?? []);
-                        if (!is_array($selRoutines)) $selRoutines = [];
-                        $selRoutines = array_map('intval', $selRoutines);
+                        $habLinkMap = $linkMap ?? [];
+                        $habOldLinks = old('routine_links', []);
+                        $habStats = $routineStats ?? [];
                     @endphp
                     @if(($routines ?? collect())->isEmpty())
                         <span class="gs-hint"><i class="bi bi-inbox"></i> {{ __('No routines yet — create one first') }}</span>
                     @else
-                        <div class="pick-pills">
+                        <div class="hab-list">
                             @foreach(($routines ?? []) as $r)
-                                <label class="pick-pill">
-                                    <input type="checkbox" name="routine_ids[]" value="{{ $r->id }}" @checked(in_array((int) $r->id, $selRoutines, true))>
-                                    <span><i class="bi bi-arrow-repeat"></i>{{ $r->title }}</span>
-                                </label>
+                                @php
+                                    $hbId = (int) $r->id;
+                                    $hbLink = $habLinkMap[$hbId] ?? null;
+                                    $hbOn = (bool) old("routine_links.$hbId.on", $hbLink ? 1 : 0);
+                                    $hbDirDefault = ($r->behavior_type ?? null) === 'avoid' ? 'against' : 'for';
+                                    if ($hbLink && ($hbLink->direction ?? null)) $hbDirDefault = $hbLink->direction;
+                                    $hbDir = old("routine_links.$hbId.direction", $hbDirDefault);
+                                    $hbTime = old("routine_links.$hbId.target_time", $hbLink?->target_time ?? '');
+                                    $hbVal = old("routine_links.$hbId.target_value", $hbLink?->target_value ?? '');
+                                    $hbIsTime = (($r->tracking_mode ?? null) === 'value' && ($r->value_kind ?? null) === 'time');
+                                    $hbIsVal = (($r->tracking_mode ?? null) === 'value' && !$hbIsTime);
+                                    $hbStat = $hbLink ? ($habStats[$hbLink->id] ?? null) : null;
+                                @endphp
+                                <div class="hab-card{{ $hbOn ? ' on' : '' }}" data-hab>
+                                    <label class="hab-top">
+                                        <input type="checkbox" class="hab-on" name="routine_links[{{ $hbId }}][on]" value="1" @checked($hbOn)>
+                                        <span class="hab-box"><i class="bi bi-check-lg"></i></span>
+                                        <span class="hab-title">{{ $r->title }}
+                                            @if($hbStat && !($hbStat['trashed'] ?? false))
+                                                <span class="hab-stats">7d: {{ $hbStat['adherence7'] ?? 0 }}% · 30d: {{ $hbStat['adherence30'] ?? 0 }}% · 🔥{{ $hbStat['streak'] ?? 0 }}</span>
+                                            @endif
+                                        </span>
+                                        <span class="hab-badges">
+                                            @if($r->trashed())<i class="avoid">{{ __('Removed') }} · {{ __('Removed routine') }}</i>
+                                            @else
+                                            @if(($r->behavior_type ?? null) === 'avoid')<i class="avoid">{{ __('Avoid') }}</i>@endif
+                                            @if($hbIsTime)<i class="time">⏰</i>@elseif($hbIsVal)<i>{{ $r->value_unit ?: __('Value') }}</i>@endif
+                                            @endif
+                                        </span>
+                                    </label>
+                                    <div class="hab-body" data-hab-body>
+                                        <span class="gs-hint"><i class="bi bi-signpost-2"></i> {{ __('How this habit relates to your goal') }}</span>
+                                        <span class="hab-rel{{ $hbIsTime ? ' trio' : '' }}">
+                                            <label class="rel-opt"><input type="radio" name="routine_links[{{ $hbId }}][direction]" value="for" @checked($hbDir === 'for')><span><i class="bi bi-arrow-up-circle-fill"></i>{{ __('Same direction — helps the goal') }}</span></label>
+                                            <label class="rel-opt neg"><input type="radio" name="routine_links[{{ $hbId }}][direction]" value="against" @checked($hbDir === 'against')><span><i class="bi bi-arrow-down-circle-fill"></i>{{ __('Opposite — avoid it for this goal') }}</span></label>
+                                            @if($hbIsTime)
+                                                <label class="rel-opt wake"><input type="radio" name="routine_links[{{ $hbId }}][direction]" value="wake" @checked($hbDir === 'wake')><span><i class="bi bi-alarm-fill"></i>{{ __('Wake-up target') }}</span></label>
+                                                <label class="rel-opt sleep"><input type="radio" name="routine_links[{{ $hbId }}][direction]" value="sleep" @checked($hbDir === 'sleep')><span><i class="bi bi-moon-stars-fill"></i>{{ __('Sleep target') }}</span></label>
+                                            @endif
+                                        </span>
+                                        @if($hbIsTime)
+                                            <span class="hab-target" data-hab-target="time">
+                                                <span class="gs-hint"><i class="bi bi-clock"></i> {{ __('Target time') }}</span>
+                                                <input type="time" name="routine_links[{{ $hbId }}][target_time]" value="{{ $hbTime }}" class="gs-input" style="padding-inline-start:14px;direction:ltr;text-align:center;">
+                                            </span>
+                                        @elseif($hbIsVal)
+                                            <span class="hab-target" data-hab-target="value">
+                                                <span class="gs-hint"><i class="bi bi-123"></i> {{ __('Target value') }}{{ $r->value_unit ? ' ('.$r->value_unit.')' : '' }}</span>
+                                                <span class="gs-amount">
+                                                    <input type="number" data-gs-num name="routine_links[{{ $hbId }}][target_value]" min="0" max="100000" step="any" inputmode="decimal" value="{{ $hbVal }}" class="gs-input">
+                                                    <span class="gs-unit"><i class="bi bi-bullseye"></i>{{ $r->value_unit ?: __('Value') }}</span>
+                                                </span>
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
                             @endforeach
                         </div>
                     @endif
-                    <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('Pick routines that support this goal') }}</span>
                 </div>
             </div>
         </div>
@@ -313,6 +397,7 @@
                         <x-jalali-date name="start_date" :value="old('start_date', $goal?->start_date?->toDateString())" required class="gs-input @error('start_date') is-invalid @enderror" />
                     </span>
                     @error('start_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                    <span class="gs-hint"><i class="bi bi-heart"></i> {{ __('Countdown starts from this day') }}</span>
                 </label>
                 <div class="gs-field" data-gs-target-wrap>
                     <span class="lbl"><i class="bi bi-flag-fill"></i><span data-gs-target-label>{{ $kind === 'project' ? __('Deadline') : __('Exam date') }}</span></span>
@@ -376,15 +461,15 @@
                     <div class="curve-options" role="radiogroup">
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="linear" @checked($curve === 'linear')>
-                            <span><span class="c-ico"><i class="bi bi-slash-lg"></i></span>{{ __('Steady') }}<small>{{ __('Same pace every week') }}</small></span>
+                            <span><span class="c-ico"><i class="bi bi-graph-up-arrow"></i></span><b>{{ __('Steady') }}</b><small>{{ __('Same pace every week') }}</small></span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_in" @checked($curve === 'ease_in')>
-                            <span><span class="c-ico"><i class="bi bi-sunrise-fill"></i></span>{{ __('Gentle beginning') }}<small>{{ __('Start easy, grow later') }}</small></span>
+                            <span><span class="c-ico"><i class="bi bi-sunrise-fill"></i></span><b>{{ __('Gentle beginning') }}</b><small>{{ __('Start easy, grow later') }}</small></span>
                         </label>
                         <label class="curve-opt">
                             <input type="radio" name="ramp_curve" value="ease_out" @checked($curve === 'ease_out')>
-                            <span><span class="c-ico"><i class="bi bi-rocket-takeoff-fill"></i></span>{{ __('Strong finish') }}<small>{{ __('Push harder at the end') }}</small></span>
+                            <span><span class="c-ico"><i class="bi bi-rocket-takeoff-fill"></i></span><b>{{ __('Strong finish') }}</b><small>{{ __('Push harder at the end') }}</small></span>
                         </label>
                     </div>
                 </div>
@@ -436,60 +521,17 @@
     @endif
 
     @if($mode !== 'setup' && isset($goal))
-    <div class="gs-sec gs-habits">
-        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px;">
+    <div class="gs-sec" style="margin-top:14px;">
+        <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
             <div class="gs-sec-head" style="margin:0;">
-                <span class="gs-sec-ico"><i class="bi bi-heart-pulse-fill"></i></span>
-                <p class="gs-sec-title">{{ __('Supporting habits') }}</p>
+                <span class="gs-sec-ico"><i class="bi bi-journal-check"></i></span>
+                <div>
+                    <p class="gs-sec-title">{{ __('Weekly review') }}</p>
+                    <p class="gs-sec-desc">{{ __('Supporting habits') }}</p>
+                </div>
             </div>
             <a href="{{ route('goals.review.show') }}" class="btn-gs-primary" style="text-decoration:none;padding:10px 20px;font-size:13px;"><i class="bi bi-journal-check"></i>{{ __('Weekly review') }}</a>
         </div>
-        @forelse(($routineLinks ?? collect()) as $link)
-            @php $st = ($routineStats ?? [])[$link->id] ?? []; $r = $link->routine; @endphp
-            <div class="habit-row">
-                <span class="habit-ico"><i class="bi bi-stars"></i></span>
-                <strong>{{ $r?->title ?? __('Removed routine') }}</strong>
-                @if($r && $st && !($st['trashed'] ?? false))
-                    <span class="habit-stats"><i>{{ $link->role }}</i><i>7d: {{ $st['adherence7'] ?? 0 }}%</i><i>30d: {{ $st['adherence30'] ?? 0 }}%</i><i>🔥{{ $st['streak'] ?? 0 }}</i></span>
-                    @if($r->isTimeValue() && ($st['avg_this'] ?? null) !== null)
-                        <span style="color:#047857;font-weight:800;">{{ $r->formatValue($st['avg_this']) }} vs {{ $st['avg_prev'] !== null ? $r->formatValue($st['avg_prev']) : '–' }}</span>
-                    @endif
-                    @if($link->target_note)<span style="color:#94a3b8;">{{ $link->target_note }}</span>@endif
-                @elseif($r && ($st['trashed'] ?? false))
-                    <span style="color:#b91c1c;font-weight:800;">{{ __('Removed') }}</span>
-                @endif
-                <form method="POST" action="{{ route('goals.routines.destroy', $link) }}" style="margin-inline-start:auto;">@csrf @method('DELETE')
-                    <button class="btn-gs-danger" style="padding:6px 13px;font-size:12px;"><i class="bi bi-trash3"></i>{{ __('Remove') }}</button>
-                </form>
-            </div>
-        @empty
-            <p style="font-size:13px;color:#94a3b8;"><i class="bi bi-inbox"></i> {{ __('No habits linked yet.') }}</p>
-        @endforelse
-        <form method="POST" action="{{ route('goals.routines.store') }}" class="habit-add">
-            @csrf
-            <label class="gs-field"><span class="lbl"><i class="bi bi-arrow-repeat"></i>{{ __('Routine') }}</span>
-                <span class="gs-control"><i class="bi bi-list-check"></i>
-                <select name="routine_id" required class="gs-select">
-                    <option value="">—</option>
-                    @foreach(($routines ?? []) as $r)
-                        <option value="{{ $r->id }}">{{ $r->title }}</option>
-                    @endforeach
-                </select></span>
-            </label>
-            <label class="gs-field"><span class="lbl"><i class="bi bi-tag-fill"></i>{{ __('Role') }}</span>
-                <span class="gs-control"><i class="bi bi-bookmark-fill"></i>
-                <select name="role" required class="gs-select">
-                    @foreach(['wake' => __('Wake'), 'sleep' => __('Sleep'), 'avoid' => __('Avoid'), 'build' => __('Build'), 'other' => __('Other')] as $k => $lbl)
-                        <option value="{{ $k }}">{{ $lbl }}</option>
-                    @endforeach
-                </select></span>
-            </label>
-            <label class="gs-field"><span class="lbl"><i class="bi bi-pencil-fill"></i>{{ __('Note') }}</span>
-                <span class="gs-control"><i class="bi bi-chat-left-text"></i>
-                <input type="text" name="target_note" maxlength="255" class="gs-input"></span>
-            </label>
-            <button class="btn-gs-primary" style="padding:12px 22px;"><i class="bi bi-link-45deg"></i>{{ __('Link') }}</button>
-        </form>
     </div>
     @endif
 </div>
@@ -660,6 +702,11 @@
         }
     }
     kindInputs.forEach(el => el.addEventListener('change', tick));
+    document.querySelectorAll('[data-hab]').forEach(card => {
+        const box = card.querySelector('.hab-on');
+        if (!box) return;
+        box.addEventListener('change', () => card.classList.toggle('on', box.checked));
+    });
     [startInput, examInput, baseInput, idealInput].forEach(el => {
         if (!el) return;
         el.addEventListener('input', tick);

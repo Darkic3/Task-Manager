@@ -17,12 +17,24 @@ class GoalRoutineLinkController extends Controller
         abort_if(! $goal, 404);
         abort_if($goal->user_id !== $user->id, 403);
 
+        $v = $request->validated();
+        $direction = $v['direction'] ?? match ($v['role'] ?? null) {
+            'avoid' => GoalRoutineLink::DIRECTION_AGAINST,
+            'wake' => GoalRoutineLink::DIRECTION_WAKE,
+            'sleep' => GoalRoutineLink::DIRECTION_SLEEP,
+            default => GoalRoutineLink::DIRECTION_FOR,
+        };
+        $role = $v['role'] ?? (GoalRoutineLink::DIRECTION_ROLES[$direction] ?? 'build');
+
         $link = $goal->routineLinks()->updateOrCreate(
-            ['routine_id' => $request->validated()['routine_id']],
+            ['routine_id' => $v['routine_id']],
             [
                 'user_id' => $user->id,
-                'role' => $request->validated()['role'],
-                'target_note' => $request->validated()['target_note'] ?? null,
+                'role' => $role,
+                'direction' => $direction,
+                'target_note' => $v['target_note'] ?? null,
+                'target_time' => $v['target_time'] ?? null,
+                'target_value' => $v['target_value'] ?? null,
                 'sort_order' => (int) ($goal->routineLinks()->max('sort_order') ?? -1) + 1,
             ]
         );

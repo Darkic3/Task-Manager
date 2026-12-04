@@ -12,13 +12,41 @@ class GoalRoutineLink extends Model
 
     public const ROLES = ['wake', 'sleep', 'avoid', 'build', 'other'];
 
+    /** Unified relation of a habit to its goal. */
+    public const DIRECTION_FOR = 'for';
+    public const DIRECTION_AGAINST = 'against';
+    public const DIRECTION_WAKE = 'wake';
+    public const DIRECTION_SLEEP = 'sleep';
+
+    public const DIRECTIONS = [
+        self::DIRECTION_FOR,
+        self::DIRECTION_AGAINST,
+        self::DIRECTION_WAKE,
+        self::DIRECTION_SLEEP,
+    ];
+
+    /** direction → legacy role (kept for BC). */
+    public const DIRECTION_ROLES = [
+        self::DIRECTION_FOR => 'build',
+        self::DIRECTION_AGAINST => 'avoid',
+        self::DIRECTION_WAKE => 'wake',
+        self::DIRECTION_SLEEP => 'sleep',
+    ];
+
     protected $fillable = [
         'user_id',
         'goal_id',
         'routine_id',
         'role',
+        'direction',
         'target_note',
+        'target_time',
+        'target_value',
         'sort_order',
+    ];
+
+    protected $casts = [
+        'target_value' => 'float',
     ];
 
     public function goal(): BelongsTo
