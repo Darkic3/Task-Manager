@@ -1030,6 +1030,17 @@ document.addEventListener('DOMContentLoaded', function () {
         var card = btn.closest('[data-item]');
         var id = card.dataset.id;
 
+        if (btn.dataset.action === 'workout-skip') {
+            if (!confirm(@json(__('Mark this workout as not done for this day?')))) return;
+            del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
+                if (!res.body.ok) { alert(failMsg); return; }
+                // Workout cancel keeps history (cancelled, not deleted) — reload
+                // so the Skipped chip + session state render correctly.
+                window.location.reload();
+            });
+            return;
+        }
+
         if (btn.dataset.action === 'delete') {
             if (!confirm(@json(__('Remove this allocation? The task itself stays untouched.')))) return;
             del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {

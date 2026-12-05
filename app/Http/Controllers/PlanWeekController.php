@@ -72,7 +72,7 @@ class PlanWeekController extends Controller
             ? \App\Models\WorkoutSession::where('user_id', $user->id)
                 ->whereBetween('workout_date', [$week->toDateString(), $weekEnd->toDateString()])
                 ->whereIn('workout_day_id', $workoutDayIds)
-                ->get(['workout_day_id', 'workout_date', 'status'])
+                ->get(['id', 'workout_day_id', 'workout_date', 'status'])
                 ->keyBy(fn ($s) => $s->workout_day_id.'@'.$s->workout_date->toDateString())
             : collect();
 
@@ -118,7 +118,7 @@ class PlanWeekController extends Controller
             ? \App\Models\WorkoutSession::where('user_id', $user->id)
                 ->whereBetween('workout_date', [$week->toDateString(), $weekEnd->toDateString()])
                 ->whereIn('workout_day_id', $workoutDayIds)
-                ->get(['workout_day_id', 'workout_date', 'status'])
+                ->get(['id', 'workout_day_id', 'workout_date', 'status'])
                 ->keyBy(fn ($s) => $s->workout_day_id.'@'.$s->workout_date->toDateString())
             : collect();
 

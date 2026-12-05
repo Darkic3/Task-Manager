@@ -12,6 +12,8 @@
         }
     }
     $isCancelled = ($item->decision_status ?? null) === \App\Models\PlanItem::DECISION_CANCELLED;
+    $isWorkout = !empty($item->workout_day_id);
+    $wsId = ($ws && isset($ws->id)) ? $ws->id : null;
 @endphp
 <div class="pw-item{{ $isDone ? ' is-done' : '' }}"
      draggable="true"
@@ -34,6 +36,8 @@
                 <span class="pw-chip project"><i class="bi bi-folder"></i> {{ $item->task->project->name }}</span>
             @elseif($item->task_id)
                 <span class="pw-chip task"><i class="bi bi-check2-square"></i> {{ __('Task') }}</span>
+            @elseif($isWorkout)
+                <span class="pw-chip" style="background:#ede9fe;color:#5b21b6;"><i class="bi bi-lightning-charge"></i> {{ __('Workout') }}</span>
             @else
                 <span class="pw-chip standalone"><i class="bi bi-sticky"></i> {{ __('Personal') }}</span>
             @endif
@@ -52,7 +56,7 @@
                 <span class="pw-chip done"><i class="bi bi-check2-circle"></i> {{ __('Done') }}</span>
             @endif
             @php
-                $psItem = ($planStats[$item->task_id] ?? null);
+                $psItem = isset($planStats) ? ($planStats[$item->task_id] ?? null) : null;
                 $partInfo = null;
                 if ($psItem && !empty($psItem['parts'])) {
                     foreach ($psItem['parts'] as $pt) {
@@ -73,8 +77,47 @@
         </div>
     </div>
     <div class="pw-item-actions">
-        <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
-        <button type="button" class="pw-mini-btn" data-action="edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-        <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+        @if($isWorkout)
+            {{-- Workout-specific actions: view program / start-continue / skip.
+                 History + generic edit/delete are hidden here on purpose:
+                 time changes happen via drag & drop, cancelling via skip. --}}
+            <a class="pw-mini-btn" style="text-decoration:none;"
+               href="{{ route('workouts.days.show', $item->workout_day_id) }}"
+               title="{{ __('View workout program') }}" aria-label="{{ __('View workout program') }}">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+            </a>
+            @if($ws && ($ws->status ?? null) === 'in_progress' && $wsId)
+                <a class="pw-mini-btn" style="text-decoration:none;border-color:#059669;color:#059669;"
+                   href="{{ route('workouts.sessions.show', $wsId) }}"
+                   title="{{ __('Continue workout') }}" aria-label="{{ __('Continue workout') }}">
+                    <i class="bi bi-play-fill" aria-hidden="true"></i>
+                </a>
+            @elseif($ws && ($ws->status ?? null) === 'completed' && $wsId)
+                <a class="pw-mini-btn" style="text-decoration:none;"
+                   href="{{ route('workouts.sessions.show', $wsId) }}"
+                   title="{{ __('View workout result') }}" aria-label="{{ __('View workout result') }}">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                </a>
+            @elseif(!$isCancelled && !$isDone)
+                <form method="POST" action="{{ route('workouts.sessions.start', $item->workout_day_id) }}" style="margin:0;">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ $item->date->toDateString() }}">
+                    <button type="submit" class="pw-mini-btn" style="border-color:#059669;color:#059669;"
+                            title="{{ __('Start workout') }}" aria-label="{{ __('Start workout') }}">
+                        <i class="bi bi-play-fill" aria-hidden="true"></i>
+                    </button>
+                </form>
+            @endif
+            @if(!$isCancelled && !$isDone)
+                <button type="button" class="pw-mini-btn danger" data-action="workout-skip"
+                        title="{{ __('Mark as not done') }}" aria-label="{{ __('Mark as not done') }}">
+                    <i class="bi bi-x-circle" aria-hidden="true"></i>
+                </button>
+            @endif
+        @else
+            <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
+            <button type="button" class="pw-mini-btn" data-action="edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+            <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+        @endif
     </div>
 </div>
