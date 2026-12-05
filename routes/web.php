@@ -123,6 +123,8 @@ Route::middleware(['auth', EnsureAccountIsActive::class, EnsureOwnedRouteModels:
     Route::get('projects/{project}/bulk-tasks', [\App\Http\Controllers\ProjectBulkTaskController::class, 'create'])->name('projects.bulk-tasks.create');
     Route::post('projects/{project}/bulk-tasks/preview', [\App\Http\Controllers\ProjectBulkTaskController::class, 'preview'])->name('projects.bulk-tasks.preview');
     Route::post('projects/{project}/bulk-tasks', [\App\Http\Controllers\ProjectBulkTaskController::class, 'store'])->name('projects.bulk-tasks.store');
+    Route::post('projects/{project}/rate/apply', [\App\Http\Controllers\ProjectRateController::class, 'apply'])->name('projects.rate.apply');
+    Route::post('projects/{project}/rate/dismiss', [\App\Http\Controllers\ProjectRateController::class, 'dismiss'])->name('projects.rate.dismiss');
     Route::resource('projects', ProjectController::class);
     Route::get('projects/{project}/tasks', [TaskController::class, 'index'])->name('projects.tasks.index');
     Route::get('projects/{project}/tasks/views/{view}', [TaskController::class, 'viewFragment'])->name('projects.tasks.views');

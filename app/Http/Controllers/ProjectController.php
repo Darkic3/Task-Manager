@@ -112,7 +112,10 @@ class ProjectController extends Controller
         $directKids = $project->relationLoaded('childrenRecursive') ? $project->childrenRecursive : $project->children;
         $structureSeed = $directKids->count() > 0 ? $this->serializeNode($project) : null;
 
-        return view('projects.show', compact('project', 'linkedNotes', 'recentNotes', 'noteLinks', 'structureSeed'));
+        // Real-rate card (R4): lazy recompute happens inside only when stale.
+        $rateCard = \App\Services\Measure\ProjectRateStatsService::suggestionData($project);
+
+        return view('projects.show', compact('project', 'linkedNotes', 'recentNotes', 'noteLinks', 'structureSeed', 'rateCard'));
     }
 
     public function edit(Request $request, Project $project)

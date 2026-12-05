@@ -259,6 +259,7 @@
     @endif
 
     @include('projects._quality-bar', ['project' => $project])
+    @include('projects._rate-card', ['project' => $project, 'rateCard' => $rateCard ?? null])
 
     @if($hasKids)
         <hr class="pj-divider">

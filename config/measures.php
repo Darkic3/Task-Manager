@@ -1,6 +1,10 @@
 <?php
 
 return [
+    // Minimum completed leaf tasks before a real-rate suggestion is shown.
+    'min_samples' => 5,
+    // Relative change vs the current set rate that re-arms a suggestion.
+    'suggest_threshold_ratio' => 0.15,
     // Measure kinds for project scale/speed profiles.
     // rate_mode: units_per_hour | minutes_per_unit | none
     'kinds' => [
