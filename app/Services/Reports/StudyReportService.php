@@ -95,6 +95,24 @@ final class StudyReportService
             $taskProjectOf[(int) $t->id] = $t->project_id !== null ? (int) $t->project_id : null;
         }
 
+        // K3: bundle shares (1 query). Totals stay entry-level; session
+        // attribution splits to member tasks. Bundle entries have task_id=null.
+        $sharesByEntry = [];
+        $shareTaskProject = [];
+        $entryIds = $entries->pluck('id')->all();
+        if ($entryIds !== []) {
+            $shareRows = \App\Models\TimeEntryTaskShare::where('user_id', $userId)
+                ->whereIn('time_entry_id', $entryIds)
+                ->with(['task:id,project_id'])
+                ->get(['id', 'task_id', 'seconds', 'pages', 'time_entry_id']);
+            foreach ($shareRows as $sr) {
+                $sharesByEntry[(int) $sr->time_entry_id][] = $sr;
+                if (! isset($shareTaskProject[(int) $sr->task_id]) && $sr->task) {
+                    $shareTaskProject[(int) $sr->task_id] = $sr->task->project_id !== null ? (int) $sr->task->project_id : null;
+                }
+            }
+        }
+
         $dayKeys = self::dayKeys($from, $to);
         $perDayPages = array_fill_keys($dayKeys, 0.0);
         $perDayMinutes = array_fill_keys($dayKeys, 0);
@@ -188,7 +206,18 @@ final class StudyReportService
                 $sessionPages = $e->pages_read !== null ? max(0.0, (float) $e->pages_read) : 0.0;
                 $perDaySessionPages[$day] += $sessionPages;
                 $sessionPagesCompleted += $sessionPages;
-                if ($pid !== null && isset($paths[$pid])) {
+                $eShares = $sharesByEntry[(int) $e->id] ?? null;
+                if ($eShares) {
+                    // Split to member tasks; entry total already counted once above.
+                    foreach ($eShares as $sr) {
+                        $spid = $shareTaskProject[(int) $sr->task_id] ?? ($taskProjectOf[(int) $sr->task_id] ?? null);
+                        if ($spid !== null && isset($paths[$spid])) {
+                            $touch($spid);
+                            $acc[$spid]['session_pages_in_range'] += max(0.0, (float) ($sr->pages ?? 0));
+                            $acc[$spid]['session_minutes_in_range'] += (int) ($sr->seconds ?? 0);
+                        }
+                    }
+                } elseif ($pid !== null && isset($paths[$pid])) {
                     $touch($pid);
                     $acc[$pid]['session_pages_in_range'] += $sessionPages;
                     $acc[$pid]['session_minutes_in_range'] += $seconds;

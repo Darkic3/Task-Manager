@@ -30,11 +30,14 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\TimeEntry::observe(\App\Observers\GoalCacheObserver::class);
         \App\Models\DayLog::observe(\App\Observers\GoalCacheObserver::class);
         \App\Models\Task::observe(\App\Observers\GoalCacheObserver::class);
+        \App\Models\TimeEntryTaskShare::observe(\App\Observers\GoalCacheObserver::class);
+        \App\Models\PlanItemTask::observe(\App\Observers\GoalCacheObserver::class);
 
         // Real-rate stats (R4): O(1) incremental append on completion,
         // stale-marking on reopen/volume/entry edits. Sync inline, no queue.
         \App\Models\Task::observe(\App\Observers\ProjectRateStatsObserver::class);
         \App\Models\TimeEntry::observe(\App\Observers\ProjectRateStatsObserver::class);
+        \App\Models\TimeEntryTaskShare::observe(\App\Observers\ProjectRateStatsObserver::class);
 
         // Safety guard: destructive DB commands (fresh/refresh/wipe/reset)
         // are REFUSED when the resolved database is the main dev database

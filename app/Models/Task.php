@@ -384,21 +384,31 @@ class Task extends Model
 
     public function actualStudyPages(): float
     {
-        $total = (float) TimeEntry::whereIn('task_id', $this->studySubtreeIds())
+        $ids = $this->studySubtreeIds();
+        $direct = (float) TimeEntry::whereIn('task_id', $ids)
             ->where('status', TimeEntry::STATUS_STOPPED)
             ->where('is_study', true)
             ->whereNotNull('pages_read')
             ->sum('pages_read');
+        $shared = (float) \App\Models\TimeEntryTaskShare::whereIn('task_id', $ids)
+            ->where('user_id', $this->user_id)
+            ->sum('pages');
 
-        return round(max(0.0, $total), 1);
+        return round(max(0.0, $direct + $shared), 1);
     }
 
     public function actualStudySeconds(): int
     {
-        return (int) TimeEntry::whereIn('task_id', $this->studySubtreeIds())
+        $ids = $this->studySubtreeIds();
+        $direct = (int) TimeEntry::whereIn('task_id', $ids)
             ->where('status', TimeEntry::STATUS_STOPPED)
             ->where('is_study', true)
             ->sum('duration_seconds');
+        $shared = (int) \App\Models\TimeEntryTaskShare::whereIn('task_id', $ids)
+            ->where('user_id', $this->user_id)
+            ->sum('seconds');
+
+        return $direct + $shared;
     }
 
     public function subtreePlannedPages(): ?float

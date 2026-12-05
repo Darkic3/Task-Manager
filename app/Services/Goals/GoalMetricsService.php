@@ -347,6 +347,24 @@ final class GoalMetricsService
         $entries = $q->with('planItem:id,day_zone_id')
             ->get(['id', 'task_id', 'project_id', 'plan_item_id', 'started_at', 'duration_seconds', 'is_study', 'pages_read', 'activity_type', 'block_override']);
 
+        // K3: shares for in-window entries (1 query, fixed). Totals stay
+        // entry-level; shares only split attribution to tasks/projects.
+        $sharesByEntry = collect();
+        $shareTaskProject = [];
+        if ($projectIds !== null) {
+            $entryIds = $entries->pluck('id')->all();
+            if ($entryIds !== []) {
+                $shareRows = \App\Models\TimeEntryTaskShare::where('user_id', $user->id)
+                    ->whereIn('time_entry_id', $entryIds)
+                    ->with(['task:id,project_id'])
+                    ->get(['id', 'task_id', 'seconds', 'pages', 'time_entry_id']);
+                $sharesByEntry = $shareRows->groupBy('time_entry_id');
+                foreach ($shareRows as $sr) {
+                    $shareTaskProject[(int) $sr->task_id] = $sr->task?->project_id !== null ? (int) $sr->task->project_id : null;
+                }
+            }
+        }
+
         // In-range study records only (extended part is for moving avg).
         $inRange = [];
         $extMinutesByDay = [];
@@ -413,15 +431,59 @@ final class GoalMetricsService
             if ($zid !== null) {
                 $byZone[$zid] = ($byZone[$zid] ?? 0) + $m;
             }
-            $epid = $e->project_id !== null
-                ? (int) $e->project_id
-                : ($e->task_id !== null ? ($taskProjectOf[(int) $e->task_id] ?? null) : null);
-            if (($tk = $topKeyOf($epid)) !== null) {
-                $touchProject($tk);
-                $byProject[$tk]['minutes'] += $m;
-                $byProject[$tk]['pages'] = round($byProject[$tk]['pages'] + $pg, 1);
+            // K3: entries with shares split attribution across member tasks.
+            // Totals above stay entry-level (counted once); only by_project is split.
+            $eShares = $sharesByEntry->get($e->id, collect());
+            $inScopeShares = $eShares->filter(fn ($s) => ($tk = $topKeyOf($shareTaskProject[(int) $s->task_id] ?? $taskProjectOf[(int) $s->task_id] ?? null)) !== null)->values();
+            if ($inScopeShares->isNotEmpty()) {
+                $entrySecs = max(1, $sec);
+                $accM = 0;
+                $accP = 0.0;
+                $projSecs = [];
+                foreach ($inScopeShares as $i => $s) {
+                    $tid = (int) $s->task_id;
+                    $tk = $topKeyOf($shareTaskProject[$tid] ?? $taskProjectOf[$tid] ?? null);
+                    $last = $i === $inScopeShares->count() - 1;
+                    $sSec = $last ? $entrySecs - array_sum($projSecs) : (int) round($entrySecs * ((int) $s->seconds / max(1, (int) $eShares->sum('seconds'))));
+                    $projSecs[] = max(0, $sSec);
+                    $sMin = $last ? $m - $accM : (int) floor($m * (max(0, $sSec) / $entrySecs));
+                    $accM += $sMin;
+                    $sPg = $last ? round($pg - $accP, 1) : round($pg * (max(0, $sSec) / $entrySecs), 1);
+                    $accP = round($accP + $sPg, 1);
+                    $touchProject($tk);
+                    $byProject[$tk]['minutes'] += $sMin;
+                    $byProject[$tk]['pages'] = round($byProject[$tk]['pages'] + max(0.0, $sPg), 1);
+                }
                 if ($isBlock) {
-                    $byProject[$tk]['blocks']++;
+                    // One block per entry: attribute to the majority-seconds project.
+                    $majTk = null;
+                    $majSecs = -1;
+                    $seen = [];
+                    foreach ($inScopeShares as $s) {
+                        $tid = (int) $s->task_id;
+                        $tk = $topKeyOf($shareTaskProject[$tid] ?? $taskProjectOf[$tid] ?? null);
+                        $seen[$tk] = ($seen[$tk] ?? 0) + (int) $s->seconds;
+                        if ($seen[$tk] > $majSecs) {
+                            $majSecs = $seen[$tk];
+                            $majTk = $tk;
+                        }
+                    }
+                    if ($majTk !== null) {
+                        $touchProject($majTk);
+                        $byProject[$majTk]['blocks']++;
+                    }
+                }
+            } else {
+                $epid = $e->project_id !== null
+                    ? (int) $e->project_id
+                    : ($e->task_id !== null ? ($taskProjectOf[(int) $e->task_id] ?? null) : null);
+                if (($tk = $topKeyOf($epid)) !== null) {
+                    $touchProject($tk);
+                    $byProject[$tk]['minutes'] += $m;
+                    $byProject[$tk]['pages'] = round($byProject[$tk]['pages'] + $pg, 1);
+                    if ($isBlock) {
+                        $byProject[$tk]['blocks']++;
+                    }
                 }
             }
             $at = $e->started_at instanceof Carbon ? $e->started_at->toIso8601String() : (string) $e->started_at;

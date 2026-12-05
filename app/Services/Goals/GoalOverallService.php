@@ -83,6 +83,25 @@ final class GoalOverallService
         // Batch profiles (1 query) — manual rates only, no history branch.
         $resolved = ProjectMeasureResolver::forTasks($leaves);
 
+        // K3: bundle member states for proportional non-reading credit
+        // (done = full like S1 parts, partial = done_quantity/planned).
+        $memberFrac = [];
+        if ($leaves->isNotEmpty()) {
+            $mrows = \App\Models\PlanItemTask::where('user_id', $user->id)
+                ->whereIn('task_id', $leaves->pluck('id')->all())
+                ->get(['task_id', 'status', 'done_quantity', 'planned_quantity']);
+            foreach ($mrows as $mr) {
+                $tid = (int) $mr->task_id;
+                $f = 0.0;
+                if ($mr->status === 'done') {
+                    $f = 1.0;
+                } elseif ($mr->status === 'partial' && $mr->planned_quantity !== null && (float) $mr->planned_quantity > 0) {
+                    $f = min(1.0, max(0.0, (float) ($mr->done_quantity ?? 0) / (float) $mr->planned_quantity));
+                }
+                $memberFrac[$tid] = max($memberFrac[$tid] ?? 0.0, $f);
+            }
+        }
+
         // Done pages per task (1 group-by query) for proportional reading shares.
         $donePages = TimeEntry::where('user_id', $user->id)
             ->whereIn('task_id', $leaves->pluck('id')->all())
@@ -92,6 +111,17 @@ final class GoalOverallService
             ->selectRaw('task_id, COALESCE(SUM(pages_read),0) as p')
             ->groupBy('task_id')
             ->pluck('p', 'task_id');
+
+        // K3: bundle shares add done pages for member leaves (entries carry
+        // task_id=null so they are absent above: no double count).
+        $sharePages = \App\Models\TimeEntryTaskShare::where('user_id', $user->id)
+            ->whereIn('task_id', $leaves->pluck('id')->all())
+            ->selectRaw('task_id, COALESCE(SUM(pages),0) as p')
+            ->groupBy('task_id')
+            ->pluck('p', 'task_id');
+        foreach ($sharePages as $tid => $p) {
+            $donePages[$tid] = (float) ($donePages->get($tid, 0)) + (float) $p;
+        }
 
         $weights = [];
         $statuses = [];
@@ -114,7 +144,7 @@ final class GoalOverallService
                 $done = max(0.0, (float) ($donePages->get($t->id, 0)));
                 $fraction = $planned > 0 ? min(1.0, $done / $planned) : ($t->status === 'completed' ? 1.0 : 0.0);
             } else {
-                $fraction = $t->status === 'completed' ? 1.0 : 0.0;
+                $fraction = $t->status === 'completed' ? 1.0 : ($memberFrac[(int) $t->id] ?? 0.0);
             }
             $doneWeight += $w * $fraction;
         }

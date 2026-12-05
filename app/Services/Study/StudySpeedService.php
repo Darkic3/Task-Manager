@@ -185,7 +185,8 @@ final class StudySpeedService
 
     /**
      * Fetch candidate entries grouped by task_id (or single group for user level).
-     * One query per call; forProjects() calls it once.
+     * K3: single source (direct + bundle shares), one sample per share-holding
+     * member. Fixed query count via StudySampleSource.
      *
      * @return Collection<int, array>
      */
@@ -195,44 +196,94 @@ final class StudySpeedService
         $minSeconds = (int) config('study.min_seconds', 60);
         $since = Carbon::now()->subDays($windowDays);
 
-        $q = TimeEntry::where('user_id', $userId)
-            ->where('status', TimeEntry::STATUS_STOPPED)
-            ->where('is_study', true)
-            ->whereNotNull('pages_read')
-            ->where('pages_read', '>', 0)
-            ->where('duration_seconds', '>=', $minSeconds)
-            ->where('started_at', '>=', $since);
-        if (! $allUser) {
-            if ($taskIds === []) {
-                return collect();
-            }
-            $q->whereIn('task_id', $taskIds);
+        $user = User::find($userId);
+        if (! $user) {
+            return collect();
         }
-        if ($activityType !== null) {
-            if ($activityType === 'reading') {
-                // Legacy rows have NULL activity_type → treated as reading.
-                $q->where(fn ($w) => $w->where('activity_type', 'reading')->orWhereNull('activity_type'));
-            } else {
-                $q->where('activity_type', $activityType);
-            }
+        if (! $allUser && $taskIds === []) {
+            return collect();
         }
 
-        $rows = $q->orderByDesc('started_at')
-            ->get(['task_id', 'pages_read', 'duration_seconds', 'started_at', 'activity_type']);
+        $rows = $allUser
+            ? self::fetchAllUser($user, $since, $activityType, $minSeconds)
+            : StudySampleSource::forTasks($user, array_map('intval', $taskIds), $since, null);
 
         $grouped = collect();
         foreach ($rows as $r) {
-            $key = $allUser ? 0 : (int) $r->task_id;
+            if (! $r['is_study'] || $r['pages'] <= 0 || $r['seconds'] < $minSeconds) {
+                continue;
+            }
+            if ($activityType !== null) {
+                if ($activityType === 'reading') {
+                    if (! ($r['activity_type'] === 'reading' || $r['activity_type'] === null)) {
+                        continue;
+                    }
+                } elseif ($r['activity_type'] !== $activityType) {
+                    continue;
+                }
+            }
+            $key = $allUser ? 0 : (int) $r['task_id'];
             $list = $grouped->get($key, []);
             $list[] = [
-                'pages' => (float) $r->pages_read,
-                'seconds' => (int) $r->duration_seconds,
-                'started_at' => $r->started_at instanceof Carbon ? $r->started_at->copy() : Carbon::parse($r->started_at),
+                'pages' => (float) $r['pages'],
+                'seconds' => (int) $r['seconds'],
+                'started_at' => $r['started_at'] instanceof Carbon ? $r['started_at']->copy() : Carbon::parse($r['started_at']),
             ];
             $grouped->put($key, $list);
         }
 
         return $grouped;
+    }
+
+    /**
+     * Whole-user level: direct is_study rows + bundle shares (fixed queries).
+     *
+     * @return Collection<int, array>
+     */
+    private static function fetchAllUser(User $user, Carbon $since, ?string $activityType, int $minSeconds): Collection
+    {
+        $uid = (int) $user->id;
+        $direct = TimeEntry::where('user_id', $uid)
+            ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('is_study', true)
+            ->whereNotNull('pages_read')
+            ->where('pages_read', '>', 0)
+            ->where('duration_seconds', '>=', $minSeconds)
+            ->where('started_at', '>=', $since)
+            ->get(['id', 'task_id', 'duration_seconds', 'pages_read', 'started_at', 'activity_type', 'is_study']);
+        $out = collect();
+        foreach ($direct as $e) {
+            $out->push([
+                'task_id' => $e->task_id !== null ? (int) $e->task_id : 0,
+                'seconds' => (int) ($e->duration_seconds ?? 0),
+                'pages' => max(0.0, (float) $e->pages_read),
+                'started_at' => $e->started_at instanceof Carbon ? $e->started_at->copy() : Carbon::parse($e->started_at),
+                'activity_type' => $e->activity_type,
+                'entry_id' => (int) $e->id,
+                'is_study' => true,
+            ]);
+        }
+        $shares = \App\Models\TimeEntryTaskShare::where('user_id', $uid)
+            ->whereHas('entry', fn ($q) => $q->where('status', TimeEntry::STATUS_STOPPED)
+                ->where('is_study', true)->where('started_at', '>=', $since))
+            ->with(['entry:id,started_at,activity_type,duration_seconds'])
+            ->get(['id', 'task_id', 'seconds', 'pages', 'time_entry_id']);
+        foreach ($shares as $s) {
+            if (! $s->entry || (int) ($s->seconds ?? 0) < $minSeconds || (float) ($s->pages ?? 0) <= 0) {
+                continue;
+            }
+            $out->push([
+                'task_id' => (int) $s->task_id,
+                'seconds' => (int) $s->seconds,
+                'pages' => max(0.0, (float) $s->pages),
+                'started_at' => $s->entry->started_at instanceof Carbon ? $s->entry->started_at->copy() : Carbon::parse($s->entry->started_at),
+                'activity_type' => $s->entry->activity_type,
+                'entry_id' => (int) $s->time_entry_id,
+                'is_study' => true,
+            ]);
+        }
+
+        return $out;
     }
 
     /**

@@ -183,6 +183,23 @@ final class ProjectRateStatsService
             ->get()
             ->keyBy('task_id');
 
+        // K3: bundle shares merged per task (bundle entries carry task_id=null).
+        $shareRows = \App\Models\TimeEntryTaskShare::where('user_id', $root->user_id)
+            ->whereIn('task_id', $leaves->pluck('id')->all())
+            ->selectRaw('task_id, COALESCE(SUM(seconds),0) as s, COALESCE(SUM(pages),0) as p')
+            ->groupBy('task_id')
+            ->get()
+            ->keyBy('task_id');
+        foreach ($shareRows as $tid => $sr) {
+            if (isset($rows[$tid])) {
+                $rows[$tid]->s = (int) $rows[$tid]->s + (int) $sr->s;
+                $rows[$tid]->p = (float) $rows[$tid]->p + (float) $sr->p;
+                $rows[$tid]->c = (int) $rows[$tid]->c + 1;
+            } else {
+                $rows[$tid] = (object) ['task_id' => $tid, 'c' => 1, 's' => (int) $sr->s, 'p' => (float) $sr->p];
+            }
+        }
+
         $byId = $leaves->keyBy('id');
         $samples = [];
         foreach ($rows as $taskId => $row) {

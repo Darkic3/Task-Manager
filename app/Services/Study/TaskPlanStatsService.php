@@ -104,7 +104,7 @@ final class TaskPlanStatsService
             ->orderBy('date')->orderBy('id')
             ->get(['id', 'task_id', 'date', 'expected_quantity', 'decision_status']);
 
-        // 1 query: done pages per task (study time entries in subtrees).
+        // 1 query: done pages per task (direct study entries in subtrees).
         $doneRows = \App\Models\TimeEntry::where('user_id', $user->id)
             ->whereIn('task_id', $allSubIds)
             ->where('status', \App\Models\TimeEntry::STATUS_STOPPED)
@@ -114,10 +114,32 @@ final class TaskPlanStatsService
             ->groupBy('task_id')
             ->get();
 
+        // 1 query: done pages from bundle shares (same subtrees, never double-counted:
+        // bundle entries carry task_id=null so they are absent above).
+        $shareRows = \App\Models\TimeEntryTaskShare::where('user_id', $user->id)
+            ->whereIn('task_id', $allSubIds)
+            ->selectRaw('task_id, SUM(pages) as s')
+            ->groupBy('task_id')
+            ->get();
+
         $doneByTask = [];
         foreach ($doneRows as $r) {
             $doneByTask[(int) $r->task_id] = (float) $r->s;
         }
+        foreach ($shareRows as $r) {
+            $doneByTask[(int) $r->task_id] = ($doneByTask[(int) $r->task_id] ?? 0.0) + (float) $r->s;
+        }
+
+        // 1 query: bundle members scheduled (unit=page, bundle not cancelled/backlog).
+        // Bundles carry task_id=null so they never appear in $schedRows: no double count.
+        $bundleRows = \App\Models\PlanItemTask::where('user_id', $user->id)
+            ->whereIn('task_id', $allSubIds)
+            ->whereNotNull('planned_quantity')
+            ->where('quantity_unit', 'page')
+            ->whereHas('item', fn ($q) => $q->where('user_id', $user->id)
+                ->where('is_bundle', true)
+                ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG]))
+            ->get(['task_id', 'planned_quantity']);
 
         $schedByTask = [];
         $partsByRoot = [];
@@ -127,6 +149,10 @@ final class TaskPlanStatsService
         foreach ($schedRows as $pi) {
             $tid = (int) $pi->task_id;
             $schedByTask[$tid] = ($schedByTask[$tid] ?? 0.0) + (float) $pi->expected_quantity;
+        }
+        foreach ($bundleRows as $bm) {
+            $tid = (int) $bm->task_id;
+            $schedByTask[$tid] = ($schedByTask[$tid] ?? 0.0) + (float) $bm->planned_quantity;
         }
         // Parts lists per root: items whose task_id is in that root's subtree.
         $schedByRootItem = [];

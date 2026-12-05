@@ -101,9 +101,19 @@
                 @php
                     $bDenom = isset($goalShares) ? (float) ($goalShares['denoms']['minutes'] ?? 0) : 0;
                     $bPct = ($bDenom > 0 && $item->expected_minutes) ? round((float) $item->expected_minutes / $bDenom * 100, 1) : null;
+                    $bTot = isset($goalShares) ? (float) ($goalShares['overall_total'] ?? 0) : 0;
+                    $bWsum = 0.0;
+                    foreach (($goalShares['weights'] ?? []) as $wtid => $w) {
+                        if ($bMembers->contains(fn ($m) => (int) $m->task_id === (int) $wtid)) $bWsum += (float) $w;
+                    }
+                    $bTotPct = $bTot > 0 && $bWsum > 0 ? round($bWsum / $bTot * 100, 1) : null;
+                    $bBold = $bTotal > 0 && $bDone === $bTotal;
                 @endphp
                 @if($bPct !== null)
-                    <span class="pw-chip" data-share-week>{{ __(':n٪ از هدف هفته', ['n' => app_num(rtrim(rtrim(number_format($bPct, 1, '.', ''), '0'), '.'))]) }}</span>
+                    <span class="pw-chip" data-share-week style="{{ $bBold ? 'font-weight:800;border-color:#059669;color:#047857;' : '' }}">{{ __(':n٪ از هدف هفته', ['n' => app_num(rtrim(rtrim(number_format($bPct, 1, '.', ''), '0'), '.'))]) }}</span>
+                @endif
+                @if($bTotPct !== null)
+                    <span class="pw-chip" data-share-total style="{{ $bBold ? 'font-weight:800;border-color:#059669;color:#047857;' : '' }}">{{ __(':n٪ از کل هدف', ['n' => app_num(rtrim(rtrim(number_format($bTotPct, 1, '.', ''), '0'), '.'))]) }}</span>
                 @endif
             @else
                 @include('plans._share-chips', ['item' => $item])

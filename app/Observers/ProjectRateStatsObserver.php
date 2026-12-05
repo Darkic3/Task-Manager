@@ -23,6 +23,8 @@ class ProjectRateStatsObserver
             $this->taskUpdated($model);
         } elseif ($model instanceof TimeEntry) {
             $this->touchEntry($model);
+        } elseif ($model instanceof \App\Models\TimeEntryTaskShare) {
+            $this->touchShare($model);
         }
     }
 
@@ -30,6 +32,8 @@ class ProjectRateStatsObserver
     {
         if ($model instanceof TimeEntry) {
             $this->touchEntry($model);
+        } elseif ($model instanceof \App\Models\TimeEntryTaskShare) {
+            $this->touchShare($model);
         }
     }
 
@@ -37,6 +41,8 @@ class ProjectRateStatsObserver
     {
         if ($model instanceof TimeEntry) {
             $this->touchEntry($model);
+        } elseif ($model instanceof \App\Models\TimeEntryTaskShare) {
+            $this->touchShare($model);
         }
     }
 
@@ -60,6 +66,18 @@ class ProjectRateStatsObserver
     private function touchEntry(TimeEntry $entry): void
     {
         $taskId = (int) ($entry->getAttribute('task_id') ?? 0);
+        if ($taskId <= 0) {
+            return;
+        }
+        $task = Task::find($taskId, ['id', 'user_id', 'project_id', 'status']);
+        if ($task && $task->status === 'completed') {
+            ProjectRateStatsService::markStaleForTask($task);
+        }
+    }
+
+    private function touchShare(\App\Models\TimeEntryTaskShare $share): void
+    {
+        $taskId = (int) ($share->getAttribute('task_id') ?? 0);
         if ($taskId <= 0) {
             return;
         }
