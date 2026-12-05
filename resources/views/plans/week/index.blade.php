@@ -6,8 +6,10 @@
 
 @push('styles')
 <style>
-.main-content { padding: 18px 20px 60px; background: #f8fafc; min-height: 100vh; }
+.main-content { padding: 18px 20px 60px; background: #f8fafc; min-height: 100vh; max-width: 100%; overflow-x: clip; box-sizing: border-box; }
 @media(max-width:720px){ .main-content{ padding: 12px 12px 96px; } }
+/* Kill page-level horizontal scroll on this page (board fits, nothing should push main wider) */
+main { overflow-x: clip !important; }
 
 /* ── Hero ── */
 .pe-hero {
@@ -113,25 +115,31 @@
 
 /* ── Board ── */
 .pw-board {
-    display: grid; grid-template-columns: repeat(7, minmax(230px, 1fr)); gap: 10px;
-    overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;
+    width: 100%; max-width: 100%; overflow-x: visible; padding-bottom: 10px;
 }
-/* Tablet: flowing grid instead of a squeezed 7-column strip */
-@media (min-width: 721px) and (max-width: 1199px) {
-    .pw-board { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); overflow-x: visible; scroll-snap-type: none; }
+/* Very wide screens: classic 7-day strip, still fitting (no page scroll) */
+@media (min-width: 1700px) {
+    .pw-board { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 @media (max-width: 1199px) {
     .pw-day { scroll-margin-top: 8px; }
 }
 .pw-day {
     background: white; border: 1px solid #e2e8f0; border-radius: 14px;
-    min-width: 230px; scroll-snap-align: start;
+    min-width: 0; max-width: 100%;
     display: flex; flex-direction: column; max-height: 70vh;
 }
 .pw-day.is-today { border-color: #059669; box-shadow: 0 0 0 2px rgba(5,150,105,.25); }
+/* Page-level containment: flex row (.content) must be allowed to shrink,
+   otherwise any wide child pushes the whole page wider, footer drifts
+   to one side and a horizontal scrollbar appears. */
+.content { min-width: 0 !important; }
+main { overflow-x: clip !important; min-width: 0; }
+footer { max-width: 100%; overflow-x: clip; }
 .pw-day-head {
     padding: 10px 12px; border-bottom: 1px solid #f1f5f9;
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
     position: sticky; top: 0; background: white; border-radius: 14px 14px 0 0; z-index: 1;
 }
 .pw-day.is-today .pw-day-head { background: #ecfdf5; }
@@ -147,8 +155,10 @@
     font-size: 10px; font-weight: 800; color: #047857; background: #d1fae5;
     border-radius: 20px; padding: 2px 10px; white-space: nowrap;
 }
-.pw-day-body { padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.pw-day-body { padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pw-day-body::-webkit-scrollbar { width: 6px; }
+.pw-day-foot { padding: 8px; border-top: 1px solid #f8fafc; display: flex; gap: 6px; min-width: 0; }
+.pw-item, .pw-item-main { min-width: 0; }
 .pw-day-body::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 3px; }
 .pw-group-lbl {
     display: flex; align-items: center; gap: 6px;
@@ -161,13 +171,13 @@
     border-radius: 9px; padding: 3px; transition: background .12s, outline .12s;
 }
 .pw-drop.drag-over { background: #ecfdf5; outline: 2px dashed #059669; outline-offset: -2px; }
-.pw-day-foot { padding: 8px; border-top: 1px solid #f8fafc; display: flex; gap: 6px; }
 .pw-add-btn {
-    flex: 1; border: 1px dashed #cbd5e1; background: transparent; border-radius: 8px;
+    flex: 1; min-width: 0; border: 1px dashed #cbd5e1; background: transparent; border-radius: 8px;
     font-size: 11.5px; font-weight: 700; color: #64748b; padding: 6px 4px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    min-height: 36px;
+    min-height: 36px; overflow: hidden; white-space: nowrap;
 }
+.pw-add-btn i { flex-shrink: 0; }
 .pw-add-btn:hover { border-color: #059669; color: #059669; background: #ecfdf5; }
 @media(max-width:720px){
     .pw-day-foot{ padding: 10px; }
@@ -675,7 +685,6 @@
         </div>
         </div>
     </div>
-</div>
 
 {{-- ── History modal ── --}}
 <div class="pw-modal-backdrop" id="pwHistoryModal" hidden>
