@@ -255,6 +255,8 @@
         </div>
     @endif
 
+    @include('projects._quality-bar', ['project' => $project])
+
     @if($hasKids)
         <hr class="pj-divider">
         <h2 class="pj-h">

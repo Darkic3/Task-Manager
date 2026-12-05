@@ -620,6 +620,9 @@
                     </div>
                 </div>
 
+                {{-- Scale and speed --}}
+                @include('projects._measure-fields', ['project' => null, 'parent' => $parent ?? null])
+
                 {{-- Status --}}
                 <div class="cu-section">
                     <div class="cu-section-header">

@@ -129,6 +129,24 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="volume" class="form-label">{{ __('Volume') }}</label>
+                        <div class="input-icon">
+                            <i class="bi bi-box"></i>
+                            <input type="number"
+                                   name="volume"
+                                   id="volume"
+                                   class="form-control {{ $errors->has('volume') ? 'is-invalid' : '' }}"
+                                   value="{{ old('volume') }}"
+                                   min="0"
+                                   max="10000000"
+                                   step="0.01">
+                        </div>
+                        @error('volume')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="form-group">
                         <label class="form-label">{{ __('Priority') }} *</label>
                         <div class="priority-options">
                             <div class="priority-option">

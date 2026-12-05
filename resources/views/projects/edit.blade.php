@@ -226,7 +226,68 @@
             </div>
         </div>
 
+        @php
+            $mkKinds = config('measures.kinds', []);
+            $mkCur = old('measure_kind', $project->measure_kind ?? '');
+            $mkInherited = null;
+            try {
+                if ($project->parent_id) {
+                    $mkAnchor = \App\Models\Project::where('user_id', auth()->id())->find($project->parent_id);
+                    $mkInherited = $mkAnchor ? \App\Services\Measure\ProjectMeasureResolver::forProject($mkAnchor) : null;
+                }
+            } catch (\Throwable $e) { $mkInherited = null; }
+        @endphp
+        <div class="pe-grid" style="margin-top:14px;">
+            <div class="pe-field">
+                <label for="measure_kind">{{ __('Measure type') }}</label>
+                <select name="measure_kind" id="measure_kind" class="pe-input {{ $errors->has('measure_kind') ? 'is-invalid' : '' }}">
+                    <option value="">{{ __('No scale (inherit)') }}</option>
+                    @foreach($mkKinds as $k => $m)
+                        <option value="{{ $k }}" {{ (string) $mkCur === (string) $k ? 'selected' : '' }}>{{ $m['label_fa'] ?? $k }} ({{ $k }})</option>
+                    @endforeach
+                </select>
+                @error('measure_kind')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                @if($mkInherited && empty($mkCur))
+                    <div class="te-hint">{{ __('Inherited from parent') }}: {{ $mkInherited['kind'] }} / {{ $mkInherited['unit_label'] }}</div>
+                @endif
+            </div>
+            <div class="pe-field">
+                <label for="measure_unit_label">{{ __('Unit label override (optional)') }}</label>
+                <input type="text" name="measure_unit_label" id="measure_unit_label" class="pe-input {{ $errors->has('measure_unit_label') ? 'is-invalid' : '' }}" value="{{ old('measure_unit_label', $project->measure_unit_label) }}" maxlength="30">
+                @error('measure_unit_label')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="pe-field">
+                <label for="rate_per_hour">{{ __('Rate (units per hour)') }}</label>
+                <input type="number" name="rate_per_hour" id="rate_per_hour" class="pe-input {{ $errors->has('rate_per_hour') ? 'is-invalid' : '' }}" value="{{ old('rate_per_hour', $project->rate_per_hour) }}" step="0.01" min="0.01" max="100000" placeholder="{{ __('How many :unit do you do per hour?', ['unit' => 'واحد']) }}">
+                <div class="te-hint"><label style="font-weight:400;"><input type="checkbox" id="rate_unknown" {{ old('rate_per_hour', $project->rate_per_hour ?? null) === null && !empty($mkCur) ? 'checked' : '' }}> {{ __("I don't know yet") }} ({{ __('Incomplete') }})</label></div>
+                @error('rate_per_hour')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="pe-field">
+                <label for="minutes_per_unit">{{ __('Minutes per occurrence') }}</label>
+                <input type="number" name="minutes_per_unit" id="minutes_per_unit" class="pe-input {{ $errors->has('minutes_per_unit') ? 'is-invalid' : '' }}" value="{{ old('minutes_per_unit', $project->minutes_per_unit) }}" step="0.01" min="0.01" max="100000" placeholder="{{ __('How many minutes per occurrence?') }}">
+                @error('minutes_per_unit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="pe-field">
+                <label for="total_volume">{{ __('Total volume (optional)') }}</label>
+                <input type="number" name="total_volume" id="total_volume" class="pe-input {{ $errors->has('total_volume') ? 'is-invalid' : '' }}" value="{{ old('total_volume', $project->total_volume) }}" step="0.01" min="0" max="10000000">
+                @error('total_volume')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+        </div>
+        <script>
+        (function () {
+            var sel = document.getElementById('measure_kind');
+            var rate = document.getElementById('rate_per_hour');
+            var unk = document.getElementById('rate_unknown');
+            if (!sel) return;
+            function sync() { if (unk && rate) { if (unk.checked) { rate.value = ''; rate.disabled = true; } else { rate.disabled = false; } } }
+            sel.addEventListener('change', sync);
+            if (unk) unk.addEventListener('change', sync);
+            sync();
+        })();
+        </script>
+
         {{-- Action bar --}}
+        @include('projects._quality-bar', ['project' => $project])
         <div class="pe-actions-bar">
             <a href="{{ $backUrl ?? route('projects.show', $project) }}" class="pe-cancel">{{ __('Cancel') }}</a>
             <button type="submit" class="pe-save">

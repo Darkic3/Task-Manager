@@ -162,6 +162,10 @@
         $estM = old('est_minutes', $estM);
         $wEffNow = $task->effectiveWeight();
         $wFmtNow = rtrim(rtrim(number_format($wEffNow, 2), '0'), '.');
+        $teMeasure = null;
+        try { $teMeasure = \App\Services\Measure\ProjectMeasureResolver::forTask($task); } catch (\Throwable $e) { $teMeasure = null; }
+        $teUnit = $teMeasure['unit_label'] ?? null;
+        $teIsReading = ($teMeasure['kind'] ?? null) === 'reading';
     @endphp
 
     <form action="{{ route('tasks.update', $task->id) }}" method="POST" id="editTaskForm"
@@ -282,13 +286,22 @@
                     </div>
                 </div>
                 <div class="te-field">
-                    <label for="planned_pages">{{ __('Planned pages (study target)') }}</label>
+                    <label for="planned_pages">{{ $teIsReading && $teUnit ? __('Volume (:unit)', ['unit' => $teUnit]) : __('Planned pages (study target)') }}</label>
                     <input type="number" name="planned_pages" id="planned_pages"
                            class="te-input {{ $errors->has('planned_pages') ? 'is-invalid' : '' }}"
                            value="{{ old('planned_pages', $task->planned_pages) }}" min="0" max="9999" step="0.5">
                     @error('planned_pages')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="te-hint">{{ __('Study target. Actual pages come from study sessions; this value is never overwritten.') }}</div>
                 </div>
+                @if(!$teIsReading)
+                <div class="te-field">
+                    <label for="volume">{{ $teUnit ? __('Volume (:unit)', ['unit' => $teUnit]) : __('Volume') }}</label>
+                    <input type="number" name="volume" id="volume"
+                           class="te-input {{ $errors->has('volume') ? 'is-invalid' : '' }}"
+                           value="{{ old('volume', $task->volume) }}" min="0" max="10000000" step="0.01">
+                    @error('volume')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                @endif
                 <div class="te-field">
                     <label>{{ __('Auto weight') }}</label>
                     <div class="form-check" style="padding-top:6px;">

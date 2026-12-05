@@ -26,6 +26,13 @@ class Project extends Model
         'daily_goal_value',
         'daily_goal_unit',
         'metadata',
+        'measure_kind',
+        'measure_unit_label',
+        'rate_per_hour',
+        'minutes_per_unit',
+        'total_volume',
+        'rate_source',
+        'rate_updated_at',
     ];
 
     protected $dates = [
@@ -38,6 +45,10 @@ class Project extends Model
         'end_date' => 'date',
         'daily_goal_value' => 'integer',
         'metadata' => 'array',
+        'rate_per_hour' => 'decimal:2',
+        'minutes_per_unit' => 'decimal:2',
+        'total_volume' => 'decimal:2',
+        'rate_updated_at' => 'datetime',
     ];
 
     /**

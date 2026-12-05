@@ -138,6 +138,20 @@ class TaskController extends Controller
         }
 
         $allTasks = collect($tasks)->flatten();
+        $withoutVolume = (bool) request()->boolean('without_volume');
+        if ($withoutVolume && $allTasks->isNotEmpty()) {
+            $resolvedMap = \App\Services\Measure\ProjectMeasureResolver::forTasks($allTasks);
+            $hasVolume = function ($t) use ($resolvedMap) {
+                $kind = $resolvedMap[(int) $t->id]['kind'] ?? null;
+                if ($kind === 'reading') {
+                    return $t->planned_pages !== null;
+                }
+
+                return $t->volume !== null;
+            };
+            $tasks = collect($tasks)->map(fn ($group) => collect($group)->reject($hasVolume)->values())->all();
+            $allTasks = collect($tasks)->flatten();
+        }
         $taskRoots = $allTasks->filter(fn ($t) => $t->parent_id === null)->values();
 
         // Only show projects whose tasks are actually loaded (exclude completed & closed
@@ -220,7 +234,7 @@ class TaskController extends Controller
         };
         $flatten($projectRoots);
 
-        return compact('tasks', 'taskRoots', 'projects', 'project', 'projectRoots', 'projectChildren', 'projectAggregates', 'projectDescendants', 'projectOptions');
+        return compact('tasks', 'taskRoots', 'projects', 'project', 'projectRoots', 'projectChildren', 'projectAggregates', 'projectDescendants', 'projectOptions', 'withoutVolume');
     }
 
     public function create()
@@ -251,11 +265,14 @@ class TaskController extends Controller
             'parent_id' => 'nullable|integer|exists:tasks,id',
             'weight' => 'nullable|numeric|min:0|max:99',
             'planned_pages' => 'nullable|numeric|min:0|max:9999',
+            'volume' => 'nullable|numeric|min:0|max:10000000',
             'auto_weight' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0',
         ]);
 
         $this->resolveParent($request->input('parent_id'), $request->input('project_id'), Auth::id());
+
+        $data = $this->normalizeVolume($data);
 
         $data['estimated_hours'] = Task::combineEstimate($data['est_hours'] ?? null, $data['est_minutes'] ?? null, $data['estimated_hours'] ?? null);
         unset($data['est_hours'], $data['est_minutes']);
@@ -433,12 +450,15 @@ class TaskController extends Controller
             'parent_id' => 'nullable|integer|exists:tasks,id',
             'weight' => 'nullable|numeric|min:0|max:99',
             'planned_pages' => 'nullable|numeric|min:0|max:9999',
+            'volume' => 'nullable|numeric|min:0|max:10000000',
             'auto_weight' => 'nullable|boolean',
             'sort_order' => 'nullable|integer|min:0',
         ]);
 
         $targetProjectId = array_key_exists('project_id', $data) ? $data['project_id'] : $task->project_id;
         $this->resolveParent($request->input('parent_id'), $targetProjectId, Auth::id(), $task->id);
+
+        $data = $this->normalizeVolume($data, $targetProjectId);
 
         $data['estimated_hours'] = Task::combineEstimate($data['est_hours'] ?? null, $data['est_minutes'] ?? null, $data['estimated_hours'] ?? null);
         unset($data['est_hours'], $data['est_minutes']);
@@ -563,6 +583,39 @@ class TaskController extends Controller
         app(LawEventService::class)->syncTaskTree($task);
 
         return response()->json(['ok' => true, 'task_id' => $task->id, 'project_id' => $task->project_id]);
+    }
+
+    /**
+     * Map the generic "volume" input onto the right column:
+     * reading-kind → planned_pages (S1 compat, volume kept null);
+     * otherwise → volume. Explicit planned_pages always wins.
+     */
+    private function normalizeVolume(array $data, ?int $projectId = null): array
+    {
+        if (! array_key_exists('volume', $data)) {
+            return $data;
+        }
+        $volume = $data['volume'];
+        unset($data['volume']);
+        if ($volume === null || $volume === '') {
+            return $data;
+        }
+        $kind = null;
+        try {
+            if ($projectId !== null) {
+                $p = \App\Models\Project::where('user_id', Auth::id())->find($projectId);
+                $kind = $p ? \App\Services\Measure\ProjectMeasureResolver::forProject($p)['kind'] ?? null : null;
+            }
+        } catch (\Throwable $e) {
+            $kind = null;
+        }
+        if ($kind === 'reading' && empty($data['planned_pages'])) {
+            $data['planned_pages'] = $volume;
+        } else {
+            $data['volume'] = $volume;
+        }
+
+        return $data;
     }
 
     /**

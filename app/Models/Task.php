@@ -31,6 +31,7 @@ class Task extends Model
         'status',
         'weight',
         'planned_pages',
+        'volume',
         'auto_weight',
         'sort_order',
         'completed_at',
@@ -44,6 +45,7 @@ class Task extends Model
         'completed_at' => 'datetime',
         'failed_at' => 'datetime',
         'auto_weight' => 'boolean',
+        'volume' => 'decimal:2',
     ];
 
     public function user()
@@ -452,6 +454,45 @@ class Task extends Model
     public function studySessions()
     {
         return $this->hasMany(TimeEntry::class)->where('is_study', true)->orderByDesc('started_at');
+    }
+
+    /**
+     * Effective volume for this task (S1-compatible).
+     * - effective kind = reading → planned_pages (legacy study target)
+     * - otherwise → volume column
+     * weight / auto_weight / planned_pages behavior is untouched.
+     */
+    public function volumeOrNull(): ?float
+    {
+        try {
+            $kind = \App\Services\Measure\ProjectMeasureResolver::forTask($this)['kind'] ?? null;
+        } catch (\Throwable $e) {
+            $kind = null;
+        }
+        if ($kind === 'reading') {
+            return $this->planned_pages !== null ? max(0.0, (float) $this->planned_pages) : null;
+        }
+
+        return $this->volume !== null ? max(0.0, (float) $this->volume) : null;
+    }
+
+    /**
+     * Inverse of volumeOrNull(): stores into planned_pages for reading,
+     * into volume otherwise. Persists the task.
+     */
+    public function setVolume(float $value): void
+    {
+        try {
+            $kind = \App\Services\Measure\ProjectMeasureResolver::forTask($this)['kind'] ?? null;
+        } catch (\Throwable $e) {
+            $kind = null;
+        }
+        if ($kind === 'reading') {
+            $this->planned_pages = max(0.0, $value);
+        } else {
+            $this->volume = max(0.0, $value);
+        }
+        $this->save();
     }
 
     public function getStatusColorAttribute()

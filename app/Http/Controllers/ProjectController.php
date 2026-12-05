@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreProjectRequest;
+use App\Http\Requests\UpdateProjectRequest;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,21 +61,9 @@ class ProjectController extends Controller
         return view('projects.create', compact('parent', 'parentOptions'));
     }
 
-    public function store(Request $request)
+    public function store(StoreProjectRequest $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'start_date' => 'nullable|date',
-            'end_date' => 'nullable|date',
-            'status' => 'required|in:not_started,in_progress,completed,closed',
-            'budget' => 'nullable|numeric',
-            'parent_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
-            'type' => 'nullable|in:project,subproject,lesson,chapter,section',
-            'sort_order' => 'nullable|integer|min:0',
-            'daily_goal_value' => 'nullable|integer|min:1|max:10000',
-            'daily_goal_unit' => 'nullable|in:tasks,pages,minutes',
-        ]);
+        $data = $request->validated();
 
         $data = $this->normalizeDailyGoal($data);
         $data['type'] = $data['type'] ?? 'project';
@@ -89,6 +79,7 @@ class ProjectController extends Controller
 
     public function show(Project $project)
     {
+        abort_if($project->user_id !== Auth::id(), 403);
         $project->load([
             'parent.parent.parent',
             'childrenRecursive.tasks.childrenRecursive',
@@ -126,6 +117,7 @@ class ProjectController extends Controller
 
     public function edit(Request $request, Project $project)
     {
+        abort_if($project->user_id !== Auth::id(), 403);
         $exclude = array_merge([$project->id], $this->descendantIds($project));
         $parentOptions = Auth::user()->projects()
             ->whereNotIn('id', $exclude)
@@ -145,21 +137,9 @@ class ProjectController extends Controller
         return view('projects.edit', compact('project', 'parentOptions', 'backUrl'));
     }
 
-    public function update(Request $request, Project $project)
+    public function update(UpdateProjectRequest $request, Project $project)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'start_date' => 'nullable|date',
-            'end_date' => 'nullable|date',
-            'status' => 'required|in:not_started,in_progress,completed,closed',
-            'budget' => 'nullable|numeric',
-            'parent_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
-            'type' => 'nullable|in:project,subproject,lesson,chapter,section',
-            'sort_order' => 'nullable|integer|min:0',
-            'daily_goal_value' => 'nullable|integer|min:1|max:10000',
-            'daily_goal_unit' => 'nullable|in:tasks,pages,minutes',
-        ]);
+        $data = $request->validated();
 
         $data = $this->normalizeDailyGoal($data);
 
@@ -235,6 +215,7 @@ class ProjectController extends Controller
 
     public function destroy(Request $request, Project $project)
     {
+        abort_if($project->user_id !== Auth::id(), 403);
         $project->delete();
 
         if ($request->expectsJson() || $request->ajax()) {
