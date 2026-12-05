@@ -253,6 +253,7 @@ class DayTimelineService
         $isBundle = (bool) ($item->is_bundle ?? false);
         $members = [];
         $membersDone = 0;
+        $hasUnrecorded = false;
         if ($isBundle) {
             $projNames = [];
             foreach (($item->members ?? collect()) as $m) {
@@ -287,6 +288,7 @@ class DayTimelineService
             'members' => $members,
             'members_done' => $membersDone,
             'members_total' => count($members),
+            'has_unrecorded' => $isBundle && $item->session_closed_at === null && $entries->where('status', TimeEntry::STATUS_STOPPED)->isNotEmpty(),
             'start' => $start,
             'end' => $end,
             'planned_minutes' => (int) ($item->expected_minutes ?? 0),

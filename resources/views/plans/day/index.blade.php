@@ -321,6 +321,7 @@
         </div>
     </div>
 </div>
+@include('plans.bundles._finish-modal')
 @endsection
 
 @push('scripts')

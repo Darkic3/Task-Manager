@@ -167,11 +167,15 @@
         return req(ENTRY_URL + '/' + id + '/stop', 'POST', {})
             .then(j => {
                 busy = false; rev++; notify();
-                const result = { duration: j.duration, entry: j.entry || null, outcome: j.outcome || null, study_prompt: j.study_prompt || null };
+                const result = { duration: j.duration, entry: j.entry || null, outcome: j.outcome || null, study_prompt: j.study_prompt || null, bundle_prompt: j.bundle_prompt || null };
                 const afterOutcome = typeof window.promptTimeEntryOutcome === 'function'
                     ? window.promptTimeEntryOutcome(result)
                     : Promise.resolve();
                 return afterOutcome.then(() => {
+                    if (result.bundle_prompt && result.bundle_prompt.show && typeof window.openBundleFinish === 'function') {
+                        window.openBundleFinish(result.bundle_prompt.plan_item_id);
+                        return result;
+                    }
                     if (result.study_prompt && result.study_prompt.show && typeof window.promptStudyAnnotate === 'function') {
                         return window.promptStudyAnnotate(result).then(() => result);
                     }

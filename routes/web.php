@@ -465,6 +465,9 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/bundles/preview', [PlanBundleController::class, 'preview'])->name('plans.bundles.preview');
     Route::post('/plans/bundles', [PlanBundleController::class, 'store'])->name('plans.bundles.store');
     Route::put('/plans/bundles/{item}', [PlanBundleController::class, 'update'])->name('plans.bundles.update');
+    Route::patch('/plans/bundles/{item}/members/{task}', [PlanBundleController::class, 'updateMember'])->name('plans.bundles.members.update');
+    Route::post('/plans/bundles/{item}/finish', [PlanBundleController::class, 'finish'])->name('plans.bundles.finish');
+    Route::get('/plans/bundles/{item}', [PlanBundleController::class, 'show'])->name('plans.bundles.show');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
     Route::get('/plans/tasks/{task}/estimate', [\App\Http\Controllers\TaskEstimateController::class, 'show'])->name('plans.tasks.estimate');

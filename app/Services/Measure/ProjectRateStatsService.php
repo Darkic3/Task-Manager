@@ -83,7 +83,15 @@ final class ProjectRateStatsService
             ->where('status', TimeEntry::STATUS_STOPPED)
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(duration_seconds),0) as s, COALESCE(SUM(pages_read),0) as p')
             ->first();
-        if (! $agg || (int) $agg->c === 0 || (int) $agg->s <= 0) {
+        // K2: bundle shares (entries carry plan_item_id, task_id null).
+        $shareAgg = \App\Models\TimeEntryTaskShare::where('user_id', $task->user_id)
+            ->where('task_id', $task->id)
+            ->selectRaw('COALESCE(SUM(seconds),0) as s, COALESCE(SUM(pages),0) as p')
+            ->first();
+        $totalSeconds = (int) ($agg->s ?? 0) + (int) ($shareAgg->s ?? 0);
+        $totalPages = (float) ($agg->p ?? 0) + (float) ($shareAgg->p ?? 0);
+        $totalCount = (int) ($agg->c ?? 0) + ((int) ($shareAgg->s ?? 0) > 0 || (float) ($shareAgg->p ?? 0) > 0 ? 1 : 0);
+        if (! $agg || $totalCount === 0 || $totalSeconds <= 0) {
             return null;
         }
         $kind = null;
@@ -93,7 +101,7 @@ final class ProjectRateStatsService
             $kind = null;
         }
         if ($kind === 'reading') {
-            $units = (float) $agg->p > 0 ? (float) $agg->p : $task->volumeOrNull();
+            $units = $totalPages > 0 ? $totalPages : $task->volumeOrNull();
         } else {
             $units = $task->volumeOrNull();
         }
@@ -101,7 +109,7 @@ final class ProjectRateStatsService
             return null;
         }
 
-        return ['units' => round((float) $units, 2), 'seconds' => (int) $agg->s];
+        return ['units' => round((float) $units, 2), 'seconds' => $totalSeconds];
     }
 
     /** O(1) incremental append on task completion (single entry query + upsert). */

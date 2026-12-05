@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TimeEntry extends Model
 {
@@ -71,6 +72,11 @@ class TimeEntry extends Model
     public function planItem(): BelongsTo
     {
         return $this->belongsTo(PlanItem::class);
+    }
+
+    public function taskShares(): HasMany
+    {
+        return $this->hasMany(TimeEntryTaskShare::class, 'time_entry_id');
     }
 
     /** Stopped study sessions only (running/paused excluded by design). */

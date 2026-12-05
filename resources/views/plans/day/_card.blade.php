@@ -54,6 +54,7 @@ $startHref = $wsid && $row['state'] === 'in_progress'
                     <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
                         @foreach(($row['members'] ?? []) as $m)
                             <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;">
+                                <button type="button" data-bundle-check data-task="{{ $m['task_id'] }}" data-checked="{{ ($m['status'] ?? null) === 'done' ? '1' : '0' }}" aria-label="{{ __('Toggle member') }}" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;cursor:pointer;flex-shrink:0;">{{ ($m['status'] ?? null) === 'done' ? '☑' : '☐' }}</button>
                                 <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $m['title'] }}</span>
                                 @if(!empty($m['quantity']))<span style="color:#94a3b8;font-variant-numeric:tabular-nums;">{{ app_num($m['quantity']) }} {{ $m['unit'] ?? '' }}</span>@endif
                             </div>
@@ -95,6 +96,9 @@ $startHref = $wsid && $row['state'] === 'in_progress'
             </div>
             @if($isWorkout && empty($row['start']))
                 <p class="pl-hint">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:var(--pl-accent-ink);font-weight:700;">{{ __('Workout plans') }}</a></p>
+            @endif
+            @if(!empty($row['is_bundle']) && !empty($row['has_unrecorded']))
+                <p style="margin:6px 0 0;font-size:11px;font-weight:800;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 10px;">{{ __('Result not recorded') }}</p>
             @endif
             @if($isWorkout && $row['state'] === 'completed')
                 <p style="margin:6px 0 0;font-size:var(--pl-fs-meta);font-weight:800;color:#15803d;">✓ <span class="pl-tnum" dir="ltr">{{ app_num($hm(max($row['actual_minutes'], 1))) }}</span>@if(!empty($workout)) · {{ app_num($workout['exercises'] ?? 0) }} {{ __('moves') }} · {{ app_num($workout['sets'] ?? 0) }} {{ __('sets') }}@endif</p>
@@ -164,6 +168,9 @@ $startHref = $wsid && $row['state'] === 'in_progress'
             @endif
         </div>
         <div class="pl-actions">
+            @if(!empty($row['is_bundle']) && !empty($row['has_unrecorded']))
+                <button type="button" class="pl-ibtn" data-bundle-finish="{{ $row['plan_item_id'] }}" aria-label="{{ __('Record result') }}" title="{{ __('Record result') }}" style="color:var(--pl-accent);width:auto;padding:0 12px;font-size:12px;font-weight:800;min-height:44px;">{{ __('Record') }}</button>
+            @endif
             @if($blockEntry)
                 <button type="button" class="pl-ibtn" data-action="block" data-url="{{ route('time.entries.block', $blockEntry['id']) }}" data-next="{{ $blockNext }}" aria-label="{{ __('Count as block') }}" title="{{ __('Block override') }}: {{ $blockEntry['override'] ?? 'auto' }}">{{ $blockLabel }}</button>
             @endif

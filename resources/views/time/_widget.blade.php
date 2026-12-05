@@ -304,6 +304,11 @@
 
     loadTasks();
     window.promptStudyAnnotate = function (result) {
+        const bundle = result && result.bundle_prompt;
+        if (bundle && bundle.show && typeof window.openBundleFinish === 'function') {
+            window.openBundleFinish(bundle.plan_item_id);
+            return Promise.resolve();
+        }
         const prompt = result && result.study_prompt;
         const entry = result && result.entry;
         if (!prompt || !prompt.show || !entry) return Promise.resolve();

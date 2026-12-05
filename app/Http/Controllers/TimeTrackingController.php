@@ -102,7 +102,7 @@ class TimeTrackingController extends Controller
         $entry->stop();
 
         if ($request->expectsJson()) {
-            $entry->load(['task:id,title,project_id,planned_pages', 'project:id,name', 'planItem:id,task_id,expected_quantity,quantity_unit']);
+            $entry->load(['task:id,title,project_id,planned_pages', 'project:id,name', 'planItem:id,task_id,expected_quantity,quantity_unit,is_bundle,session_closed_at']);
 
             return response()->json([
                 'ok' => true,
@@ -111,10 +111,29 @@ class TimeTrackingController extends Controller
                 'entry' => $this->serialize($entry),
                 'outcome' => $outcomes->choices($entry),
                 'study_prompt' => $this->studyPrompt($entry),
+                'bundle_prompt' => $this->bundlePrompt($entry),
             ]);
         }
 
         return back()->with('success', __('Time entry stopped.'));
+    }
+
+    /**
+     * K2: bundle finish prompt. Open bundles (session not closed) route to
+     * the «finish session» sheet instead of the single-task study prompt.
+     */
+    private function bundlePrompt(TimeEntry $entry): array
+    {
+        $none = ['show' => false, 'plan_item_id' => $entry->plan_item_id];
+        $item = $entry->planItem;
+        if (! $item || ! ((bool) ($item->is_bundle ?? false))) {
+            return $none;
+        }
+        if ($item->user_id !== $entry->user_id || $item->session_closed_at !== null) {
+            return $none;
+        }
+
+        return ['show' => true, 'plan_item_id' => $item->id];
     }
 
     /**

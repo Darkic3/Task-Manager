@@ -167,6 +167,26 @@ class PlanDayController extends Controller
             ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
             : [];
 
+        // K2: open bundles with stopped-but-unshared entries (one query, no N+1).
+        $unrecordedBundles = [];
+        $bundleIds = $items->where('is_bundle', true)->filter(fn ($i) => $i->session_closed_at === null)->pluck('id')->values()->all();
+        if ($bundleIds !== []) {
+            $sharedIds = \App\Models\TimeEntryTaskShare::where('user_id', $user->id)
+                ->whereIn('time_entry_id', \App\Models\TimeEntry::where('user_id', $user->id)->whereIn('plan_item_id', $bundleIds)->pluck('id'))
+                ->pluck('time_entry_id')->unique()->flip();
+            $stopped = \App\Models\TimeEntry::where('user_id', $user->id)
+                ->whereIn('plan_item_id', $bundleIds)->where('status', \App\Models\TimeEntry::STATUS_STOPPED)
+                ->get(['id', 'plan_item_id'])->groupBy('plan_item_id');
+            foreach ($stopped as $pid => $rows) {
+                foreach ($rows as $r) {
+                    if (! isset($sharedIds[$r->id])) {
+                        $unrecordedBundles[(int) $pid] = true;
+                        break;
+                    }
+                }
+            }
+        }
+
         // B3: compact goal summary (cached 60s, week of the viewed day).
         $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $day);
 
@@ -204,6 +224,7 @@ class PlanDayController extends Controller
             'actualSeconds' => $actualSeconds,
             'actualQuantity' => $actualQuantity,
             'planStats' => $planStats,
+            'unrecordedBundles' => $unrecordedBundles,
             'goalCard' => $goalCard,
             'goalShares' => $activeGoal
                 ? \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, $day)

@@ -569,13 +569,7 @@ class PlannerController extends Controller
             || (array_key_exists('duration_minutes', $data) && $data['duration_minutes'] !== null)
             || ! empty($data['activity_type']);
 
-        $task->status = 'completed';
-        $task->completed_at = now();
-        $task->failed_at = null;
-        $task->fail_note = null;
-        $task->save();
-
-        app(LawEventService::class)->syncTaskTree($task);
+        \App\Services\Study\TaskCompletionService::complete($task);
 
         $stoppedSeconds = 0;
         $stopped = [];

@@ -700,6 +700,7 @@ footer { max-width: 100%; overflow-x: clip; }
     </div>
 </div>
 @include('plans._estimate')
+@include('plans.bundles._finish-modal')
 @endsection
 
 @push('scripts')
@@ -1916,6 +1917,16 @@ document.addEventListener('DOMContentLoaded', function () {
             qtyInput.value = card.dataset.expectedQuantity || '';
             qtyUnitInput.value = card.dataset.quantityUnit || '';
             openModal();
+        }
+        var bt = e.target.closest('[data-bundle-timer]');
+        if (bt) {
+            bt.disabled = true;
+            post(@json(route('plans.items.timer', ['item' => '__ID__'])).replace('__ID__', bt.dataset.bundleTimer), {}).then(function (res) {
+                bt.disabled = false;
+                if (!res.body.ok) { showPwError(failMsg); return; }
+                pwToast(@json(__('Timer started.')));
+            }).catch(function () { bt.disabled = false; showPwError(failMsg); });
+            return;
         }
     });
 

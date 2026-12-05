@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FinishBundleRequest;
 use App\Http\Requests\PreviewBundleRequest;
 use App\Http\Requests\StoreBundleRequest;
+use App\Http\Requests\UpdateBundleMemberRequest;
 use App\Http\Requests\UpdateBundleRequest;
 use App\Models\PlanItem;
 use App\Services\Plan\BundleService;
@@ -12,8 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class PlanBundleController extends Controller
 {
-    public function preview(PreviewBundleRequest $request)
-    {
+    public function preview(PreviewBundleRequest $request)    {
         $data = $request->validated();
         $q = [];
         foreach ((array) ($data['quantities'] ?? []) as $k => $v) {
@@ -125,9 +126,80 @@ class PlanBundleController extends Controller
         ]);
     }
 
-    private function serialize(PlanItem $item): array
+    public function show(PlanItem $item)
     {
-        $item->loadMissing(['members.task:id,title,project_id,status']);
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+        $item->load(['members.task:id,title,project_id', 'members.task.project:id,name']);
+        $seconds = (int) \App\Models\TimeEntry::where('user_id', Auth::id())
+            ->where('plan_item_id', $item->id)->where('status', \App\Models\TimeEntry::STATUS_STOPPED)->sum('duration_seconds');
+
+        return response()->json(['ok' => true,
+            'item' => ['id' => $item->id, 'title' => $item->title, 'session_closed_at' => $item->session_closed_at],
+            'members' => $item->members->map(fn ($m) => [
+                'task_id' => (int) $m->task_id,
+                'title' => $m->task?->title ?? ('#'.$m->task_id),
+                'project' => $m->task?->project?->name,
+                'planned_quantity' => $m->planned_quantity !== null ? (float) $m->planned_quantity : null,
+                'unit' => $m->quantity_unit,
+                'minutes' => $m->planned_minutes !== null ? (int) $m->planned_minutes : null,
+                'status' => $m->status,
+                'done_quantity' => $m->done_quantity !== null ? (float) $m->done_quantity : null,
+            ])->values(),
+            'stopped_seconds' => $seconds,
+        ]);
+    }
+
+    public function updateMember(UpdateBundleMemberRequest $request, PlanItem $item, int $task)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+        abort_if($item->session_closed_at !== null, 422, __('Bundle session is closed.'));
+        $data = $request->validated();
+        $member = $item->members()->where('task_id', $task)->firstOrFail();
+        abort_if((int) $member->user_id !== Auth::id(), 403);
+        $member->update(['status' => $data['status']]);
+
+        return response()->json(['ok' => true, 'task_id' => $task, 'status' => $member->status]);
+    }
+
+    public function finish(FinishBundleRequest $request, PlanItem $item)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        $data = $request->validated();
+        $result = \App\Services\Plan\BundleSessionService::finish($request->user(), $item->fresh(), [
+            'members' => collect($data['members'])->map(fn ($m) => [
+                'task_id' => (int) $m['task_id'],
+                'state' => $m['state'],
+                'quantity' => isset($m['quantity']) && $m['quantity'] !== null ? (float) $m['quantity'] : null,
+            ])->values()->all(),
+            'total_pages' => isset($data['total_pages']) && $data['total_pages'] !== null ? (float) $data['total_pages'] : null,
+            'duration_minutes' => $data['duration_minutes'] ?? null,
+            'activity_type' => $data['activity_type'] ?? null,
+            'remainder' => $data['remainder'] ?? null,
+            'idempotency_key' => $data['idempotency_key'] ?? null,
+        ]);
+        $item = $item->fresh()->load(['members.task:id,title,project_id,status', 'members.task.project:id,name']);
+        $html = view('plans.week._item', ['item' => $item])->render();
+        $remainderHtml = null;
+        if (! empty($result['remainder_item_id'])) {
+            $ri = PlanItem::where('id', $result['remainder_item_id'])->with(['members.task:id,title,project_id,status', 'members.task.project:id,name'])->first();
+            if ($ri) {
+                $remainderHtml = view('plans.week._item', ['item' => $ri])->render();
+            }
+        }
+
+        return response()->json([
+            'ok' => true,
+            'summary' => $result['summary'],
+            'item_html' => $html,
+            'remainder_item_html' => $remainderHtml,
+            'remainder_item_id' => $result['remainder_item_id'],
+        ]);
+    }
+
+    private function serialize(PlanItem $item): array
+    {        $item->loadMissing(['members.task:id,title,project_id,status']);
         $total = $item->members->count();
         $done = $item->members->where('status', 'done')->count();
 

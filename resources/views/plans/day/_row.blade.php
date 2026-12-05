@@ -30,6 +30,7 @@
                 <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
                     @foreach($bMembersRow as $bm)
                         <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+                            <button type="button" data-bundle-check data-task="{{ $bm->task_id }}" data-checked="{{ ($bm->status ?? null) === 'done' ? '1' : '0' }}" aria-label="{{ __('Toggle member') }}" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;cursor:pointer;flex-shrink:0;">{{ ($bm->status ?? null) === 'done' ? '☑' : '☐' }}</button>
                             <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
                             <a href="{{ route('tasks.show', $bm->task_id) }}" style="color:#059669;" aria-label="{{ __('Open task') }}">↗</a>
                         </div>
@@ -81,7 +82,13 @@
     </div>
     <div class="pw-item-actions">
         @if($isBundleRow)
-            <button type="button" class="pw-mini-btn" disabled aria-disabled="true" title="{{ __('Start (coming in K2)') }}" aria-label="{{ __('Start') }}" style="opacity:.55;"><i class="bi bi-play-fill"></i></button>
+            @php $bUnrec = isset($unrecordedBundles) && isset($unrecordedBundles[(int) $item->id]); @endphp
+            @if($bUnrec)
+                <span class="pw-chip" style="background:#f8fafc;border:1px dashed #cbd5e1;color:#475569;">{{ __('Result not recorded') }}</span>
+                <button type="button" class="pw-mini-btn" data-bundle-finish="{{ $item->id }}" title="{{ __('Record result') }}" aria-label="{{ __('Record result') }}" style="width:auto;padding:0 10px;min-height:44px;font-size:12px;font-weight:800;border-color:#059669;color:#059669;">{{ __('Record') }}</button>
+            @else
+                <button type="button" class="pw-mini-btn" data-bundle-timer="{{ $item->id }}" title="{{ __('Start') }}" aria-label="{{ __('Start') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-play-fill"></i></button>
+            @endif
         @elseif($item->task_id)
             <a class="pw-mini-btn" href="{{ route('tasks.show', $item->task_id) }}" title="{{ __('Open task') }}"><i class="bi bi-box-arrow-up-right"></i></a>
         @endif

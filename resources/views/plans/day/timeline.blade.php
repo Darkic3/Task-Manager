@@ -162,6 +162,7 @@ $tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday')
 </div>
 
 @include('plans._estimate')
+@include('plans.bundles._finish-modal')
 {{-- Execution modal --}}
 <div class="pl-sheet" id="tlModal" hidden>
     <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">

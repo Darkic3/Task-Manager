@@ -132,15 +132,23 @@ class PlanExecutionController extends Controller
             $current->stop();
         }
 
+        $projectId = $task?->project_id;
+        $isStudy = $this->isStudyProjectTask($task);
+        if ($item->is_bundle) {
+            $projectId = $this->bundleProjectId($item);
+            $isStudy = true;
+        }
+
         $entry = Auth::user()->timeEntries()->create([
-            'project_id' => $task?->project_id,
+            'project_id' => $projectId,
             'task_id' => $task?->id,
             'plan_item_id' => $item->id,
             'description' => $task ? null : $item->title,
             'status' => TimeEntry::STATUS_RUNNING,
             'started_at' => now(),
             // B7.9: timers on study-project tasks are flagged study sessions.
-            'is_study' => $this->isStudyProjectTask($task),
+            // Bundles are always study sessions (K2).
+            'is_study' => $isStudy,
         ]);
 
         return response()->json(['ok' => true, 'active' => [
@@ -226,6 +234,47 @@ class PlanExecutionController extends Controller
     {
         abort_if($item->user_id !== Auth::id(), 403);
         abort_if($item->plan === null || $item->plan->user_id !== Auth::id(), 403);
+    }
+
+    /**
+     * Bundle project: single shared project_id, else shared first-level
+     * root project, else null. Members are leaves; parents give the root.
+     */
+    private function bundleProjectId(PlanItem $item): ?int
+    {
+        $item->loadMissing(['members.task:id,project_id,parent_id']);
+        $pids = $item->members->map(fn ($m) => $m->task?->project_id)->filter()->map(fn ($v) => (int) $v)->unique()->values();
+        if ($pids->count() === 1) {
+            return (int) $pids->first();
+        }
+        if ($pids->isEmpty()) {
+            return null;
+        }
+        $roots = [];
+        foreach ($pids as $pid) {
+            $roots[] = $this->topProjectId((int) $pid, (int) $item->user_id);
+        }
+        $roots = array_values(array_unique(array_filter($roots)));
+        if (count($roots) === 1) {
+            return (int) $roots[0];
+        }
+
+        return null;
+    }
+
+    private function topProjectId(int $projectId, int $userId): ?int
+    {
+        $guard = 0;
+        $cur = $projectId;
+        while ($guard++ < 50) {
+            $parent = \App\Models\Project::where('user_id', $userId)->where('id', $cur)->value('parent_id');
+            if ($parent === null) {
+                return $cur;
+            }
+            $cur = (int) $parent;
+        }
+
+        return $cur;
     }
 
     /**
