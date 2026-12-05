@@ -243,7 +243,9 @@
 
         {{-- Work outside the plan --}}
         <section class="px-offplan">
-            <div class="px-offplan-head"><i class="bi bi-plus-circle" style="color:#059669;"></i> {{ __('Record work outside the plan') }}</div>
+            <div class="px-offplan-head"><i class="bi bi-plus-circle" style="color:#059669;"></i> {{ __('Record work outside the plan') }}
+                <button type="button" class="pw-mini-btn" data-bundle-pick data-date="{{ $day->toDateString() }}" style="margin-inline-start:auto;width:auto;padding:0 12px;height:44px;" title="{{ __('Study bundle') }}" aria-label="{{ __('Study bundle') }}">📦 {{ __('Bundle') }}</button>
+            </div>
             <div class="px-offplan-body">
                 <div class="pw-row">
                     <div class="pw-field">
@@ -322,6 +324,7 @@
     </div>
 </div>
 @include('plans.bundles._finish-modal')
+@include('plans.bundles._picker-modal')
 @endsection
 
 @push('scripts')
@@ -346,6 +349,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
     }
     var failMsg = @json(__('Something went wrong. Please try again.'));
+
+    function toast(msg) {
+        var t = document.getElementById('pxToast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'pxToast';
+            t.setAttribute('role', 'status');
+            t.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:120;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(2,6,23,.25);max-width:90vw;';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(t._h);
+        t._h = setTimeout(function () { t.hidden = true; }, 2000);
+    }
 
     /* ── Reorder (same group) via drag ── */
     var dragged = null;
@@ -388,11 +406,15 @@ document.addEventListener('DOMContentLoaded', function () {
         var id = card.dataset.id;
 
         if (btn.dataset.action === 'delete') {
-            if (!confirm(@json(__('Remove this allocation? The task itself stays untouched.')))) return;
-            del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                card.remove();
-            });
+            (async function () {
+                var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Remove this allocation? The task itself stays untouched.')), { isDelete: true }) : confirm(@json(__('Remove this allocation? The task itself stays untouched.')));
+                if (!ok) return;
+                del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
+                    if (!res.body.ok) { toast(@json(__('Something went wrong. Please try again.'))); return; }
+                    card.remove();
+                    toast(@json(__('Removed.')));
+                });
+            })();
             return;
         }
         if (btn.dataset.action === 'timer') {

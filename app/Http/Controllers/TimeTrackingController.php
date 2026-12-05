@@ -102,7 +102,7 @@ class TimeTrackingController extends Controller
         $entry->stop();
 
         if ($request->expectsJson()) {
-            $entry->load(['task:id,title,project_id,planned_pages', 'project:id,name', 'planItem:id,task_id,expected_quantity,quantity_unit,is_bundle,session_closed_at']);
+            $entry->load(['task:id,title,project_id,planned_pages', 'project:id,name', 'planItem:id,user_id,task_id,expected_quantity,quantity_unit,is_bundle,session_closed_at']);
 
             return response()->json([
                 'ok' => true,

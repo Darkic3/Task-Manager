@@ -157,12 +157,16 @@ $tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday')
                 <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="submit" class="pl-btn-primary" style="width:100%;">{{ __('Save') }}</button></div>
             </form>
         </div>
-        <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Close') }}</button></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;">
+            <button type="button" class="pl-btn-ghost" data-bundle-pick data-date="{{ $day->toDateString() }}" style="flex:1;">📦 {{ __('Study bundle') }}</button>
+            <button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Close') }}</button>
+        </div>
     </div>
 </div>
 
 @include('plans._estimate')
 @include('plans.bundles._finish-modal')
+@include('plans.bundles._picker-modal')
 {{-- Execution modal --}}
 <div class="pl-sheet" id="tlModal" hidden>
     <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">
@@ -429,15 +433,18 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         if (btn.dataset.action === 'cancel-item') {
-            if (!confirm(@json(__('Mark as not done? You can log a replacement right after.')))) return;
-            post(btn.dataset.url, {}, btn).then(function (res) {
-                if (!res.body.ok) { toast(failMsg); return; }
-                toast(@json(__('Marked as not done.')));
-                var f = card ? card.querySelector('[data-replace-form]') : null;
-                if (f) { f.hidden = false; f.scrollIntoView({ block: 'nearest' }); }
-                var cm = btn.closest('details.pl-menu');
-                if (cm) cm.remove();
-            });
+            (async function () {
+                var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Mark as not done? You can log a replacement right after.')), { isDelete: true }) : confirm(@json(__('Mark as not done? You can log a replacement right after.')));
+                if (!ok) return;
+                post(btn.dataset.url, {}, btn).then(function (res) {
+                    if (!res.body.ok) { toast(failMsg); return; }
+                    toast(@json(__('Marked as not done.')));
+                    var f = card ? card.querySelector('[data-replace-form]') : null;
+                    if (f) { f.hidden = false; f.scrollIntoView({ block: 'nearest' }); }
+                    var cm = btn.closest('details.pl-menu');
+                    if (cm) cm.remove();
+                });
+            })();
             return;
         }
         if (btn.dataset.action === 'carry' || btn.dataset.action === 'pull') {

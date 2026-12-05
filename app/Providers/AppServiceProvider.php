@@ -39,6 +39,24 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\TimeEntry::observe(\App\Observers\ProjectRateStatsObserver::class);
         \App\Models\TimeEntryTaskShare::observe(\App\Observers\ProjectRateStatsObserver::class);
 
+        // DB cascades member rows silently on task delete (no PlanItemTask
+        // events fire), so prune emptied bundles here: open bundles with no
+        // members and no recorded entries vanish; the rest stay.
+        \App\Models\Task::deleted(function ($task) {
+            $uid = (int) ($task->user_id ?? 0);
+            if ($uid <= 0) {
+                return;
+            }
+            \App\Models\PlanItem::where('user_id', $uid)
+                ->where('is_bundle', true)
+                ->whereNull('session_closed_at')
+                ->whereDoesntHave('members')
+                ->withCount('timeEntries')
+                ->get()
+                ->filter(fn ($i) => (int) ($i->time_entries_count ?? 0) === 0)
+                ->each(fn ($i) => $i->delete());
+        });
+
         // Safety guard: destructive DB commands (fresh/refresh/wipe/reset)
         // are REFUSED when the resolved database is the main dev database
         // (`task`). Real data was wiped before because `--env=testing` had

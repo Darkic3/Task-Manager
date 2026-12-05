@@ -164,6 +164,21 @@ document.addEventListener('DOMContentLoaded', function () {
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var failMsg = @json(__('Something went wrong. Please try again.'));
 
+    function toast(msg) {
+        var t = document.getElementById('naToast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'naToast';
+            t.setAttribute('role', 'status');
+            t.style.cssText = 'position:fixed;bottom:18px;inset-inline:0;margin:0 auto;width:max-content;max-width:90vw;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:10px;z-index:120;box-shadow:0 8px 24px rgba(2,6,23,.25);';
+            document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.hidden = false;
+        clearTimeout(t._h);
+        t._h = setTimeout(function () { t.hidden = true; }, 2000);
+    }
+
     function post(url, data) {
         return fetch(url, {
             method: 'POST',
@@ -189,15 +204,19 @@ document.addEventListener('DOMContentLoaded', function () {
             var msg = action === 'backlog'
                 ? @json(__('Keep this activity in the backlog?'))
                 : @json(__('Cancel this allocation? History is preserved.'));
-            if (!confirm(msg)) return;
-            var url = action === 'backlog'
-                ? @json(route('plans.needs.backlog', ['item' => '__ID__'])).replace('__ID__', id)
-                : @json(route('plans.needs.cancel', ['item' => '__ID__'])).replace('__ID__', id);
-            post(url, {}).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                card.remove();
-                if (!list.querySelector('[data-item]')) window.location.reload();
-            });
+            (async function () {
+                var ok = (typeof confirmSwal === 'function') ? await confirmSwal(msg, { isDelete: true }) : confirm(msg);
+                if (!ok) return;
+                var url = action === 'backlog'
+                    ? @json(route('plans.needs.backlog', ['item' => '__ID__'])).replace('__ID__', id)
+                    : @json(route('plans.needs.cancel', ['item' => '__ID__'])).replace('__ID__', id);
+                post(url, {}).then(function (res) {
+                    if (!res.body.ok) { toast(failMsg); return; }
+                    card.remove();
+                    if (!list.querySelector('[data-item]')) window.location.reload();
+                    else toast(@json(__('Done.')));
+                });
+            })();
             return;
         }
 
@@ -210,9 +229,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 move_type: 'carry',
                 reason: box.querySelector('[data-f="reason"]').value || null,
             }).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
+                if (!res.body.ok) { toast(failMsg); return; }
                 card.remove();
                 if (!list.querySelector('[data-item]')) window.location.reload();
+                else toast(@json(__('Moved.')));
             });
         }
     });

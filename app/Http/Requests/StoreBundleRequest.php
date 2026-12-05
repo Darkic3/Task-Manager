@@ -16,7 +16,7 @@ class StoreBundleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'week_start' => 'required|date',
+            'week_start' => 'sometimes|date',
             'date' => 'required|date',
             'period' => ['nullable', Rule::in(StorePlanItemRequest::periodKeys())],
             'start_time' => ['nullable', 'date_format:H:i'],

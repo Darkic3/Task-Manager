@@ -76,7 +76,7 @@ $wdNames = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 
                     <button class="pz-btn primary" type="submit">{{ __('Save') }}</button>
                 </div>
             </form>
-            <form method="POST" action="{{ route('plans.zones.destroy', $zone) }}" onsubmit="return confirm(@json(__('Remove this zone?')))" style="margin:0 0 8px;display:flex;gap:8px;flex-wrap:wrap">
+            <form method="POST" action="{{ route('plans.zones.destroy', $zone) }}" onsubmit="return confirmSwal(this, @json(__('Remove this zone?')))" style="margin:0 0 8px;display:flex;gap:8px;flex-wrap:wrap">
                 @csrf @method('DELETE')
                 <button class="pz-btn danger" type="submit">{{ __('Delete') }} · {{ $zone->name }}</button>
                 <a class="pz-btn" href="{{ route('plans.week.index') }}">{{ __('Back to week') }}</a>

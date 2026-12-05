@@ -28,6 +28,7 @@ class PlanBundleController extends Controller
     {
         $data = $request->validated();
         $user = $request->user();
+        $weekStart = $data['week_start'] ?? \App\Models\WeeklyPlan::weekStartFor($data['date'])->toDateString();
         $members = collect($data['members'])->map(fn ($m) => [
             'task_id' => (int) $m['task_id'],
             'planned_quantity' => isset($m['planned_quantity']) && $m['planned_quantity'] !== null ? (float) $m['planned_quantity'] : null,
@@ -44,10 +45,11 @@ class PlanBundleController extends Controller
             $data['day_zone_id'] ?? null,
             isset($data['title']) ? trim((string) $data['title']) ?: null : null,
             $members,
-            $data['total_minutes'] ?? null
+            $data['total_minutes'] ?? null,
+            $weekStart
         );
         $item->load(['members.task:id,title,project_id,status', 'members.task.project:id,name']);
-        $this->forgetGoal($user, $data['week_start'] ?? $data['date']);
+        $this->forgetGoal($user, $weekStart);
 
         return response()->json([
             'ok' => true,

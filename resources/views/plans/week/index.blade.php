@@ -1045,6 +1045,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function resetForm() {
         editingId = null;
         hidePwError();
+        var titleG = document.getElementById('pwBundleTitle');
+        if (titleG) titleG.disabled = false;
+        var addB = document.getElementById('pwBundleAdd');
+        if (addB) { addB.disabled = false; addB.textContent = @json(__('Add to plan')); }
         var saveBtnR = document.getElementById('pwSave');
         if (saveBtnR) { saveBtnR.disabled = false; }
         chosenTaskId = null;
@@ -1828,23 +1832,32 @@ document.addEventListener('DOMContentLoaded', function () {
         var id = card.dataset.id;
 
         if (btn.dataset.action === 'workout-skip') {
-            if (!confirm(@json(__('Mark this workout as not done for this day?')))) return;
-            del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                // Workout cancel keeps history (cancelled, not deleted) — reload
-                // so the Skipped chip + session state render correctly.
-                window.location.reload();
-            });
+            (async function () {
+                var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Mark this workout as not done for this day?')), { isDelete: true }) : confirm(@json(__('Mark this workout as not done for this day?')));
+                if (!ok) return;
+                del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
+                    if (!res.body.ok) { pwToast(failMsg); return; }
+                    var meta = card.querySelector('.pw-item-meta');
+                    if (meta) meta.insertAdjacentHTML('beforeend', '<span class="pw-chip" style="background:#f1f5f9;color:#64748b;">' + @json(__('Skipped')) + '</span>');
+                    var skipBtn = card.querySelector('[data-action="workout-skip"]');
+                    if (skipBtn) skipBtn.remove();
+                    pwToast(@json(__('Done.')));
+                });
+            })();
             return;
         }
 
         if (btn.dataset.action === 'delete') {
-            if (!confirm(@json(__('Remove this allocation? The task itself stays untouched.')))) return;
-            del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                card.remove();
-                refreshCounts();
-            });
+            (async function () {
+                var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Remove this allocation? The task itself stays untouched.')), { isDelete: true }) : confirm(@json(__('Remove this allocation? The task itself stays untouched.')));
+                if (!ok) return;
+                del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
+                    if (!res.body.ok) { pwToast(failMsg); return; }
+                    card.remove();
+                    refreshCounts();
+                    pwToast(@json(__('Removed.')));
+                });
+            })();
             return;
         }
 
@@ -2099,19 +2112,23 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('pwBundleStep1').hidden = true;
         document.getElementById('pwBundleStep2').hidden = false;
         document.getElementById('pwBundleMembers').innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
-        fetch(@json(route('plans.items.history', ['item' => '__ID__'])).replace('__ID__', id), { headers: { 'Accept': 'application/json' } })
-            .finally(function () {
-                var card = board.querySelector('[data-item="' + id + '"]');
-                bundleMembers = [];
-                if (card) {
-                    var title = card.querySelector('.pw-item-title').textContent;
-                    document.getElementById('pwBundleTitle').value = title;
-                }
-                document.getElementById('pwBundleMembers').innerHTML = '<p class="cu-hint">' + @json(__('Re-pick topics from the task tab, then Next.')) + '</p>';
-                document.getElementById('pwBundleStep2').hidden = true;
-                document.getElementById('pwBundleStep1').hidden = false;
-                syncBundlePick();
-            });
+        fetch(@json(route('plans.bundles.show', ['item' => '__ID__'])).replace('__ID__', id), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (!j.ok) { showPwError(failMsg); return; }
+                var closed = !!j.item.session_closed_at;
+                document.getElementById('pwBundleTitle').value = j.item.title || '';
+                document.getElementById('pwBundleTitle').disabled = closed;
+                bundleMembers = (j.members || []).map(function (m) {
+                    return { task_id: m.task_id, title: m.title, breadcrumb: null, quantity: m.planned_quantity, unit: null, minutes: m.minutes, has_volume: m.planned_quantity !== null, scheduled: null };
+                });
+                renderBundleMembers(); renderBundleSummary();
+                var addBtn = document.getElementById('pwBundleAdd');
+                addBtn.disabled = closed;
+                addBtn.textContent = closed ? @json(__('Session closed — read only')) : @json(__('Save changes'));
+                if (closed) showPwError(@json(__('This session is closed. The bundle is read-only.')));
+            })
+            .catch(function () { showPwError(failMsg); });
     }
 });
 </script>

@@ -331,7 +331,7 @@
                                    href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString(), 'edit' => $exp->id]) }}"
                                    title="{{ __('Edit') }}"><i class="bi bi-pencil"></i></a>
                                 <form action="{{ route('plans.expectations.destroy', $exp) }}" method="POST"
-                                      onsubmit="return confirm({{ json_encode(__('Delete this expectation?')) }});">
+                                      onsubmit="return confirmSwal(this, {{ json_encode(__('Delete this expectation?')) }});">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="pe-icon-btn danger" title="{{ __('Delete') }}">

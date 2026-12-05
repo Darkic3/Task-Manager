@@ -169,7 +169,7 @@ final class BundleService
     }
 
     /** @param array<int,array{task_id:int,planned_quantity?:?float,planned_minutes?:?int}> $members */
-    public static function create(User $user, string $date, ?string $period, ?string $start, ?string $end, ?int $zoneId, ?string $title, array $members, ?int $totalMinutes = null): PlanItem
+    public static function create(User $user, string $date, ?string $period, ?string $start, ?string $end, ?int $zoneId, ?string $title, array $members, ?int $totalMinutes = null, ?string $weekStart = null): PlanItem
     {
         abort_if($members === [], 422, __('A bundle needs at least one topic.'));
         abort_if(count($members) > self::MAX_MEMBERS, 422, __('Too many topics in one bundle (max :n).', ['n' => self::MAX_MEMBERS]));
@@ -182,8 +182,8 @@ final class BundleService
             abort_if(Task::where('parent_id', $tid)->exists(), 422, __('Only leaf topics can join a bundle.'));
         }
 
-        return DB::transaction(function () use ($user, $date, $period, $start, $end, $zoneId, $title, $members, $tasks, $totalMinutes) {
-            $weekStart = WeeklyPlan::weekStartFor($date)->toDateString();
+        return DB::transaction(function () use ($user, $date, $period, $start, $end, $zoneId, $title, $members, $tasks, $totalMinutes, $weekStart) {
+            $weekStart ??= WeeklyPlan::weekStartFor($date)->toDateString();
             $plan = WeeklyPlan::firstOrCreate(
                 ['user_id' => $user->id, 'week_start' => $weekStart],
                 ['status' => WeeklyPlan::STATUS_DRAFT]

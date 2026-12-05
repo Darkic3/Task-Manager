@@ -78,7 +78,10 @@ for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
                             <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Cancel') }}</button><button type="submit" class="pl-btn-primary">{{ __('Add') }}</button></div>
                         </form>
                     </div>
-                    <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Close') }}</button></div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+                        <button type="button" class="pl-btn-ghost" data-bundle-pick data-date="{{ $day->toDateString() }}" data-zone-id="{{ $zone['id'] }}" style="flex:1;">📦 {{ __('Study bundle') }}</button>
+                        <button type="button" class="pl-btn-ghost" data-close-sheet>{{ __('Close') }}</button>
+                    </div>
                 </div>
             </div>
         </div>
