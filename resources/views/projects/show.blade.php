@@ -136,6 +136,9 @@
             <a href="{{ route('projects.tasks.index', $project) }}" class="pj-btn primary">
                 <i class="bi bi-list-task"></i> <span>{{ __('Tasks') }}</span>
             </a>
+            <a href="{{ route('projects.bulk-tasks.create', $project) }}" class="pj-btn">
+                <i class="bi bi-list-plus"></i> <span>{{ __('Bulk add') }}</span>
+            </a>
             <a href="{{ route('projects.edit', $project) }}?return_to={{ urlencode(request()->fullUrl()) }}" class="pj-btn">
                 <i class="bi bi-pencil"></i> <span>{{ __('Edit') }}</span>
             </a>

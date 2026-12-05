@@ -120,6 +120,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class, EnsureOwnedRouteModels:
     Route::patch('projects/{project}/move-nodes', [ProjectController::class, 'moveNodes'])->name('projects.nodes.move');
     Route::patch('projects/{node}/convert', [ProjectController::class, 'convertNode'])->name('projects.nodes.convert');
     Route::patch('projects/{node}/rename', [ProjectController::class, 'renameNode'])->name('projects.nodes.rename');
+    Route::get('projects/{project}/bulk-tasks', [\App\Http\Controllers\ProjectBulkTaskController::class, 'create'])->name('projects.bulk-tasks.create');
+    Route::post('projects/{project}/bulk-tasks/preview', [\App\Http\Controllers\ProjectBulkTaskController::class, 'preview'])->name('projects.bulk-tasks.preview');
+    Route::post('projects/{project}/bulk-tasks', [\App\Http\Controllers\ProjectBulkTaskController::class, 'store'])->name('projects.bulk-tasks.store');
     Route::resource('projects', ProjectController::class);
     Route::get('projects/{project}/tasks', [TaskController::class, 'index'])->name('projects.tasks.index');
     Route::get('projects/{project}/tasks/views/{view}', [TaskController::class, 'viewFragment'])->name('projects.tasks.views');
