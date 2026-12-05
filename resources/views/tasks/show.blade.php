@@ -147,6 +147,39 @@ a.ts-sub-title:hover { color:#7c3aed; }
 }
 .ts-cl-btn:hover { background:#6d28d9; }
 
+/* ── Study progress card ── */
+.ts-study-card { margin-top:14px; border:1px solid #e9e4fb; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 2px 12px rgba(124,58,237,.06); }
+.ts-study-head { display:flex; align-items:center; gap:10px; padding:12px 16px; background:linear-gradient(135deg,#f5f3ff,#eef2ff); border-bottom:1px solid #ece9fd; }
+.ts-study-ico { width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; flex-shrink:0; }
+.ts-study-title { font-size:14px; font-weight:800; color:#1f2328; margin:0; }
+.ts-study-sub { font-size:11.5px; color:#8b8d98; margin:2px 0 0; font-weight:500; }
+.ts-study-body { padding:14px 16px; }
+.ts-stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; }
+.ts-stat { background:#f8fafc; border:1px solid #eef0f2; border-radius:10px; padding:8px 10px; }
+.ts-stat-lbl { font-size:10.5px; font-weight:700; color:#8b8d98; text-transform:uppercase; letter-spacing:.4px; }
+.ts-stat-val { font-size:15px; font-weight:800; color:#1f2328; margin-top:2px; font-variant-numeric:tabular-nums; }
+.ts-stat-val small { font-size:11px; font-weight:600; color:#8b8d98; }
+.ts-study-pb { height:8px; background:#eef0f2; border-radius:6px; overflow:hidden; margin-top:12px; }
+.ts-study-pb > span { display:block; height:100%; background:linear-gradient(90deg,#7c3aed,#06b6d4); border-radius:6px; transition:width .3s; }
+.ts-speed-line { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px dashed #e5e7eb; font-size:12.5px; color:#3d4149; }
+.ts-speed-badge { display:inline-flex; align-items:center; gap:5px; background:#eef2ff; color:#4f46e5; border-radius:12px; padding:3px 10px; font-size:11.5px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ts-speed-meta { font-size:11px; color:#8b8d98; }
+.ts-study-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.ts-split-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:8px; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; font-size:12.5px; font-weight:700; text-decoration:none; box-shadow:0 2px 8px rgba(124,58,237,.3); }
+.ts-split-btn:hover { color:#fff; filter:brightness(1.05); }
+.ts-study-hint { font-size:11.5px; color:#8b8d98; align-self:center; }
+.ts-legacy-note { font-size:11.5px; color:#ad6800; background:#fdf4de; border-radius:8px; padding:6px 10px; margin-top:8px; }
+.ts-record-form { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid #eef0f2; align-items:flex-end; }
+.ts-field { display:flex; flex-direction:column; gap:4px; }
+.ts-field > span { font-size:11px; font-weight:700; color:#8b8d98; }
+.ts-study-input { border:1.5px solid #e5e7eb; border-radius:8px; padding:8px 10px; font-size:13px; color:#1f2328; background:#fff; outline:none; min-width:0; font-variant-numeric:tabular-nums; }
+.ts-study-input:focus { border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.1); }
+.ts-study-input[type="date"] { direction:ltr; }
+.ts-session { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:#3d4149; background:#f8fafc; border:1px solid #eef0f2; border-radius:8px; padding:7px 10px; }
+.ts-session-date { font-size:11.5px; font-weight:700; color:#7c3aed; background:#ede9fe; border-radius:10px; padding:2px 8px; white-space:nowrap; }
+.ts-session-act { font-size:11px; font-weight:700; color:#0891b2; background:#cffafe; border-radius:10px; padding:2px 8px; white-space:nowrap; }
+@media(max-width:640px){ .ts-record-form { flex-direction:column; align-items:stretch; } .ts-field { width:100%; } .ts-study-input { width:100% !important; } }
+
 /* Status modal — minimal */
 .ts-modal-overlay {
     position:fixed; inset:0; background:rgba(20,22,28,.45); z-index:9000;
@@ -218,13 +251,13 @@ a.ts-sub-title:hover { color:#7c3aed; }
             </a>
         @else
             <a href="{{ route('tasks.index') }}" class="ts-back">
-                <i class="bi bi-arrow-left"></i> Tasks
+                <i class="bi bi-arrow-left"></i> {{ __('Tasks') }}
             </a>
         @endif
         <span class="ts-id">TASK-{{ str_pad($task->id, 4, '0', STR_PAD_LEFT) }}</span>
         <div class="ts-top-actions">
             <a href="{{ route('tasks.edit', $task->id) }}?return_to={{ urlencode(request()->fullUrl()) }}" class="ts-icon-btn">
-                <i class="bi bi-pencil"></i> Edit
+                <i class="bi bi-pencil"></i> {{ __('Edit') }}
             </a>
             <button class="ts-icon-btn danger" onclick="confirmDelete()">
                 <i class="bi bi-trash"></i>
@@ -236,7 +269,7 @@ a.ts-sub-title:hover { color:#7c3aed; }
 
     <div class="ts-attr-line">
         <button class="ts-chip {{ $task->status }}" onclick="openStatusModal()" title="{{ __('Change status') }}">
-            <span class="ts-dot"></span>{{ $statusLabel }}
+            <span class="ts-dot"></span>{{ __($statusLabel) }}
         </button>
         <span class="ts-prio {{ $task->priority }}">{{ __(ucfirst($task->priority)) }}</span>
         @if($task->due_date)
@@ -275,45 +308,59 @@ a.ts-sub-title:hover { color:#7c3aed; }
         $spd = $studySpeed ?? null;
         $fmt1 = fn ($v) => $v === null ? '–' : rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
     @endphp
-    <div class="ts-study" style="margin-top:12px;border:1px solid #eef0f2;border-radius:8px;padding:12px 14px;background:#fafbff;">
-        <h2 class="ts-h" style="margin-bottom:8px;">{{ __('Study progress') }}</h2>
-        @if($studyPlanned !== null)
-            <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#3d4149;">
-                <span>{{ __('Planned') }}: <strong>{{ rtrim(rtrim(number_format($studyPlanned, 1), '0'), '.') }}</strong></span>
-                <span>{{ __('Actual') }}: <strong>{{ rtrim(rtrim(number_format($studyActual, 1), '0'), '.') }}</strong></span>
-                <span>{{ __('Remaining') }}: <strong>{{ $studyRemaining !== null ? rtrim(rtrim(number_format($studyRemaining, 1), '0'), '.') : '–' }}</strong></span>
-                <span>{{ __('Time') }}: <strong>{{ $studyMinutes }}m</strong></span>
-                <span>{{ __('Progress') }}: <strong>{{ $studyProgress !== null ? $studyProgress.'%' : __('no target') }}</strong></span>
+    <div class="ts-study-card">
+        <div class="ts-study-head">
+            <span class="ts-study-ico"><i class="bi bi-book"></i></span>
+            <div style="min-width:0;">
+                <h2 class="ts-study-title">{{ __('Study progress') }}</h2>
+                <p class="ts-study-sub">{{ $task->project ? $task->project->name : __('No project') }} · {{ $task->title }}</p>
             </div>
+            @if(($studyProgress ?? null) !== null)
+                <span style="margin-inline-start:auto;font-size:13px;font-weight:800;color:#7c3aed;white-space:nowrap;">{{ app_num($studyProgress) }}٪</span>
+            @endif
+        </div>
+        <div class="ts-study-body">
+        @if($studyPlanned !== null)
+            <div class="ts-stat-grid">
+                <div class="ts-stat"><div class="ts-stat-lbl">{{ __('Planned') }}</div><div class="ts-stat-val">{{ app_num(rtrim(rtrim(number_format($studyPlanned, 1), '0'), '.')) }} <small>{{ __('pages') }}</small></div></div>
+                <div class="ts-stat"><div class="ts-stat-lbl">{{ __('Actual') }}</div><div class="ts-stat-val">{{ app_num(rtrim(rtrim(number_format($studyActual, 1), '0'), '.')) }} <small>{{ __('pages') }}</small></div></div>
+                <div class="ts-stat"><div class="ts-stat-lbl">{{ __('Remaining') }}</div><div class="ts-stat-val">{{ $studyRemaining !== null ? app_num(rtrim(rtrim(number_format($studyRemaining, 1), '0'), '.')) : '–' }} <small>{{ __('pages') }}</small></div></div>
+                <div class="ts-stat"><div class="ts-stat-lbl">{{ __('Time') }}</div><div class="ts-stat-val">{{ app_num($studyMinutes) }} <small>{{ __('Minutes') }}</small></div></div>
+            </div>
+            @if(($studyProgress ?? null) !== null)
+                <div class="ts-study-pb"><span style="width:{{ max(0, min(100, (int) $studyProgress)) }}%;"></span></div>
+            @endif
             @if($ps)
-            <div data-plan-stats style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#3d4149;margin-top:8px;border-top:1px dashed #e5e7eb;padding-top:8px;">
-                <span>{{ __('Scheduled') }}: <strong data-scheduled>{{ $fmt1($ps['scheduled_pages']) }}</strong> {{ __('pages') }}</span>
-                <span>{{ __('Unscheduled') }}: <strong data-unscheduled>{{ $fmt1($ps['unscheduled_pages']) }}</strong> {{ __('pages') }}</span>
+            <div class="ts-speed-line">
+                <span style="font-weight:800;color:#1f2328;">{{ __('Scheduled') }}: {{ app_num($fmt1($ps['scheduled_pages'])) }} {{ __('pages') }}</span>
+                <span style="color:#c1c4cc;">·</span>
+                <span>{{ __('Unscheduled') }}: {{ app_num($fmt1($ps['unscheduled_pages'])) }} {{ __('pages') }}</span>
                 @if($spd && $spd['pages_per_hour'])
-                    <span>{{ __('Speed') }}: <strong>{{ $fmt1($spd['pages_per_hour']) }} {{ __('p/h') }}</strong> <span style="color:#8b8d98;">({{ $spd['source'] }} · {{ $spd['confidence'] }} · {{ $spd['sample_count'] }} {{ __('samples') }})</span></span>
+                    <span class="ts-speed-badge"><i class="bi bi-lightning-charge"></i>{{ app_num($fmt1($spd['pages_per_hour'])) }} {{ __('p/h') }}</span>
+                    <span class="ts-speed-meta">({{ $spd['source'] }} · {{ $spd['confidence'] }} · {{ app_num($spd['sample_count']) }} {{ __('samples') }})</span>
                 @else
-                    <span style="color:#8b8d98;">{{ __('No reliable speed yet') }}</span>
+                    <span class="ts-speed-meta">{{ __('No reliable speed yet') }}</span>
                 @endif
             </div>
             @endif
-            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-                <a href="{{ route('plans.tasks.split.create', $task) }}" data-split-link style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;background:#7c3aed;color:#fff;font-size:12.5px;font-weight:600;text-decoration:none;">{{ __('Split into parts') }}</a>
-                <span style="font-size:11.5px;color:#8b8d98;align-self:center;">{{ __('POST /plans/tasks/:id/split — preview shows speed, source & confidence') }}</span>
+            <div class="ts-study-actions">
+                <a href="{{ route('plans.tasks.split.create', $task) }}" data-split-link class="ts-split-btn"><i class="bi bi-scissors"></i>{{ __('Split into parts') }}</a>
+                <span class="ts-study-hint">{{ __('Divide this task into daily parts based on your speed.') }}</span>
             </div>
             @if($task->hasLegacyParentDirectSessions() && $task->children->isNotEmpty())
-                <div style="font-size:11.5px;color:#ad6800;margin-top:6px;">{{ __('Includes sessions recorded directly on this parent before it had subtasks.') }}</div>
+                <div class="ts-legacy-note">{{ __('Includes sessions recorded directly on this parent before it had subtasks.') }}</div>
             @endif
         @else
-            <div style="font-size:13px;color:#6b6f78;">{{ __('No study target set.') }} {{ __('Actual') }}: <strong>{{ rtrim(rtrim(number_format($studyActual, 1), '0'), '.') }}</strong> · {{ $studyMinutes }}m</div>
+            <div style="font-size:13px;color:#6b6f78;">{{ __('No study target set.') }} — {{ __('Actual') }}: <strong>{{ app_num(rtrim(rtrim(number_format($studyActual, 1), '0'), '.')) }}</strong> · {{ app_num($studyMinutes) }} {{ __('Minutes') }}</div>
         @endif
-        <form method="POST" action="{{ route('study-sessions.store') }}" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-end;">
+        <form method="POST" action="{{ route('study-sessions.store') }}" class="ts-record-form">
             @csrf
             <input type="hidden" name="task_id" value="{{ $task->id }}">
-            <label style="font-size:11px;color:#8b8d98;">{{ __('Pages') }}<br><input type="number" name="pages_read" min="0" max="9999" step="0.5" class="te-input" style="width:90px;"></label>
-            <label style="font-size:11px;color:#8b8d98;">{{ __('Minutes') }}<br><input type="number" name="duration_minutes" min="0" max="100000" step="1" class="te-input" style="width:90px;"></label>
-            <label style="font-size:11px;color:#8b8d98;">{{ __('Date') }}<br><input type="date" name="studied_at" class="te-input" style="width:150px;"></label>
-            <label style="font-size:11px;color:#8b8d98;">{{ __('Activity') }}<br>
-                <select name="activity_type" class="te-input" style="width:140px;">
+            <label class="ts-field"><span>{{ __('Pages') }}</span><input type="number" name="pages_read" min="0" max="9999" step="0.5" class="ts-study-input" style="width:90px;" placeholder="۰"></label>
+            <label class="ts-field"><span>{{ __('Minutes') }}</span><input type="number" name="duration_minutes" min="0" max="100000" step="1" class="ts-study-input" style="width:90px;" placeholder="۰"></label>
+            <label class="ts-field"><span>{{ __('Date') }}</span><x-jalali-date name="studied_at" class="ts-study-input" style="width:150px;" /></label>
+            <label class="ts-field"><span>{{ __('Activity') }}</span>
+                <select name="activity_type" class="ts-study-input" style="width:140px;">
                     <option value="">—</option>
                     <option value="reading">{{ __('Reading') }}</option>
                     <option value="review">{{ __('Review') }}</option>
@@ -326,11 +373,11 @@ a.ts-sub-title:hover { color:#7c3aed; }
         @if($studySessions->isNotEmpty())
             <div style="margin-top:10px;display:grid;gap:6px;">
                 @foreach($studySessions as $s)
-                    <div style="font-size:12.5px;color:#3d4149;display:flex;gap:10px;flex-wrap:wrap;">
-                        <span style="color:#8b8d98;">{{ $s->started_at?->format('Y-m-d') }}</span>
-                        <span>{{ __('Pages') }}: <strong>{{ $s->pages_read !== null ? rtrim(rtrim(number_format((float) $s->pages_read, 1), '0'), '.') : '–' }}</strong></span>
-                        <span>{{ (int) floor(((int) ($s->duration_seconds ?? 0)) / 60) }}m</span>
-                        @if($s->activity_type)<span style="color:#7c3aed;">{{ $s->activity_type }}</span>@endif
+                    <div class="ts-session">
+                        <span class="ts-session-date">{{ app_date($s->started_at ?? $s->created_at) }}</span>
+                        <span>{{ __('Pages') }}: <strong>{{ $s->pages_read !== null ? app_num(rtrim(rtrim(number_format((float) $s->pages_read, 1), '0'), '.')) : '–' }}</strong></span>
+                        <span>{{ app_num((int) floor((($s->duration_seconds ?? 0) / 60))) }} {{ __('Minutes') }}</span>
+                        @if($s->activity_type)<span class="ts-session-act">{{ __($s->activity_type === 'test_analysis' ? 'Test analysis' : ucfirst($s->activity_type)) }}</span>@endif
                         @if($s->description)<span style="color:#6b6f78;">{{ \Illuminate\Support\Str::limit($s->description, 80) }}</span>@endif
                     </div>
                 @endforeach
@@ -338,6 +385,7 @@ a.ts-sub-title:hover { color:#7c3aed; }
         @else
             <div class="ts-empty" style="margin-top:8px;">{{ __('No study sessions yet.') }}</div>
         @endif
+        </div>
     </div>
 
     @if($task->description)
@@ -491,8 +539,8 @@ a.ts-sub-title:hover { color:#7c3aed; }
             @endforeach
         </div>
         <div class="ts-modal-foot">
-            <button class="ts-modal-cancel" onclick="closeStatusModal()">Cancel</button>
-            <button class="ts-modal-save" onclick="saveStatus()">Update</button>
+            <button class="ts-modal-cancel" onclick="closeStatusModal()">{{ __('Cancel') }}</button>
+            <button class="ts-modal-save" onclick="saveStatus()">{{ __('Update') }}</button>
         </div>
     </div>
 </div>
