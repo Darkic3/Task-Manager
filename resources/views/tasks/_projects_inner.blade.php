@@ -1,7 +1,9 @@
 @php
     $flatAll = collect($tasks)->flatten();
     $orphanTasks = $flatAll->filter(fn ($t) => $t->project_id === null)->values()
-        ->sortBy(fn ($t) => $t->status === 'completed' ? 1 : 0)->values();
+        ->sort(fn ($a, $b) => (($a->status === 'completed' ? 1 : 0) <=> ($b->status === 'completed' ? 1 : 0))
+            ?: ((int) ($a->sort_order ?? 0) <=> (int) ($b->sort_order ?? 0))
+            ?: ((int) $a->id <=> (int) $b->id))->values();
     $orphanOpen = $orphanTasks->filter(fn ($t) => $t->status !== 'completed' && $t->parent_id === null)->values();
     $orphanCompletedCount = $orphanTasks->where('status', 'completed')->count();
     $tasksByProject = $flatAll->filter(fn ($t) => $t->project_id !== null)->groupBy(fn ($t) => (int) $t->project_id);

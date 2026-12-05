@@ -20,36 +20,383 @@ class PlanItemController extends Controller
 {
     /**
      * Server-side task search for the allocation picker.
-     * Only the user's own open tasks in active projects, max 20 rows.
+     * Only the user's own open tasks in active projects.
+     * Ordered exactly like the Tasks > Projects view:
+     * project sort_order, then task sort_order, then id (ascending).
+     * Supports ?q= for text search and ?project_id= to browse one
+     * project subtree (e.g. open 6-1 inside autism and tick its tasks).
      */
     public function searchTasks(Request $request)
     {
         $user = Auth::user();
         $q = trim((string) $request->input('q', ''));
+        $rawPid = $request->input('project_id');
+        $isOrphanScope = ($rawPid === '0' || $rawPid === 0);
+        $projectId = ($rawPid === null || $rawPid === '') ? null : (int) $rawPid;
+
+        $allowedProjectIds = Project::activeIdsForUser($user->id);
+        if ($projectId !== null && $projectId !== 0 && ! in_array($projectId, $allowedProjectIds, true)) {
+            return response()->json(['ok' => true, 'tasks' => [], 'projects' => []]);
+        }
+
+        // When browsing a project, include its whole subtree (chapters,
+        // sections, lessons) so 6-1 / 6-2 / 6-3 are reachable in one place.
+        // project_id 0 = orphan folder (tasks without project only).
+        $scopeIds = null;
+        $orphanOnly = false;
+        if ($isOrphanScope) {
+            $orphanOnly = true;
+        } elseif ($projectId !== null) {
+            $root = Project::where('id', $projectId)->where('user_id', $user->id)->first();
+            $scopeIds = $root ? $root->descendantProjectIds() : [$projectId];
+        }
 
         $query = Task::where('user_id', $user->id)
             ->where('status', '!=', 'completed')
-            ->where(function ($w) use ($user) {
+            ->where(function ($w) use ($allowedProjectIds) {
                 $w->whereNull('project_id')
-                    ->orWhereIn('project_id', Project::activeIdsForUser($user->id));
+                    ->orWhereIn('project_id', $allowedProjectIds);
             })
-            ->with('project:id,name');
+            ->with(['project:id,name,parent_id,sort_order', 'parent:id,title']);
+
+        if ($scopeIds !== null) {
+            $query->whereIn('project_id', $scopeIds);
+        }
+        if ($orphanOnly) {
+            $query->whereNull('project_id');
+        }
 
         if ($q !== '') {
             $query->where('title', 'like', "%{$q}%");
         }
 
-        $tasks = $query->orderByDesc('id')->limit(20)->get();
+        // Same order as Tasks page: project order first, then manual
+        // task order (drag & drop = sort_order), then id. Never desc.
+        $tasks = $query->get()->sort(fn ($a, $b) => (
+            ((int) ($a->project?->sort_order ?? 999999) <=> (int) ($b->project?->sort_order ?? 999999))
+            ?: ((int) ($a->sort_order ?? 0) <=> (int) ($b->sort_order ?? 0))
+            ?: ((int) $a->id <=> (int) $b->id)
+        ))->values()->take($projectId !== null || $q !== '' ? 100 : 20);
+
+        $pathMap = Project::pathMap($user->id);
 
         return response()->json([
             'ok' => true,
             'tasks' => $tasks->map(fn (Task $t) => [
                 'id' => $t->id,
                 'title' => $t->title,
+                'project_id' => $t->project_id,
                 'project' => $t->project?->name,
+                'project_path' => $t->project_id ? ($pathMap[(int) $t->project_id] ?? $t->project?->name) : null,
+                'parent_id' => $t->parent_id,
+                'parent_title' => $t->parent?->title,
                 'priority' => $t->priority,
                 'status' => $t->status,
                 'due_date' => $t->due_date?->toDateString(),
+                'sort_order' => (int) ($t->sort_order ?? 0),
+                'weight' => $t->weight !== null ? (float) $t->weight : null,
+                'planned_pages' => $t->planned_pages !== null ? (float) $t->planned_pages : null,
+                'volume' => $t->volume !== null ? (float) $t->volume : null,
+                'estimated_hours' => $t->estimated_hours !== null ? (float) $t->estimated_hours : null,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Hierarchical browser for the allocation picker.
+     * GET /plans/browse?project_id=X (null = roots).
+     * Returns breadcrumb + direct child projects + direct tasks,
+     * all in Tasks-page order (sort_order, id). Selection persists
+     * client-side so ticks from 6-1 and 6-2 can be added together.
+     */
+    public function browse(Request $request)
+    {
+        $user = Auth::user();
+        $raw = $request->input('project_id');
+        $isOrphan = ($raw === '0' || $raw === 0);
+        $projectId = ($raw === null || $raw === '') ? null : (int) $raw;
+
+        $allowed = Project::activeIdsForUser($user->id);
+        if ($projectId !== null && $projectId !== 0 && ! in_array($projectId, $allowed, true)) {
+            return response()->json(['ok' => true, 'current' => null, 'breadcrumb' => [], 'child_projects' => [], 'tasks' => []]);
+        }
+
+        $noProjectLabel = __('No project');
+
+        // Orphan folder contents: tasks without any project (tree order).
+        if ($isOrphan) {
+            $orphanTasks = Task::where('user_id', $user->id)
+                ->where('status', '!=', 'completed')
+                ->whereNull('project_id')
+                ->with('parent:id,title')
+                ->orderBy('sort_order')->orderBy('id')
+                ->get();
+            $byId = $orphanTasks->keyBy('id');
+            $kidsOf = [];
+            foreach ($orphanTasks as $t) {
+                $pk = $t->parent_id === null ? '__root' : (int) $t->parent_id;
+                if ($pk !== '__root' && ! $byId->has($pk)) {
+                    $pk = '__root';
+                }
+                $kidsOf[$pk][] = $t;
+            }
+            foreach ($kidsOf as &$grp) {
+                usort($grp, fn ($a, $b) => ((int) ($a->sort_order ?? 0) <=> (int) ($b->sort_order ?? 0)) ?: ((int) $a->id <=> (int) $b->id));
+            }
+            unset($grp);
+            $ordered = [];
+            $walkO = function ($pk, $depth) use (&$walkO, &$kidsOf, &$ordered) {
+                foreach ($kidsOf[$pk] ?? [] as $t) {
+                    $t->setAttribute('_depth', $depth);
+                    $ordered[] = $t;
+                    $walkO((int) $t->id, $depth + 1);
+                }
+            };
+            $walkO('__root', 0);
+            $cc = [];
+            foreach ($orphanTasks as $t) {
+                if ($t->parent_id !== null) {
+                    $cc[(int) $t->parent_id] = ($cc[(int) $t->parent_id] ?? 0) + 1;
+                }
+            }
+            $tasks = collect($ordered)->values()->map(fn (Task $t) => [
+                'id' => $t->id,
+                'title' => $t->title,
+                'project_id' => null,
+                'parent_id' => $t->parent_id,
+                'parent_title' => $t->parent?->title,
+                'depth' => (int) ($t->getAttribute('_depth') ?? 0),
+                'priority' => $t->priority,
+                'status' => $t->status,
+                'due_date' => $t->due_date?->toDateString(),
+                'sort_order' => (int) ($t->sort_order ?? 0),
+                'weight' => $t->weight !== null ? (float) $t->weight : null,
+                'planned_pages' => $t->planned_pages !== null ? (float) $t->planned_pages : null,
+                'volume' => $t->volume !== null ? (float) $t->volume : null,
+                'estimated_hours' => $t->estimated_hours !== null ? (float) $t->estimated_hours : null,
+                'has_children' => ($cc[(int) $t->id] ?? 0) > 0,
+                'children_count' => (int) ($cc[(int) $t->id] ?? 0),
+            ])->values();
+
+            return response()->json([
+                'ok' => true,
+                'current' => ['id' => 0, 'name' => $noProjectLabel, 'type' => 'orphan'],
+                'breadcrumb' => [['id' => 0, 'name' => $noProjectLabel]],
+                'child_projects' => [],
+                'tasks' => $tasks,
+            ]);
+        }
+
+        $current = null;
+        $breadcrumb = [];
+        if ($projectId !== null) {
+            $current = Project::where('id', $projectId)->where('user_id', $user->id)->first(['id', 'name', 'parent_id', 'type']);
+            if (! $current) {
+                return response()->json(['ok' => true, 'current' => null, 'breadcrumb' => [], 'child_projects' => [], 'tasks' => []]);
+            }
+            // Ancestor chain root → parent via breadcrumb() (uses parent relation).
+            $current->load('parent');
+            foreach ($current->breadcrumb() as $anc) {
+                $breadcrumb[] = ['id' => (int) $anc->id, 'name' => $anc->name];
+            }
+            $breadcrumb[] = ['id' => (int) $current->id, 'name' => $current->name];
+        }
+
+        $children = Project::where('user_id', $user->id)
+            ->whereIn('id', $allowed)
+            ->when($projectId === null, fn ($q) => $q->whereNull('parent_id'), fn ($q) => $q->where('parent_id', $projectId))
+            ->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name', 'parent_id', 'type', 'sort_order']);
+
+        // Open-task counts per project subtree (for folder badges).
+        // One grouped query for totals + dones, summed over descendants.
+        $rows = Task::where('user_id', $user->id)
+            ->where(function ($w) use ($allowed) {
+                $w->whereNull('project_id')->orWhereIn('project_id', $allowed);
+            })
+            ->selectRaw('project_id, COUNT(*) as total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as done', ['completed'])
+            ->groupBy('project_id')
+            ->get();
+        $totalByPid = [];
+        $doneByPid = [];
+        foreach ($rows as $r) {
+            $totalByPid[$r->project_id] = (int) $r->total;
+            $doneByPid[$r->project_id] = (int) ($r->done ?? 0);
+        }
+        $allOpen = [];
+        foreach ($totalByPid as $pid => $tot) {
+            $allOpen[$pid] = $tot - ($doneByPid[$pid] ?? 0);
+        }
+        $childPayload = [];
+        foreach ($children as $child) {
+            $desc = $child->descendantProjectIds();
+            $total = 0;
+            $done = 0;
+            foreach ($desc as $did) {
+                $total += (int) ($totalByPid[$did] ?? 0);
+                $done += (int) ($doneByPid[$did] ?? 0);
+            }
+            $open = $total - $done;
+            $hasKids = Project::where('user_id', $user->id)->where('parent_id', $child->id)->exists();
+            $childPayload[] = [
+                'id' => (int) $child->id,
+                'name' => $child->name,
+                'type' => $child->type,
+                'open_tasks' => $open,
+                'total_tasks' => $total,
+                'done_tasks' => $done,
+                'progress' => $total > 0 ? (int) round($done / $total * 100) : 0,
+                'has_children' => (bool) $hasKids,
+            ];
+        }
+
+        // Direct tasks only — subtasks stay attached to their parent via depth.
+        // Roots show ONLY folders (no mixed orphan rows): orphan tasks live
+        // inside the dedicated "No project" folder (id 0).
+        if ($projectId === null) {
+            $orphanTotal = (int) ($totalByPid[null] ?? 0);
+            // whereNull groups under null key differently; count directly.
+            $orphanTotal = Task::where('user_id', $user->id)
+                ->where('status', '!=', 'completed')
+                ->whereNull('project_id')
+                ->count();
+            $orphanDone = 0;
+            if ($orphanTotal > 0) {
+                $childPayload[] = [
+                    'id' => 0,
+                    'name' => $noProjectLabel,
+                    'type' => 'orphan',
+                    'open_tasks' => (int) $orphanTotal,
+                    'total_tasks' => (int) $orphanTotal,
+                    'done_tasks' => 0,
+                    'progress' => 0,
+                    'has_children' => false,
+                ];
+            }
+
+            return response()->json([
+                'ok' => true,
+                'current' => null,
+                'breadcrumb' => [],
+                'child_projects' => $childPayload,
+                'tasks' => [],
+            ]);
+        }
+
+        $taskQuery = Task::where('user_id', $user->id)
+            ->where('status', '!=', 'completed')
+            ->where('project_id', $projectId)
+            ->with('parent:id,title')
+            ->orderBy('sort_order')->orderBy('id')
+            ->get();
+
+        // Tree order exactly like Tasks page: parent then its subtree (DFS),
+        // siblings by (sort_order, id). Flat sort_order alone mixes children
+        // of different parents — DFS keeps 6-1 / 6-2 / chapters grouped.
+        $byId = $taskQuery->keyBy('id');
+        $kidsOf = [];
+        foreach ($taskQuery as $t) {
+            $pk = $t->parent_id === null ? '__root' : (int) $t->parent_id;
+            // Orphaned parent (outside this project) treated as root.
+            if ($pk !== '__root' && ! $byId->has($pk)) {
+                $pk = '__root';
+            }
+            $kidsOf[$pk][] = $t;
+        }
+        foreach ($kidsOf as &$grp) {
+            usort($grp, fn ($a, $b) => ((int) ($a->sort_order ?? 0) <=> (int) ($b->sort_order ?? 0)) ?: ((int) $a->id <=> (int) $b->id));
+        }
+        unset($grp);
+        $ordered = [];
+        $walkTask = function ($pk, $depth) use (&$walkTask, &$kidsOf, &$ordered) {
+            foreach ($kidsOf[$pk] ?? [] as $t) {
+                $t->setAttribute('_depth', $depth);
+                $ordered[] = $t;
+                $walkTask((int) $t->id, $depth + 1);
+            }
+        };
+        $walkTask('__root', 0);
+        $childrenCount = [];
+        foreach ($taskQuery as $t) {
+            if ($t->parent_id !== null) {
+                $childrenCount[(int) $t->parent_id] = ($childrenCount[(int) $t->parent_id] ?? 0) + 1;
+            }
+        }
+        // Depth within this project's task tree (for indent).
+        // Completed sink already filtered; keep manual order, open first is implicit.
+        $tasks = collect($ordered)->values()->map(fn (Task $t) => [
+            'id' => $t->id,
+            'title' => $t->title,
+            'project_id' => $t->project_id,
+            'parent_id' => $t->parent_id,
+            'parent_title' => $t->parent?->title,
+            'depth' => (int) ($t->getAttribute('_depth') ?? 0),
+            'priority' => $t->priority,
+            'status' => $t->status,
+            'due_date' => $t->due_date?->toDateString(),
+            'sort_order' => (int) ($t->sort_order ?? 0),
+            'weight' => $t->weight !== null ? (float) $t->weight : null,
+            'planned_pages' => $t->planned_pages !== null ? (float) $t->planned_pages : null,
+            'volume' => $t->volume !== null ? (float) $t->volume : null,
+            'estimated_hours' => $t->estimated_hours !== null ? (float) $t->estimated_hours : null,
+            'has_children' => ($childrenCount[(int) $t->id] ?? 0) > 0,
+            'children_count' => (int) ($childrenCount[(int) $t->id] ?? 0),
+        ])->values();
+
+        // Orphan count for root badge is tasks count itself.
+        $curTotal = 0;
+        $curDone = 0;
+        if ($current) {
+            foreach ($current->descendantProjectIds() as $did) {
+                $curTotal += (int) ($totalByPid[$did] ?? 0);
+                $curDone += (int) ($doneByPid[$did] ?? 0);
+            }
+        }
+        $pathMap = Project::pathMap($user->id);
+        return response()->json([
+            'ok' => true,
+            'current' => $current ? [
+                'id' => (int) $current->id,
+                'name' => $current->name,
+                'type' => $current->type,
+                'path' => $pathMap[(int) $current->id] ?? $current->name,
+                'open_tasks' => $curTotal - $curDone,
+                'total_tasks' => $curTotal,
+                'progress' => $curTotal > 0 ? (int) round($curDone / $curTotal * 100) : 0,
+            ] : null,
+            'breadcrumb' => $breadcrumb,
+            'child_projects' => $childPayload,
+            'tasks' => $tasks,
+        ]);
+    }
+
+    /**
+     * Project tree for the allocation picker dropdown.
+     * Same order as Tasks > Projects view (sort_order, id).
+     */
+    public function searchProjects()
+    {
+        $user = Auth::user();
+        $projects = Project::where('user_id', $user->id)
+            ->whereIn('id', Project::activeIdsForUser($user->id))
+            ->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name', 'parent_id', 'type', 'sort_order']);
+        $pathMap = Project::pathMap($user->id);
+        $counts = Task::where('user_id', $user->id)
+            ->where('status', '!=', 'completed')
+            ->selectRaw('project_id, COUNT(*) as c')
+            ->groupBy('project_id')
+            ->pluck('c', 'project_id');
+
+        return response()->json([
+            'ok' => true,
+            'projects' => $projects->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'path' => $pathMap[(int) $p->id] ?? $p->name,
+                'depth' => substr_count($pathMap[(int) $p->id] ?? $p->name, '/'),
+                'type' => $p->type,
+                'open_tasks' => (int) ($counts[$p->id] ?? 0),
             ])->values(),
         ]);
     }
@@ -106,6 +453,91 @@ class PlanItemController extends Controller
         return redirect()
             ->route('plans.week.index', ['weekStart' => $plan->week_start->toDateString()])
             ->with('success', __('Activity allocated.'));
+    }
+
+    /**
+     * Bulk allocate several tasks to the same day/period with one click.
+     * Each task becomes its own PlanItem (one card per task), preserving
+     * the order the user ticked them in.
+     */
+    public function storeBulk(Request $request)
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'week_start' => 'required|date',
+            'date' => 'required|date',
+            'period' => ['nullable', \Illuminate\Validation\Rule::in(StorePlanItemRequest::periodKeys())],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'end_time' => ['nullable', 'date_format:H:i', 'after:start_time'],
+            'day_zone_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('day_zones', 'id')->where('user_id', $user->id)],
+            'expected_minutes' => 'nullable|integer|min:1|max:10080',
+            'expected_quantity' => 'nullable|numeric|gt:0|max:99999999.99',
+            'quantity_unit' => 'nullable|string|max:30',
+            'task_ids' => 'required|array|min:1|max:50',
+            'task_ids.*' => ['integer', \Illuminate\Validation\Rule::exists('tasks', 'id')->where('user_id', $user->id)],
+        ]);
+
+        $plan = WeeklyPlan::firstOrCreate(
+            [
+                'user_id' => $user->id,
+                'week_start' => WeeklyPlan::weekStartFor($data['week_start'])->toDateString(),
+            ],
+            ['status' => WeeklyPlan::STATUS_DRAFT]
+        );
+
+        $date = Carbon::parse($data['date'])->toDateString();
+        abort_unless($plan->contains($date), 422, __('The date is outside the selected week.'));
+
+        // Only open tasks in active projects (or no project) can be allocated.
+        $allowedIds = Project::activeIdsForUser($user->id);
+        $tasks = Task::where('user_id', $user->id)
+            ->whereIn('id', $data['task_ids'])
+            ->where('status', '!=', 'completed')
+            ->where(fn ($w) => $w->whereNull('project_id')->orWhereIn('project_id', $allowedIds))
+            ->get()->keyBy('id');
+        abort_if($tasks->isEmpty(), 422, __('No valid tasks selected.'));
+
+        $created = [];
+        DB::transaction(function () use ($plan, $user, $date, $data, $tasks, &$created) {
+            foreach ($data['task_ids'] as $tid) {
+                $task = $tasks->get($tid);
+                if (! $task) {
+                    continue;
+                }
+                $created[] = $plan->items()->create([
+                    'user_id' => $user->id,
+                    'task_id' => $task->id,
+                    'title' => null,
+                    'date' => $date,
+                    'period' => $data['period'] ?? null,
+                    'start_time' => $data['start_time'] ?? null,
+                    'end_time' => $data['end_time'] ?? null,
+                    'day_zone_id' => $data['day_zone_id'] ?? null,
+                    'expected_minutes' => $data['expected_minutes'] ?? null,
+                    'expected_quantity' => $data['expected_quantity'] ?? null,
+                    'quantity_unit' => isset($data['quantity_unit']) ? trim($data['quantity_unit']) ?: null : null,
+                    'sort_order' => $this->nextSortOrder($plan->id, $date, $data['period'] ?? null),
+                ]);
+            }
+        });
+
+        $this->forgetGoalWeekCard($user, $data['week_start']);
+
+        $goalShares = null;
+        if ($activeGoal = \App\Models\Goal::forUser($user->id)->active()->first()) {
+            $goalShares = \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, WeeklyPlan::weekStartFor($date));
+        }
+
+        foreach ($created as $item) {
+            $item->load(['task:id,title,project_id,status', 'task.project:id,name']);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'count' => count($created),
+            'html' => view('plans.week._bulk-items', ['items' => $created, 'goalShares' => $goalShares])->render(),
+            'items' => collect($created)->map(fn ($i) => $this->serialize($i))->values(),
+        ], 201);
     }
 
     public function update(UpdatePlanItemRequest $request, PlanItem $item)

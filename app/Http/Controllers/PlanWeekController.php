@@ -89,6 +89,14 @@ class PlanWeekController extends Controller
             ? \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, $week)
             : null;
 
+        // Project picker for pw-modal: same order as Tasks > Projects view
+        // (sort_order, id) with full path so 6-1 inside autism is findable.
+        $pickerProjects = \App\Models\Project::where('user_id', $user->id)
+            ->whereIn('id', \App\Models\Project::activeIdsForUser($user->id))
+            ->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name', 'parent_id']);
+        $pickerPathMap = \App\Models\Project::pathMap($user->id);
+
         $shared = [
             'week' => $week,
             'weekEnd' => $weekEnd,
@@ -109,6 +117,8 @@ class PlanWeekController extends Controller
             'planStats' => $planStats,
             'goalCard' => $goalCard,
             'goalShares' => $goalShares,
+            'pickerProjects' => $pickerProjects,
+            'pickerPathMap' => $pickerPathMap,
         ];
 
         // Workout session states for the board (one grouped query, no N+1):

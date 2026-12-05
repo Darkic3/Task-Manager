@@ -445,8 +445,14 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/items/{item}/timer', [PlanExecutionController::class, 'startTimer'])->name('plans.items.timer');
     Route::post('/plans/day/time', [PlanExecutionController::class, 'storeTime'])->name('plans.day.time');
     Route::post('/plans/day/daylog', [PlanExecutionController::class, 'storeDayLog'])->name('plans.day.daylog');
+    // Browser for the allocation picker (roots → chapters → tasks).
+    // MUST stay above /plans/{weekStart?} — the wildcard would swallow it
+    // and return HTML (causes "Unexpected token '<'" JSON errors).
+    Route::get('/plans/browse', [PlanItemController::class, 'browse'])->name('plans.browse');
     Route::get('/plans/{weekStart?}', [PlanWeekController::class, 'index'])->name('plans.week.index');
     Route::get('/plans-tasks/search', [PlanItemController::class, 'searchTasks'])->name('plans.tasks.search');
+    Route::get('/plans-projects/search', [PlanItemController::class, 'searchProjects'])->name('plans.projects.search');
+    Route::post('/plans/items/bulk', [PlanItemController::class, 'storeBulk'])->name('plans.items.bulk');
     Route::post('/plans/items', [PlanItemController::class, 'store'])->name('plans.items.store');
     Route::post('/plans/items/reorder', [PlanItemController::class, 'reorder'])->name('plans.items.reorder');
     Route::put('/plans/items/{item}', [PlanItemController::class, 'update'])->name('plans.items.update');

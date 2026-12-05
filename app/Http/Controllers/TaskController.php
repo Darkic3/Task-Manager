@@ -122,6 +122,7 @@ class TaskController extends Controller
             $tasks = Task::where('user_id', $user->id)
                 ->where('project_id', $project->id)
                 ->with(['project:id,name,slug', 'childrenRecursive'])
+                ->orderBy('sort_order')->orderBy('id')
                 ->get()
                 ->groupBy('status');
         } else {
@@ -133,6 +134,7 @@ class TaskController extends Controller
                         ->orWhereNull('project_id');
                 })
                 ->with(['project:id,name,slug', 'childrenRecursive'])
+                ->orderBy('sort_order')->orderBy('id')
                 ->get()
                 ->groupBy('status');
         }

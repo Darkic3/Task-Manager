@@ -1956,6 +1956,7 @@
     "Hide details": "پنهان کردن جزئیات",
     "Show details": "نمایش جزئیات",
     "Open details": "باز کردن جزئیات",
+    "Expand / Collapse": "باز / بستن",
     "Every day": "هر روز",
     "No days selected": "روزی انتخاب نشده است",
     "Every :n days": "هر :n روز",
@@ -2951,5 +2952,19 @@
     "samples": "نمونه‌ها",
     "—": "—",
     ":n٪ از هدف هفته": ":n٪ از هدف هفته",
-    ":n٪ از کل هدف": ":n٪ از کل هدف"
+    ":n٪ از کل هدف": ":n٪ از کل هدف",
+    "Leave empty to browse projects step by step — same order as Tasks page.": "خالی بگذار تا قدم‌به‌قدم پروژه‌ها را مرور کنی — با همان ترتیب صفحه تسک‌ها.",
+    "Project path": "مسیر پروژه",
+    "Could not load projects. Please try again.": "پروژه‌ها بارگذاری نشدند. لطفاً دوباره تلاش کنید.",
+    "Each task one card": "هر تسک یک کارت جدا",
+    "One grouped card": "یک کارت گروهی",
+    "Grouped card title": "عنوان کارت گروهی",
+    "Add :n tasks as": ":n تسک به‌صورت",
+    "Enter a title for the grouped card.": "برای کارت گروهی یک عنوان وارد کنید.",
+    "Grouped by parent task — completing children updates the parent.": "گروه‌بندی با تسک والد — با انجام بچه‌ها، والد هم پیش می‌رود.",
+    "Grouped by section — one study box for the whole section.": "گروه‌بندی با بخش — یک باکس مطالعاتی برای کل بخش.",
+    "Mixed selection — grouped card will be standalone.": "انتخاب از چند جا — کارت گروهی مستقل ساخته می‌شود.",
+    "Browse a project, then its chapter, then tick tasks — same order as Tasks page.": "یک پروژه را انتخاب کن، بعد فصلش را باز کن و تسک‌ها را تیک بزن — دقیقاً با همان ترتیب صفحه تسک‌ها.",
+    "Browse a project, then its chapter, then tick tasks — same order as Tasks page.": "یک پروژه را انتخاب کن، بعد فصلش را باز کن و تسک‌ها را تیک بزن — دقیقاً با همان ترتیب صفحه تسک‌ها.",
+    "No valid tasks selected.": "تسک معتبری انتخاب نشده است."
 }

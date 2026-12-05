@@ -299,6 +299,48 @@
 .pw-search-item:hover, .pw-search-item.selected { border-color: #059669; background: #ecfdf5; }
 .pw-search-item .t { font-weight: 700; color: #0f172a; }
 .pw-search-item .p { font-size: 11px; color: #94a3b8; margin-inline-start: auto; flex-shrink: 0; }
+.pw-search-item.is-checked { border-color: #059669; background: #ecfdf5; }
+.pw-check { width: 18px; height: 18px; accent-color: #059669; flex-shrink: 0; }
+.pw-search-item .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pw-search-item .sub { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-search-item .w { font-size: 10px; font-weight: 800; color: #5b21b6; background: #ede9fe; border-radius: 10px; padding: 1px 7px; flex-shrink: 0; }
+.pw-crumb { border: 1px solid #e2e8f0; background: #fff; border-radius: 16px; padding: 4px 11px; font-size: 12px; font-weight: 700; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-crumb:hover { border-color: #059669; color: #059669; }
+.pw-crumb.is-current { background: linear-gradient(135deg,#059669,#0d9488); border-color: #059669; color: #fff; cursor: default; box-shadow: 0 2px 8px rgba(5,150,105,.3); }
+.pw-crumb-sep { color: #cbd5e1; font-size: 11px; }
+.pw-current { background: linear-gradient(135deg,#f0fdf4,#ecfeff); border: 1px solid #a7f3d0; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.pw-current-name { font-size: 14px; font-weight: 800; color: #0f172a; margin: 0 0 2px; line-height: 1.5; overflow-wrap: anywhere; }
+.pw-current-path { font-size: 11px; color: #64748b; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-current-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: #475569; font-weight: 700; }
+.pw-pb { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 7px; }
+.pw-pb > span { display: block; height: 100%; background: linear-gradient(90deg,#059669,#0d9488); border-radius: 4px; transition: width .2s; }
+.pw-sec { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; margin: 10px 2px 6px; display: flex; align-items: center; gap: 6px; }
+.pw-sec .n { background: #f1f5f9; border-radius: 12px; padding: 0 8px; font-size: 10.5px; color: #475569; }
+.pw-folder { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: 10px 12px; cursor: pointer; }
+.pw-folder:hover { border-color: #059669; background: #ecfdf5; box-shadow: 0 2px 10px rgba(5,150,105,.12); }
+.pw-folder-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; background: linear-gradient(135deg,#ede9fe,#dbeafe); color: #6d28d9; }
+.pw-folder-ico.orphan { background: linear-gradient(135deg,#fef3c7,#fde68a); color: #92400e; }
+.pw-folder-main { flex: 1; min-width: 0; }
+.pw-folder-name { font-size: 13px; font-weight: 800; color: #0f172a; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.pw-folder-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; color: #64748b; font-weight: 600; flex-wrap: wrap; }
+.pw-folder .cnt { font-size: 11px; font-weight: 800; color: #065f46; background: #d1fae5; border-radius: 12px; padding: 2px 9px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.pw-folder .typ { font-size: 10px; font-weight: 800; color: #7c3aed; background: #ede9fe; border-radius: 10px; padding: 2px 8px; flex-shrink: 0; }
+.pw-folder-chev { color: #94a3b8; flex-shrink: 0; }
+.pw-task { display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: start; border: 1px solid #e2e8f0; border-radius: 12px; background: white; padding: 10px 11px; cursor: pointer; position: relative; }
+.pw-task:hover { border-color: #059669; box-shadow: 0 2px 10px rgba(5,150,105,.1); }
+.pw-task.is-checked { border-color: #059669; background: #ecfdf5; box-shadow: 0 0 0 2px rgba(5,150,105,.18); }
+.pw-task .t { font-size: 13px; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.pw-task .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.pw-badge { font-size: 10.5px; font-weight: 700; border-radius: 12px; padding: 2px 8px; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-badge.pri-high { background: #fee2e2; color: #b91c1c; }
+.pw-badge.pri-medium { background: #fef3c7; color: #92400e; }
+.pw-badge.pri-low { background: #f1f5f9; color: #475569; }
+.pw-badge.due { background: #eef2f7; color: #475569; }
+.pw-badge.due.overdue { background: #fee2e2; color: #b91c1c; }
+.pw-badge.due.today { background: #d1fae5; color: #065f46; }
+.pw-badge.spec { background: #ede9fe; color: #5b21b6; }
+.pw-badge.parent { background: #f1f5f9; color: #64748b; }
+.pw-badge.kids { background: #dbeafe; color: #1d4ed8; }
 .cu-label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 5px; }
 .cu-input, .cu-select {
     width: 100%; border: 1.5px solid #e2e8f0; border-radius: 9px;
@@ -482,11 +524,39 @@
                 <div class="pw-field">
                     <label class="cu-label" for="pwSearch">{{ __('Search tasks') }}</label>
                     <input type="text" id="pwSearch" class="cu-input" placeholder="{{ __('Type to search your tasks…') }}" autocomplete="off">
-                    <div class="pw-search-results" id="pwResults"></div>
+                    <p class="cu-hint">{{ __('Leave empty to browse projects step by step — same order as Tasks page.') }}</p>
                 </div>
+                <nav id="pwCrumbs" aria-label="{{ __('Project path') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:12.5px;"></nav>
+                <div id="pwCurrent"></div>
+                <div class="pw-sec" id="pwFoldersTitle" hidden><i class="bi bi-folder"></i> {{ __('Projects') }} <span class="n" id="pwFoldersCount">0</span></div>
+                <div id="pwFolders" style="display:flex;flex-direction:column;gap:6px;margin-bottom:4px;"></div>
+                <div class="pw-sec" id="pwTasksTitle" hidden><i class="bi bi-check2-square"></i> {{ __('Tasks') }} <span class="n" id="pwTasksCount">0</span></div>
+                <div class="pw-search-results" id="pwResults"></div>
                 <div class="pw-chosen-task" id="pwChosen" hidden>
                     <i class="bi bi-check2-square"></i><span id="pwChosenTitle"></span>
                     <button type="button" id="pwChosenClear" title="{{ __('Change') }}"><i class="bi bi-x-circle"></i></button>
+                </div>
+                <div id="pwMultiBar" style="display:none;align-items:center;gap:8px;margin:8px 0;font-size:12.5px;font-weight:700;color:#0f172a;">
+                    <span id="pwMultiCount">0</span><span>{{ __('selected') }}</span>
+                    <button type="button" id="pwClearSel" style="margin-inline-start:auto;border:none;background:none;color:#059669;font-weight:700;cursor:pointer;font-size:12px;">{{ __('Clear') }}</button>
+                </div>
+                <div id="pwGroupBox" hidden style="border:1.5px dashed #a7f3d0;background:#f0fdf4;border-radius:12px;padding:10px 12px;margin:8px 0;">
+                    <p style="margin:0 0 8px;font-size:12.5px;font-weight:800;color:#065f46;" id="pwGroupHint"></p>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#0f172a;">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                            <input type="radio" name="pwAddMode" value="separate" checked style="accent-color:#059669;">
+                            {{ __('Each task one card') }}
+                        </label>
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                            <input type="radio" name="pwAddMode" value="grouped" style="accent-color:#059669;">
+                            {{ __('One grouped card') }}
+                        </label>
+                    </div>
+                    <div id="pwGroupTitleWrap" hidden style="margin-top:8px;">
+                        <label class="cu-label" for="pwGroupTitle">{{ __('Grouped card title') }}</label>
+                        <input type="text" id="pwGroupTitle" class="cu-input" maxlength="255">
+                        <p class="cu-hint" id="pwGroupSub" style="margin-top:4px;"></p>
+                    </div>
                 </div>
                 <div id="pwTaskStats" style="font-size:12px;color:#475569;margin-top:6px;" hidden></div>
             </div>
@@ -500,8 +570,8 @@
 
             <div class="pw-row">
                 <div class="pw-field">
-                    <label class="cu-label" for="pwDate">{{ __('Date') }}</label>
-                    <input type="date" id="pwDate" class="cu-input">
+                    <label class="cu-label" for="{{ app()->getLocale() === 'fa' ? 'pwDate-jalali' : 'pwDate' }}">{{ __('Date') }}</label>
+                    <x-jalali-date name="pwDate" id="pwDate" class="cu-input" dir="ltr" autocomplete="off" />
                 </div>
                 <div class="pw-field">
                     <label class="cu-label" for="pwPeriod">{{ __('Period') }}</label>
@@ -651,6 +721,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var searchUrl = @json(route('plans.tasks.search'));
     var storeUrl = @json(route('plans.items.store'));
+    var bulkUrl = @json(route('plans.items.bulk'));
     var weekStart = @json($week->toDateString());
 
     function post(url, data) {
@@ -849,11 +920,43 @@ document.addEventListener('DOMContentLoaded', function () {
         t.addEventListener('click', function () { setMode(t.dataset.mode); });
     });
 
+    function pwSetDate(greg) {
+        dateInput.value = greg || '';
+        try {
+            if (window.jalaliSyncVisible) window.jalaliSyncVisible('pwDate');
+            else {
+                var vis = document.getElementById('pwDate-jalali');
+                if (vis && window.gregorianToJalali) vis.value = greg ? window.gregorianToJalali(greg, false) : '';
+            }
+        } catch (_) {}
+    }
+
     function resetForm() {
         editingId = null;
         chosenTaskId = null;
+        if (typeof selectedTasks !== 'undefined') selectedTasks.clear();
+        if (typeof pwRefreshMultiBar === 'function') pwRefreshMultiBar();
+        try { pwCurrentProject = null; } catch (_) {}
         searchInput.value = '';
         resultsBox.innerHTML = '';
+        try {
+            var cb0 = document.getElementById('pwCrumbs');
+            if (cb0) cb0.innerHTML = '';
+            var fb0 = document.getElementById('pwFolders');
+            if (fb0) fb0.innerHTML = '';
+            var cur0 = document.getElementById('pwCurrent');
+            if (cur0) cur0.innerHTML = '';
+            var ft0 = document.getElementById('pwFoldersTitle');
+            if (ft0) ft0.hidden = true;
+            var tt0 = document.getElementById('pwTasksTitle');
+            if (tt0) tt0.hidden = true;
+            var gb0 = document.getElementById('pwGroupBox');
+            if (gb0) gb0.hidden = true;
+            var gt0 = document.getElementById('pwGroupTitle');
+            if (gt0) { gt0.value = ''; gt0.dataset.touched = ''; }
+            var defR = document.querySelector('input[name="pwAddMode"][value="separate"]');
+            if (defR) defR.checked = true;
+        } catch (_) {}
         chosenBox.hidden = true;
         titleInput.value = '';
         startInput.value = '';
@@ -862,79 +965,590 @@ document.addEventListener('DOMContentLoaded', function () {
         qtyInput.value = '';
         qtyUnitInput.value = '';
         document.getElementById('pwModalTitle').textContent = @json(__('Allocate activity'));
+        var saveBtn0 = document.getElementById('pwSave');
+        if (saveBtn0) saveBtn0.textContent = @json(__('Save'));
         setMode('task');
     }
 
     board.querySelectorAll('[data-add]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             resetForm();
-            dateInput.value = btn.dataset.date;
+            pwSetDate(btn.dataset.date);
             periodSel.value = '';
             setMode(btn.dataset.add === 'personal' ? 'personal' : 'task');
             openModal();
-            if (mode === 'task') searchInput.focus(); else titleInput.focus();
+            if (mode === 'task') {
+                searchInput.focus();
+                if (typeof pwFetchBrowse === 'function') pwFetchBrowse();
+            } else titleInput.focus();
         });
     });
 
     var searchTimer = null;
-    searchInput.addEventListener('input', function () {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            fetch(searchUrl + '?q=' + encodeURIComponent(searchInput.value), {
+    var selectedTasks = new Map();
+    var pwCurrentProject = null;
+    var pwBrowseCache = {};
+    var multiBar = document.getElementById('pwMultiBar');
+    var multiCount = document.getElementById('pwMultiCount');
+    var crumbsBox = document.getElementById('pwCrumbs');
+    var foldersBox = document.getElementById('pwFolders');
+    var browseUrl = @json(route('plans.browse'));
+
+    function pwRefreshMultiBar() {
+        if (!multiBar) return;
+        if (selectedTasks.size > 0) {
+            multiBar.style.display = 'flex';
+            multiCount.textContent = String(selectedTasks.size);
+        } else {
+            multiBar.style.display = 'none';
+        }
+        var saveBtn = document.getElementById('pwSave');
+        if (saveBtn && mode === 'task' && !editingId) {
+            saveBtn.textContent = selectedTasks.size > 1
+                ? saveBtn.dataset.bulkLabel || ('+ ' + selectedTasks.size)
+                : @json(__('Save'));
+        }
+        if (typeof pwRefreshGroupBox === 'function') pwRefreshGroupBox();
+    }
+
+    function pwGroupInfo() {
+        var arr = Array.from(selectedTasks.values());
+        if (arr.length < 2) return null;
+        var parentIds = {};
+        var projectIds = {};
+        var parentTitle = null;
+        var projectName = null;
+        arr.forEach(function (t) {
+            if (t.parent_id) parentIds[t.parent_id] = true;
+            if (t.project_id) projectIds[t.project_id] = true;
+            if (t.parent_title && !parentTitle) parentTitle = t.parent_title;
+            if ((t.project || t.project_path) && !projectName) projectName = t.project || t.project_path;
+        });
+        var pKeys = Object.keys(parentIds);
+        var jKeys = Object.keys(projectIds);
+        var commonParent = pKeys.length === 1 ? parseInt(pKeys[0], 10) : null;
+        // Tasks without parent (parent_id null) share "no parent" only if ALL have none.
+        var allNoParent = arr.every(function (t) { return !t.parent_id; });
+        var commonProject = jKeys.length === 1 ? parseInt(jKeys[0], 10) : null;
+        var title = null;
+        var kind = null;
+        if (commonParent && parentTitle) { title = parentTitle; kind = 'parent'; }
+        else if (commonProject && projectName) { title = projectName; kind = 'project'; }
+        else if (parentTitle) { title = parentTitle; kind = 'parent-mixed'; }
+        else if (projectName) { title = projectName; kind = 'project-mixed'; }
+        return { count: arr.length, commonParent: commonParent, allNoParent: allNoParent, commonProject: commonProject, title: title, kind: kind };
+    }
+
+    function pwRefreshGroupBox() {
+        var box = document.getElementById('pwGroupBox');
+        if (!box) return;
+        var info = pwGroupInfo();
+        if (!info || mode !== 'task' || editingId) { box.hidden = true; return; }
+        box.hidden = false;
+        var hint = document.getElementById('pwGroupHint');
+        if (hint) {
+            var base = @json(__('Add :n tasks as')) + ' ';
+            hint.textContent = base.replace(':n', info.count) + (info.title ? ('«' + info.title + '»') : '');
+        }
+        var titleInputG = document.getElementById('pwGroupTitle');
+        var sub = document.getElementById('pwGroupSub');
+        if (titleInputG && !titleInputG.dataset.touched) {
+            titleInputG.value = info.title ? (info.title + ' (' + info.count + ')') : '';
+        }
+        if (sub) {
+            if (info.commonParent) sub.textContent = @json(__('Grouped by parent task — completing children updates the parent.'));
+            else if (info.commonProject) sub.textContent = @json(__('Grouped by section — one study box for the whole section.'));
+            else sub.textContent = @json(__('Mixed selection — grouped card will be standalone.'));
+        }
+        var wrap = document.getElementById('pwGroupTitleWrap');
+        var checked = document.querySelector('input[name="pwAddMode"]:checked');
+        if (wrap) wrap.hidden = !(checked && checked.value === 'grouped');
+    }
+
+    function pwMetaLine(t, browseMode) {
+        var parts = [];
+        if (!browseMode) {
+            if (t.project_path) parts.push(t.project_path);
+            else if (t.project) parts.push(t.project);
+        }
+        if (t.parent_title) parts.push('› ' + t.parent_title);
+        var info = [];
+        if (t.weight !== null && t.weight !== undefined) info.push(@json(__('Weight')) + ': ' + t.weight);
+        if (t.planned_pages !== null && t.planned_pages !== undefined) info.push(t.planned_pages + ' ' + @json(__('pages')));
+        else if (t.volume !== null && t.volume !== undefined) info.push(t.volume);
+        if (t.due_date) info.push(t.due_date);
+        var head = parts.join(' / ');
+        var tail = info.join(' · ');
+        return tail ? (head ? head + ' · ' + tail : tail) : head;
+    }
+
+    function pwTypeMeta(type) {
+        var map = {
+            project: { label: @json(__('Project')), color: '#6366f1' },
+            subproject: { label: @json(__('Sub-project')), color: '#7c3aed' },
+            chapter: { label: @json(__('Chapter')), color: '#d97706' },
+            section: { label: @json(__('Section')), color: '#db2777' },
+            lesson: { label: @json(__('Lesson')), color: '#0891b2' },
+            orphan: { label: @json(__('No project')), color: '#92400e' }
+        };
+        return map[type] || { label: type, color: '#64748b' };
+    }
+
+    function pwDueMeta(due) {
+        if (!due) return null;
+        try {
+            var today = new Date(); today.setHours(0, 0, 0, 0);
+            var d = new Date(due + 'T00:00:00');
+            var diff = Math.round((d - today) / 86400000);
+            if (diff === 0) return { cls: 'today', text: @json(__('Today')) };
+            if (diff === 1) return { cls: '', text: @json(__('Tomorrow')) };
+            if (diff === -1) return { cls: 'overdue', text: @json(__('1d late')) };
+            if (diff < -1) return { cls: 'overdue', text: @json(__(':days d late')).replace(':days', Math.abs(diff)) };
+            return { cls: '', text: @json(__(':days d left')).replace(':days', diff) };
+        } catch (_) { return { cls: '', text: due }; }
+    }
+
+    function pwBadge(text, cls, icon) {
+        var s = document.createElement('span');
+        s.className = 'pw-badge ' + (cls || '');
+        if (icon) { var i = document.createElement('i'); i.className = 'bi ' + icon; s.appendChild(i); }
+        var t = document.createElement('span'); t.textContent = text;
+        s.appendChild(t);
+        return s;
+    }
+
+    function pwRenderTasks(list, browseMode) {
+        resultsBox.innerHTML = '';
+        var tasksTitle = document.getElementById('pwTasksTitle');
+        var tasksCount = document.getElementById('pwTasksCount');
+        if (tasksTitle) tasksTitle.hidden = !(list && list.length);
+        if (tasksCount) tasksCount.textContent = String((list || []).length);
+        var rows = [];
+        (list || []).forEach(function (t) {
+            var row = document.createElement('label');
+            row.className = 'pw-task pw-search-item' + (selectedTasks.has(t.id) ? ' is-checked' : '');
+            row.dataset.taskId = t.id;
+            row.dataset.depth = t.depth || 0;
+            if (t.parent_id) row.dataset.parentId = t.parent_id;
+            if (browseMode && t.depth) {
+                row.style.marginInlineStart = Math.min(t.depth, 4) * 16 + 'px';
+                row.style.borderInlineStart = '3px solid #c4b5fd';
+            }
+            if (t.has_children) {
+                var tg = document.createElement('button');
+                tg.type = 'button';
+                tg.className = 'pw-task-toggle';
+                tg.style.cssText = 'border:none;background:#eef2ff;color:#4f46e5;border-radius:8px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;margin-top:1px;';
+                tg.innerHTML = '<i class="bi bi-chevron-down"></i>';
+                tg.title = @json(__('Expand / Collapse'));
+                tg.addEventListener('click', function (ev) {
+                    ev.preventDefault(); ev.stopPropagation();
+                    var collapsed = row.classList.toggle('is-collapsed');
+                    tg.innerHTML = collapsed ? '<i class="bi bi-chevron-left"></i>' : '<i class="bi bi-chevron-down"></i>';
+                    var myDepth = parseInt(row.dataset.depth || '0', 10);
+                    var nxt = row.nextElementSibling;
+                    while (nxt && nxt.hasAttribute && nxt.hasAttribute('data-task-id')) {
+                        var d = parseInt(nxt.dataset.depth || '0', 10);
+                        if (d <= myDepth) break;
+                        // Only hide direct cascade: if any ancestor collapsed, stay hidden.
+                        if (collapsed) { nxt.style.display = 'none'; }
+                        else {
+                            // Re-show only if no collapsed ancestor above it.
+                            var p = nxt.previousElementSibling;
+                            var hide = false;
+                            var cd = d;
+                            while (p && p.hasAttribute && p.hasAttribute('data-task-id')) {
+                                var pd = parseInt(p.dataset.depth || '0', 10);
+                                if (pd < cd) {
+                                    if (p.classList.contains('is-collapsed')) { hide = true; break; }
+                                    cd = pd;
+                                    if (cd <= myDepth) break;
+                                }
+                                p = p.previousElementSibling;
+                            }
+                            if (!hide) nxt.style.display = '';
+                        }
+                        nxt = nxt.nextElementSibling;
+                    }
+                });
+                row.appendChild(tg);
+            } else {
+                var sp = document.createElement('span');
+                sp.style.cssText = 'width:26px;flex-shrink:0;';
+                row.appendChild(sp);
+            }
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'pw-check';
+            cb.style.marginTop = '2px';
+            cb.checked = selectedTasks.has(t.id);
+            cb.addEventListener('change', function () {
+                if (cb.checked) selectedTasks.set(t.id, t);
+                else selectedTasks.delete(t.id);
+                row.classList.toggle('is-checked', cb.checked);
+                chosenTaskId = selectedTasks.size === 1 ? Array.from(selectedTasks.keys())[0] : null;
+                pwRefreshMultiBar();
+                if (selectedTasks.size === 1) pwLoadSingleMeta(t);
+            });
+            var meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.style.flex = '1';
+            var s1 = document.createElement('p'); s1.className = 't'; s1.textContent = t.title;
+            meta.appendChild(s1);
+            if (!browseMode && (t.project_path || t.project)) {
+                var path = document.createElement('div');
+                path.style.cssText = 'font-size:11px;color:#7c3aed;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                path.textContent = '📁 ' + (t.project_path || t.project);
+                meta.appendChild(path);
+            }
+            if (t.parent_title) {
+                var par = document.createElement('div');
+                par.style.cssText = 'font-size:11px;color:#64748b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                par.textContent = '↳ ' + t.parent_title;
+                meta.appendChild(par);
+            }
+            var badges = document.createElement('div');
+            badges.className = 'badges';
+            if (t.priority) {
+                var pl = String(t.priority).toLowerCase();
+                badges.appendChild(pwBadge(pl, pl === 'high' ? 'pri-high' : (pl === 'medium' ? 'pri-medium' : 'pri-low'), 'bi-flag'));
+            }
+            var dm = pwDueMeta(t.due_date);
+            if (dm) badges.appendChild(pwBadge(dm.text + (t.due_date ? ' · ' + t.due_date : ''), 'due ' + dm.cls, 'bi-calendar-event'));
+            else if (t.due_date) badges.appendChild(pwBadge(t.due_date, 'due', 'bi-calendar-event'));
+            if (t.planned_pages !== null && t.planned_pages !== undefined) badges.appendChild(pwBadge(t.planned_pages + ' ' + @json(__('pages')), 'spec', 'bi-book'));
+            else if (t.volume !== null && t.volume !== undefined) badges.appendChild(pwBadge(String(t.volume), 'spec', 'bi-layers'));
+            if (t.weight !== null && t.weight !== undefined) badges.appendChild(pwBadge(@json(__('Weight')) + ': ' + t.weight, 'spec', 'bi-speedometer2'));
+            if (t.estimated_hours !== null && t.estimated_hours !== undefined) badges.appendChild(pwBadge(t.estimated_hours + 'h', 'spec', 'bi-stopwatch'));
+            if (t.has_children) badges.appendChild(pwBadge((t.children_count || '') + ' ' + @json(__('Subtasks')), 'kids', 'bi-diagram-3'));
+            if (badges.children.length) meta.appendChild(badges);
+            row.appendChild(cb);
+            row.appendChild(meta);
+            resultsBox.appendChild(row);
+        });
+        if (!(list || []).length && !(foldersBox && foldersBox.children.length)) {
+            resultsBox.innerHTML = '<p class="cu-hint">' + @json(__('No tasks found. Create one to get started.')) + '</p>';
+            if (tasksTitle) tasksTitle.hidden = true;
+        }
+    }
+
+    function pwRenderCurrent(current) {
+        var box = document.getElementById('pwCurrent');
+        if (!box) return;
+        box.innerHTML = '';
+        if (!current) return;
+        var tm = pwTypeMeta(current.type);
+        var card = document.createElement('div');
+        card.className = 'pw-current';
+        var name = document.createElement('p'); name.className = 'pw-current-name'; name.textContent = current.name;
+        card.appendChild(name);
+        if (current.path) {
+            var path = document.createElement('p'); path.className = 'pw-current-path'; path.textContent = current.path;
+            card.appendChild(path);
+        }
+        var meta = document.createElement('div'); meta.className = 'pw-current-meta';
+        var typ = document.createElement('span');
+        typ.style.cssText = 'font-size:10px;font-weight:800;border-radius:10px;padding:2px 8px;background:' + tm.color + '14;color:' + tm.color + ';border:1px solid ' + tm.color + '33;';
+        typ.textContent = tm.label;
+        meta.appendChild(typ);
+        if (current.total_tasks !== undefined) {
+            var st = document.createElement('span');
+            st.textContent = (current.open_tasks || 0) + ' / ' + current.total_tasks + ' ' + @json(__('open'));
+            meta.appendChild(st);
+            var pct = document.createElement('span');
+            pct.textContent = (current.progress || 0) + '%';
+            meta.appendChild(pct);
+        }
+        card.appendChild(meta);
+        if (current.total_tasks) {
+            var pb = document.createElement('div'); pb.className = 'pw-pb';
+            var fill = document.createElement('span'); fill.style.width = (current.progress || 0) + '%';
+            pb.appendChild(fill);
+            card.appendChild(pb);
+        }
+        box.appendChild(card);
+    }
+
+    function pwRenderCrumbs(breadcrumb, current) {
+        if (!crumbsBox) return;
+        crumbsBox.innerHTML = '';
+        var mk = function (label, pid, isCurrent, isHome) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pw-crumb' + (isCurrent ? ' is-current' : '');
+            b.title = label;
+            if (isHome) {
+                var hi = document.createElement('i'); hi.className = 'bi bi-house';
+                b.appendChild(hi);
+            }
+            var tx = document.createElement('span'); tx.textContent = label; tx.style.overflow = 'hidden'; tx.style.textOverflow = 'ellipsis';
+            b.appendChild(tx);
+            if (!isCurrent) b.addEventListener('click', function () { pwNavigate(pid); });
+            return b;
+        };
+        crumbsBox.appendChild(mk(@json(__('All projects')), null, !current, true));
+        (breadcrumb || []).forEach(function (c, idx, arr) {
+            var sep = document.createElement('span'); sep.className = 'pw-crumb-sep'; sep.textContent = '/';
+            crumbsBox.appendChild(sep);
+            var isLast = idx === arr.length - 1;
+            crumbsBox.appendChild(mk(c.name, c.id, isLast, false));
+        });
+    }
+
+    var pwFolderPreviewCache = {};
+
+    function pwRenderFolders(folders) {
+        if (!foldersBox) return;
+        foldersBox.innerHTML = '';
+        var ft = document.getElementById('pwFoldersTitle');
+        var fc = document.getElementById('pwFoldersCount');
+        if (ft) ft.hidden = !(folders && folders.length);
+        if (fc) fc.textContent = String((folders || []).length);
+        (folders || []).forEach(function (f) {
+            var tm = pwTypeMeta(f.type);
+            var wrap = document.createElement('div');
+            var btn = document.createElement('div');
+            btn.className = 'pw-folder';
+            btn.setAttribute('role', 'button');
+            btn.tabIndex = 0;
+            var ico = document.createElement('span');
+            ico.className = 'pw-folder-ico' + (f.type === 'orphan' ? ' orphan' : '');
+            var ii = document.createElement('i'); ii.className = (f.type === 'orphan') ? 'bi bi-inbox' : 'bi bi-folder-fill';
+            ico.appendChild(ii);
+            var main = document.createElement('span'); main.className = 'pw-folder-main'; main.style.minWidth = '0'; main.style.flex = '1'; main.style.cursor = 'pointer';
+            var nm = document.createElement('p'); nm.className = 'pw-folder-name'; nm.textContent = f.name; nm.title = f.name + ' — ' + @json(__('Open details'));
+            main.appendChild(nm);
+            var sub = document.createElement('div'); sub.className = 'pw-folder-sub';
+            var typ = document.createElement('span'); typ.className = 'typ'; typ.textContent = tm.label;
+            typ.style.color = tm.color; typ.style.background = tm.color + '14'; typ.style.borderColor = tm.color + '33';
+            sub.appendChild(typ);
+            var cnt = document.createElement('span');
+            cnt.textContent = (f.open_tasks || 0) + ' / ' + (f.total_tasks !== undefined ? f.total_tasks : f.open_tasks) + ' ' + @json(__('open'));
+            sub.appendChild(cnt);
+            if (f.progress !== undefined && f.total_tasks) {
+                var pct = document.createElement('span'); pct.textContent = f.progress + '%';
+                sub.appendChild(pct);
+            }
+            main.appendChild(sub);
+            if (f.progress !== undefined && f.total_tasks) {
+                var pb = document.createElement('div'); pb.className = 'pw-pb'; pb.style.marginTop = '6px';
+                var fill = document.createElement('span'); fill.style.width = (f.progress || 0) + '%';
+                pb.appendChild(fill);
+                main.appendChild(pb);
+            }
+            var side = document.createElement('span');
+            side.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;';
+            var badge = document.createElement('span'); badge.className = 'cnt'; badge.textContent = f.open_tasks;
+            side.appendChild(badge);
+            var actions = document.createElement('span');
+            actions.style.cssText = 'display:flex;gap:4px;';
+            var expBtn = document.createElement('button');
+            expBtn.type = 'button';
+            expBtn.className = 'pw-folder-chev';
+            expBtn.style.cssText = 'border:1px solid #e2e8f0;background:#fff;border-radius:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:#64748b;cursor:pointer;';
+            expBtn.innerHTML = '<i class="bi bi-chevron-down"></i>';
+            expBtn.title = @json(__('Expand / Collapse'));
+            var goBtn = document.createElement('button');
+            goBtn.type = 'button';
+            goBtn.style.cssText = 'border:none;background:#059669;color:#fff;border-radius:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+            goBtn.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            goBtn.title = @json(__('Open details'));
+            actions.appendChild(expBtn);
+            actions.appendChild(goBtn);
+            side.appendChild(actions);
+            btn.appendChild(ico);
+            btn.appendChild(main);
+            btn.appendChild(side);
+            main.addEventListener('click', function () { pwNavigate(f.id); });
+            goBtn.addEventListener('click', function (e) { e.stopPropagation(); pwNavigate(f.id); });
+            wrap.appendChild(btn);
+            var preview = document.createElement('div');
+            preview.hidden = true;
+            preview.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin:6px 0 6px 12px;padding-inline-start:10px;border-inline-start:2px dashed #cbd5e1;';
+            wrap.appendChild(preview);
+            var expanded = false;
+            var loaded = false;
+            expBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                expanded = !expanded;
+                expBtn.innerHTML = expanded ? '<i class="bi bi-chevron-up"></i>' : '<i class="bi bi-chevron-down"></i>';
+                preview.hidden = !expanded;
+                if (!expanded) return;
+                if (loaded) return;
+                preview.innerHTML = '<p class="cu-hint">' + @json(__('Loading…')) + '</p>';
+                var key = String(f.id);
+                var renderPreview = function (data) {
+                    preview.innerHTML = '';
+                    (data.child_projects || []).forEach(function (sf) {
+                        var stm = pwTypeMeta(sf.type);
+                        var srow = document.createElement('button');
+                        srow.type = 'button';
+                        srow.style.cssText = 'display:flex;align-items:center;gap:8px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:7px 10px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;text-align:start;width:100%;';
+                        srow.innerHTML = '';
+                        var si = document.createElement('i'); si.className = 'bi bi-folder'; si.style.color = stm.color;
+                        var snm = document.createElement('span'); snm.textContent = sf.name; snm.style.flex = '1'; snm.style.overflow = 'hidden'; snm.style.textOverflow = 'ellipsis'; snm.style.whiteSpace = 'nowrap';
+                        var sc = document.createElement('span'); sc.style.cssText = 'font-size:11px;font-weight:800;color:#065f46;background:#d1fae5;border-radius:12px;padding:1px 8px;'; sc.textContent = sf.open_tasks;
+                        srow.appendChild(si); srow.appendChild(snm); srow.appendChild(sc);
+                        srow.addEventListener('click', function () { pwNavigate(sf.id); });
+                        preview.appendChild(srow);
+                    });
+                    (data.tasks || []).slice(0, 30).forEach(function (t) {
+                        var trow = document.createElement('label');
+                        trow.style.cssText = 'display:flex;align-items:center;gap:8px;border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:7px 10px;font-size:12.5px;cursor:pointer;';
+                        if (t.depth) trow.style.marginInlineStart = Math.min(t.depth, 3) * 12 + 'px';
+                        var c2 = document.createElement('input'); c2.type = 'checkbox'; c2.className = 'pw-check';
+                        c2.checked = selectedTasks.has(t.id);
+                        c2.addEventListener('change', function () {
+                            if (c2.checked) selectedTasks.set(t.id, t);
+                            else selectedTasks.delete(t.id);
+                            chosenTaskId = selectedTasks.size === 1 ? Array.from(selectedTasks.keys())[0] : null;
+                            pwRefreshMultiBar();
+                        });
+                        var tt = document.createElement('span'); tt.style.cssText = 'flex:1;min-width:0;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'; tt.textContent = t.title; tt.title = t.title;
+                        trow.appendChild(c2); trow.appendChild(tt);
+                        preview.appendChild(trow);
+                    });
+                    if ((data.tasks || []).length > 30) {
+                        var more = document.createElement('button');
+                        more.type = 'button';
+                        more.style.cssText = 'border:none;background:none;color:#059669;font-weight:800;font-size:12px;cursor:pointer;';
+                        more.textContent = @json(__('Open details')) + ' (' + data.tasks.length + ')';
+                        more.addEventListener('click', function () { pwNavigate(f.id); });
+                        preview.appendChild(more);
+                    }
+                    if (!(data.child_projects || []).length && !(data.tasks || []).length) {
+                        preview.innerHTML = '<p class="cu-hint">' + @json(__('No tasks found. Create one to get started.')) + '</p>';
+                    }
+                };
+                if (pwFolderPreviewCache[key]) { renderPreview(pwFolderPreviewCache[key]); loaded = true; return; }
+                fetch(browseUrl + '?project_id=' + encodeURIComponent(f.id), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (r) { return r.json(); }).then(function (j) {
+                        if (!j || !j.ok) throw new Error('bad');
+                        pwFolderPreviewCache[key] = j;
+                        loaded = true;
+                        if (expanded) renderPreview(j);
+                    }).catch(function () { preview.innerHTML = '<p class="cu-hint">' + @json(__('Could not load projects. Please try again.')) + '</p>'; });
+            });
+            foldersBox.appendChild(wrap);
+        });
+    }
+
+    function pwFetchBrowse() {
+        var hasPid = (pwCurrentProject !== null && pwCurrentProject !== undefined);
+        var url = browseUrl + (hasPid ? '?project_id=' + encodeURIComponent(pwCurrentProject) : '');
+        if (foldersBox) foldersBox.innerHTML = '<p class="cu-hint">' + @json(__('Loading…')) + '</p>';
+        if (resultsBox) resultsBox.innerHTML = '';
+        fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) {
+                var ct = r.headers.get('content-type') || '';
+                if (!r.ok || ct.indexOf('application/json') === -1) {
+                    throw new Error('bad-response-' + r.status);
+                }
+                return r.json();
+            }).then(function (j) {
+                if (!j || !j.ok) throw new Error('bad-payload');
+                pwRenderCrumbs(j.breadcrumb || [], j.current);
+                pwRenderCurrent(j.current);
+                pwRenderFolders(j.child_projects || []);
+                pwRenderTasks(j.tasks || [], true);
+            }).catch(function () {
+                if (foldersBox) foldersBox.innerHTML = '';
+                if (resultsBox) resultsBox.innerHTML = '<p class="cu-hint">' + @json(__('Could not load projects. Please try again.')) + '</p>';
+            });
+    }
+
+    function pwNavigate(pid) {
+        pwCurrentProject = (pid === null || pid === undefined || pid === '') ? null : pid;
+        pwFetchBrowse();
+    }
+
+    function pwFetchTasks() {
+        var q = (searchInput.value || '').trim();
+        if (q === '') {
+            pwFetchBrowse();
+            return;
+        }
+        var url = searchUrl + '?q=' + encodeURIComponent(q);
+        if (pwCurrentProject !== null && pwCurrentProject !== undefined) url += '&project_id=' + encodeURIComponent(pwCurrentProject);
+        fetch(url, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        }).then(function (r) {
+            var ct = r.headers.get('content-type') || '';
+            if (!r.ok || ct.indexOf('application/json') === -1) throw new Error('bad-response');
+            return r.json();
+        }).then(function (j) {
+            var cur = document.getElementById('pwCurrent');
+            if (cur) cur.innerHTML = '';
+            if (crumbsBox) crumbsBox.innerHTML = '';
+            if (foldersBox) { foldersBox.innerHTML = ''; var ft2 = document.getElementById('pwFoldersTitle'); if (ft2) ft2.hidden = true; }
+            pwRenderTasks(j.tasks || [], false);
+        }).catch(function () {
+            if (resultsBox) resultsBox.innerHTML = '<p class="cu-hint">' + @json(__('Could not load projects. Please try again.')) + '</p>';
+        });
+    }
+
+    function pwLoadSingleMeta(t) {
+        var statsBox = document.getElementById('pwTaskStats');
+        if (statsBox) {
+            statsBox.hidden = false;
+            statsBox.textContent = @json(__('Loading plan stats…'));
+            fetch('/plans/tasks/' + t.id + '/split/preview?mode=parts_count&parts_count=2', {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             }).then(function (r) { return r.json(); }).then(function (j) {
-                resultsBox.innerHTML = '';
-                (j.tasks || []).forEach(function (t) {
-                    var b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'pw-search-item';
-                    b.innerHTML = '';
-                    var s1 = document.createElement('span'); s1.className = 't'; s1.textContent = t.title;
-                    var s2 = document.createElement('span'); s2.className = 'p';
-                    s2.textContent = (t.project ? t.project + ' · ' : '') + (t.due_date || '');
-                    b.appendChild(s1); b.appendChild(s2);
-                    b.addEventListener('click', function () {
-                        chosenTaskId = t.id;
-                        chosenTitle.textContent = t.title;
-                        chosenBox.hidden = true;
-                        resultsBox.innerHTML = '';
-                        var statsBox = document.getElementById('pwTaskStats');
-                        if (statsBox) {
-                            statsBox.hidden = false;
-                            statsBox.textContent = @json(__('Loading plan stats…'));
-                            fetch('/plans/tasks/' + t.id + '/split/preview?mode=parts_count&parts_count=2', {
-                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                            }).then(function (r) { return r.json(); }).then(function (j) {
-                                if (!j.ok) { statsBox.hidden = true; return; }
-                                var s = j.stats || {};
-                                var fmt = function (v) { return (v === null || v === undefined) ? '–' : v; };
-                                statsBox.textContent = @json(__('Planned')) + ': ' + fmt(s.planned_pages) + ' · ' + @json(__('Scheduled')) + ': ' + fmt(s.scheduled_pages) + ' · ' + @json(__('Done')) + ': ' + fmt(s.done_pages) + ' · ' + @json(__('Unscheduled')) + ': ' + fmt(s.unscheduled_pages);
-                            }).catch(function () { statsBox.hidden = true; });
-                        }
-                        if (window.TaskEstimate) {
-                            window.TaskEstimate.fetch(t.id).then(function (est) {
-                                if (!est || !est.ok) return;
-                                window.TaskEstimate.fillInto({
-                                    minutesInput: minutesInput,
-                                    qtyInput: qtyInput,
-                                    unitInput: qtyUnitInput,
-                                    hintEl: document.getElementById('pwEstimateHint'),
-                                }, est);
-                                if (est.needs_input) {
-                                    window.TaskEstimate.askForInputs(t.id, est.unit_label).then(function (got) {
-                                        if (!got) return;
-                                        if (got.minutes) minutesInput.value = Math.round(got.minutes);
-                                        if (got.volume) qtyInput.value = got.volume;
-                                    });
-                                }
-                            }).catch(function () {});
-                        }
+                if (!j.ok) { statsBox.hidden = true; return; }
+                var s = j.stats || {};
+                var fmt = function (v) { return (v === null || v === undefined) ? '–' : v; };
+                statsBox.textContent = @json(__('Planned')) + ': ' + fmt(s.planned_pages) + ' · ' + @json(__('Scheduled')) + ': ' + fmt(s.scheduled_pages) + ' · ' + @json(__('Done')) + ': ' + fmt(s.done_pages) + ' · ' + @json(__('Unscheduled')) + ': ' + fmt(s.unscheduled_pages);
+            }).catch(function () { statsBox.hidden = true; });
+        }
+        if (window.TaskEstimate) {
+            window.TaskEstimate.fetch(t.id).then(function (est) {
+                if (!est || !est.ok) return;
+                window.TaskEstimate.fillInto({
+                    minutesInput: minutesInput,
+                    qtyInput: qtyInput,
+                    unitInput: qtyUnitInput,
+                    hintEl: document.getElementById('pwEstimateHint'),
+                }, est);
+                if (est.needs_input) {
+                    window.TaskEstimate.askForInputs(t.id, est.unit_label).then(function (got) {
+                        if (!got) return;
+                        if (got.minutes) minutesInput.value = Math.round(got.minutes);
+                        if (got.volume) qtyInput.value = got.volume;
                     });
-                    resultsBox.appendChild(b);
-                });
-            });
-        }, 250);
+                }
+            }).catch(function () {});
+        }
+    }
+
+    searchInput.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(pwFetchTasks, 250);
     });
+    var clearSelBtn = document.getElementById('pwClearSel');
+    if (clearSelBtn) {
+        clearSelBtn.addEventListener('click', function () {
+            selectedTasks.clear();
+            chosenTaskId = null;
+            var gt = document.getElementById('pwGroupTitle');
+            if (gt) gt.dataset.touched = '';
+            var defRadio = document.querySelector('input[name="pwAddMode"][value="separate"]');
+            if (defRadio) defRadio.checked = true;
+            pwFetchTasks();
+            pwRefreshMultiBar();
+        });
+    }
+    document.querySelectorAll('input[name="pwAddMode"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            var wrap = document.getElementById('pwGroupTitleWrap');
+            if (wrap) wrap.hidden = !(document.querySelector('input[name="pwAddMode"]:checked') || {}).value || (document.querySelector('input[name="pwAddMode"]:checked').value !== 'grouped');
+            pwRefreshMultiBar();
+        });
+    });
+    var pwGroupTitleEl = document.getElementById('pwGroupTitle');
+    if (pwGroupTitleEl) {
+        pwGroupTitleEl.addEventListener('input', function () { pwGroupTitleEl.dataset.touched = '1'; });
+    }
 
     document.getElementById('pwChosenClear').addEventListener('click', function () {
         chosenTaskId = null;
@@ -968,6 +1582,61 @@ document.addEventListener('DOMContentLoaded', function () {
             expected_quantity: qtyInput.value === '' ? null : parseFloat(qtyInput.value),
             quantity_unit: qtyUnitInput.value === '' ? null : qtyUnitInput.value,
         };
+        if (mode === 'task' && !editingId) {
+            var ids = Array.from(selectedTasks.keys());
+            if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
+            if (!ids.length) { alert(@json(__('Choose a task first.'))); return; }
+            payload.week_start = weekStart;
+            var addModeEl = document.querySelector('input[name="pwAddMode"]:checked');
+            var addMode = (ids.length > 1 && addModeEl) ? addModeEl.value : 'separate';
+            var bulkReq;
+            if (ids.length > 1 && addMode === 'grouped') {
+                var ginfo = (typeof pwGroupInfo === 'function') ? pwGroupInfo() : null;
+                var gtitleEl = document.getElementById('pwGroupTitle');
+                var gtitle = gtitleEl ? gtitleEl.value.trim() : '';
+                if (!gtitle) { alert(@json(__('Enter a title for the grouped card.'))); if (gtitleEl) gtitleEl.focus(); return; }
+                // Prefer linking the shared parent task so progress/stats stay live;
+                // otherwise fall back to a standalone titled card.
+                if (ginfo && ginfo.commonParent) {
+                    payload.task_id = ginfo.commonParent;
+                    payload.title = null;
+                } else {
+                    payload.task_id = null;
+                    payload.title = gtitle;
+                }
+                bulkReq = post(storeUrl, payload);
+            } else if (ids.length > 1) {
+                payload.task_ids = ids;
+                bulkReq = post(bulkUrl, payload);
+            } else {
+                payload.task_id = ids[0];
+                payload.title = null;
+                bulkReq = post(storeUrl, payload);
+            }
+            bulkReq.then(function (res) {
+                if (!res.body.ok) { alert(failMsg); return; }
+                try {
+                    if (res.body.html) {
+                        var day = (res.body.items && res.body.items[0] ? res.body.items[0].date : null)
+                            || (res.body.item ? res.body.item.date : payload.date);
+                        var period = (res.body.items && res.body.items[0] ? (res.body.items[0].period || '') : null);
+                        if (period === null || period === undefined) period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
+                        var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
+                        if (zone) {
+                            zone.insertAdjacentHTML('beforeend', res.body.html);
+                            refreshCounts();
+                        } else {
+                            window.location.reload();
+                            return;
+                        }
+                    }
+                } catch (e) { window.location.reload(); return; }
+                closeModals();
+                resetForm();
+                refreshGoalCard();
+            });
+            return;
+        }
         if (mode === 'task') {
             if (!chosenTaskId && !editingId) { alert(@json(__('Choose a task first.'))); return; }
             if (chosenTaskId) payload.task_id = chosenTaskId;
@@ -1094,7 +1763,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setMode('personal');
                 titleInput.value = card.dataset.title;
             }
-            dateInput.value = card.dataset.date;
+            pwSetDate(card.dataset.date);
             periodSel.value = card.dataset.period || '';
             startInput.value = card.dataset.startTime || '';
             endInput.value = card.dataset.endTime || '';

@@ -14,7 +14,10 @@
     $directAll = $tasksByProject->get($pid, collect());
     $pGrouped = $directAll->groupBy('parent_id');
     $pRoots = $directAll->filter(fn ($t) => $t->parent_id === null)->values()
-        ->sortBy(fn ($t) => $t->status === 'completed' ? 1 : 0)->values();
+        ->sort(fn ($a, $b) => (
+            ($a->status === 'completed' ? 1 : 0) <=> ($b->status === 'completed' ? 1 : 0)
+        ) ?: ((int) ($a->sort_order ?? 0) <=> (int) ($b->sort_order ?? 0))
+          ?: ((int) $a->id <=> (int) $b->id))->values();
     $openRoots = $pRoots->filter(fn ($t) => $t->status !== 'completed')->values();
     $completedCount = $directAll->where('status', 'completed')->count();
     $agg = $projectAggregates[$pid] ?? ['total' => $directAll->count(), 'done' => $directAll->where('status', 'completed')->count(), 'open' => $directAll->where('status', '!=', 'completed')->count()];
