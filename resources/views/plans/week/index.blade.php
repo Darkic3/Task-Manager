@@ -538,6 +538,7 @@
                 </div>
             </div>
             <p class="cu-hint">{{ __('Saving an allocation never changes the task deadline.') }}</p>
+            <p class="cu-hint" id="pwEstimateHint" style="display:none;color:#047857;font-weight:700;"></p>
 
             <div class="cu-action-bar" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
                 <button type="button" class="pw-add-btn" data-close style="flex:0;padding:8px 16px;">{{ __('Cancel') }}</button>
@@ -562,6 +563,7 @@
         </div>
     </div>
 </div>
+@include('plans._estimate')
 @endsection
 
 @push('scripts')
@@ -893,7 +895,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     b.addEventListener('click', function () {
                         chosenTaskId = t.id;
                         chosenTitle.textContent = t.title;
-                        chosenBox.hidden = false;
+                        chosenBox.hidden = true;
                         resultsBox.innerHTML = '';
                         var statsBox = document.getElementById('pwTaskStats');
                         if (statsBox) {
@@ -908,6 +910,24 @@ document.addEventListener('DOMContentLoaded', function () {
                                 statsBox.textContent = @json(__('Planned')) + ': ' + fmt(s.planned_pages) + ' · ' + @json(__('Scheduled')) + ': ' + fmt(s.scheduled_pages) + ' · ' + @json(__('Done')) + ': ' + fmt(s.done_pages) + ' · ' + @json(__('Unscheduled')) + ': ' + fmt(s.unscheduled_pages);
                             }).catch(function () { statsBox.hidden = true; });
                         }
+                        if (window.TaskEstimate) {
+                            window.TaskEstimate.fetch(t.id).then(function (est) {
+                                if (!est || !est.ok) return;
+                                window.TaskEstimate.fillInto({
+                                    minutesInput: minutesInput,
+                                    qtyInput: qtyInput,
+                                    unitInput: qtyUnitInput,
+                                    hintEl: document.getElementById('pwEstimateHint'),
+                                }, est);
+                                if (est.needs_input) {
+                                    window.TaskEstimate.askForInputs(t.id, est.unit_label).then(function (got) {
+                                        if (!got) return;
+                                        if (got.minutes) minutesInput.value = Math.round(got.minutes);
+                                        if (got.volume) qtyInput.value = got.volume;
+                                    });
+                                }
+                            }).catch(function () {});
+                        }
                     });
                     resultsBox.appendChild(b);
                 });
@@ -918,6 +938,23 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('pwChosenClear').addEventListener('click', function () {
         chosenTaskId = null;
         chosenBox.hidden = true;
+    });
+
+    // Re-estimate minutes when the quantity changes (split parts).
+    var qtyTimer = null;
+    qtyInput.addEventListener('input', function () {
+        if (!chosenTaskId || !window.TaskEstimate) return;
+        clearTimeout(qtyTimer);
+        qtyTimer = setTimeout(function () {
+            var q = qtyInput.value === '' ? null : parseFloat(qtyInput.value);
+            if (q === null || isNaN(q)) return;
+            window.TaskEstimate.fetch(chosenTaskId, q).then(function (est) {
+                if (!est || !est.ok || est.minutes === null || est.minutes === undefined) return;
+                minutesInput.value = est.minutes;
+                var hint = document.getElementById('pwEstimateHint');
+                if (hint && est.source) { hint.textContent = est.reason || ''; hint.style.display = ''; }
+            }).catch(function () {});
+        }, 400);
     });
 
     document.getElementById('pwSave').addEventListener('click', function () {

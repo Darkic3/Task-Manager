@@ -135,7 +135,14 @@ $tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday')
                 @csrf
                 <input type="hidden" name="week_start" value="{{ $weekStart->toDateString() }}">
                 <input type="hidden" name="date" value="{{ $day->toDateString() }}">
-                <div class="pl-field"><label>{{ __('Activity') }}</label><input name="title" class="pl-input" maxlength="255" required placeholder="{{ __('Activity title') }}"></div>
+                <div class="pl-field"><label>{{ __('Task (optional)') }}</label><input id="fabTaskSearch" class="pl-input" maxlength="255" autocomplete="off" placeholder="{{ __('Search tasks…') }}"><input type="hidden" name="task_id" id="fabTaskId" value=""><div id="fabTaskResults"></div></div>
+                <div class="pl-field"><label>{{ __('Activity') }}</label><input name="title" id="fabTitle" class="pl-input" maxlength="255" required placeholder="{{ __('Activity title') }}"></div>
+                <div style="display:flex;gap:8px;">
+                    <div class="pl-field" style="flex:1;"><label>{{ __('Minutes') }}</label><input type="number" class="pl-input" name="expected_minutes" id="fabMinutes" min="1" max="10080" inputmode="numeric"></div>
+                    <div class="pl-field" style="flex:1;"><label>{{ __('Quantity') }}</label><input type="number" class="pl-input" name="expected_quantity" id="fabQty" step="0.01" min="0.01" inputmode="decimal"></div>
+                    <div class="pl-field" style="max-width:96px;"><label>{{ __('Unit') }}</label><input type="text" class="pl-input" name="quantity_unit" id="fabQtyUnit" maxlength="30"></div>
+                </div>
+                <div id="fabEstimateHint" style="display:none;font-size:12px;font-weight:700;color:#15803d;margin-bottom:8px;"></div>
                 <div class="pl-field"><label>{{ __('Start / End') }}</label>
                     <div style="display:flex;gap:8px;"><input type="time" class="pl-input" name="start_time"><input type="time" class="pl-input" name="end_time"></div>
                 </div>
@@ -154,6 +161,7 @@ $tlCenterLabel = $isToday ? __('Today') : ($day->isYesterday() ? __('Yesterday')
     </div>
 </div>
 
+@include('plans._estimate')
 {{-- Execution modal --}}
 <div class="pl-sheet" id="tlModal" hidden>
     <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">
@@ -313,6 +321,70 @@ document.addEventListener('DOMContentLoaded', function () {
             if (menu) menu.removeAttribute('open');
         }
     });
+
+    /* FAB plan: task search → auto estimate (minutes + quantity, editable) */
+    (function () {
+        var search = document.getElementById('fabTaskSearch');
+        if (!search || search.dataset.estWired) return;
+        search.dataset.estWired = '1';
+        var taskIdInput = document.getElementById('fabTaskId');
+        var titleInput = document.getElementById('fabTitle');
+        var minutesInput = document.getElementById('fabMinutes');
+        var qtyInput = document.getElementById('fabQty');
+        var unitInput = document.getElementById('fabQtyUnit');
+        var hint = document.getElementById('fabEstimateHint');
+        var results = document.getElementById('fabTaskResults');
+        var timer = null;
+        search.addEventListener('input', function () {
+            clearTimeout(timer);
+            taskIdInput.value = '';
+            if (titleInput) titleInput.required = true;
+            timer = setTimeout(function () {
+                var q = search.value.trim();
+                if (!q) { results.innerHTML = ''; return; }
+                fetch('/plans-tasks/search?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                }).then(function (r) { return r.json(); }).then(function (j) {
+                    results.innerHTML = '';
+                    (j.tasks || []).slice(0, 8).forEach(function (t) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'pw-search-item';
+                        b.textContent = t.title + ((t.project ? ' · ' + t.project : ''));
+                        b.addEventListener('click', function () {
+                            taskIdInput.value = t.id;
+                            search.value = t.title;
+                            results.innerHTML = '';
+                            if (titleInput) { titleInput.value = ''; titleInput.required = false; }
+                            if (!window.TaskEstimate) return;
+                            window.TaskEstimate.fetch(t.id).then(function (est) {
+                                if (!est || !est.ok) return;
+                                window.TaskEstimate.fillInto({ minutesInput: minutesInput, qtyInput: qtyInput, unitInput: unitInput, hintEl: hint }, est);
+                                if (est.needs_input) {
+                                    window.TaskEstimate.askForInputs(t.id, est.unit_label).then(function (got) {
+                                        if (!got) return;
+                                        if (got.minutes) minutesInput.value = Math.round(got.minutes);
+                                        if (got.volume) qtyInput.value = got.volume;
+                                    });
+                                }
+                            }).catch(function () {});
+                        });
+                        results.appendChild(b);
+                    });
+                }).catch(function () {});
+            }, 250);
+        });
+        if (qtyInput) qtyInput.addEventListener('change', function () {
+            var tid = taskIdInput.value;
+            if (!tid || !window.TaskEstimate) return;
+            var q = qtyInput.value === '' ? null : parseFloat(qtyInput.value);
+            if (q === null || isNaN(q)) return;
+            window.TaskEstimate.fetch(tid, q).then(function (est) {
+                if (!est || !est.ok || est.minutes === null || est.minutes === undefined) return;
+                minutesInput.value = est.minutes;
+            }).catch(function () {});
+        });
+    })();
 
     /* card actions */
     var execUrl = null, execStandalone = true;
