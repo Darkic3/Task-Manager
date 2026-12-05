@@ -473,6 +473,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     // B3: weekly levels (upsert) + copy from previous week.
     Route::get('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'show'])->name('goals.weeks.show');
     Route::get('/goals/weeks/{weekStart}/suggest', [\App\Http\Controllers\GoalWeekTargetController::class, 'suggest'])->name('goals.weeks.suggest');
+    Route::get('/goals/weeks/{weekStart}/card', [\App\Http\Controllers\GoalWeekTargetController::class, 'card'])->name('goals.weeks.card');
     Route::put('/goals/weeks/{weekStart}', [\App\Http\Controllers\GoalWeekTargetController::class, 'update'])->name('goals.weeks.update');
     Route::post('/goals/weeks/{weekStart}/copy', [\App\Http\Controllers\GoalWeekTargetController::class, 'copy'])->name('goals.weeks.copy');
     Route::post('/goals/weeks/{weekStart}/rest', [\App\Http\Controllers\GoalWeekTargetController::class, 'toggleRest'])->name('goals.weeks.rest.toggle');

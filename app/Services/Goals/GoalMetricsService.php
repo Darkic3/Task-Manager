@@ -185,13 +185,15 @@ final class GoalMetricsService
         $activeMin = max(0, (int) ($goal->active_day_min_minutes ?? 20));
 
         // 1 query: all user projects (id+parent+name) → subtree in PHP.
-        $allProjects = Project::where('user_id', $user->id)->get(['id', 'parent_id', 'name']);
+        $allProjects = Project::where('user_id', $user->id)->get(['id', 'parent_id', 'name', 'measure_kind']);
         $childrenOf = [];
         $parentOf = [];
         $nameOf = [];
+        $kindOf = [];
         foreach ($allProjects as $p) {
             $parentOf[(int) $p->id] = $p->parent_id !== null ? (int) $p->parent_id : null;
             $nameOf[(int) $p->id] = $p->name;
+            $kindOf[(int) $p->id] = $p->measure_kind;
             if ($p->parent_id !== null) {
                 $childrenOf[(int) $p->parent_id][] = (int) $p->id;
             }
@@ -218,7 +220,7 @@ final class GoalMetricsService
         if ($projectIds !== null) {
             $taskQuery->whereIn('project_id', $projectIds);
         }
-        $tasks = $taskQuery->get(['id', 'project_id', 'parent_id', 'status', 'completed_at', 'updated_at']);
+        $tasks = $taskQuery->get(['id', 'project_id', 'parent_id', 'status', 'completed_at', 'updated_at', 'volume', 'planned_pages']);
         $taskIds = $tasks->pluck('id')->map(fn ($v) => (int) $v)->all();
         $hasChild = [];
         $taskProjectOf = [];
@@ -279,6 +281,7 @@ final class GoalMetricsService
         $tasksDoneLeaf = 0;
         $tasksDoneParent = 0;
         $tasksDoneByProject = [];
+        $volumeDoneByProject = [];
         $fromKey = $start->copy()->timezone($tz)->toDateString();
         $toKey = $end->copy()->timezone($tz)->toDateString();
         foreach ($tasks as $t) {
@@ -297,6 +300,26 @@ final class GoalMetricsService
                 $tasksDoneParent++;
             } else {
                 $tasksDoneLeaf++;
+                $tk = $topKeyOf($t->project_id !== null ? (int) $t->project_id : null);
+                if ($tk !== null) {
+                    // Effective kind: nearest ancestor (self first) with a kind.
+                    $ekind = null;
+                    $cur = $t->project_id !== null ? (int) $t->project_id : null;
+                    $kg = 0;
+                    while ($cur !== null && $kg++ < 50) {
+                        if (! empty($kindOf[$cur])) {
+                            $ekind = $kindOf[$cur];
+                            break;
+                        }
+                        $cur = $parentOf[$cur] ?? null;
+                    }
+                    $vol = $ekind === 'reading'
+                        ? ($t->planned_pages !== null ? max(0.0, (float) $t->planned_pages) : null)
+                        : ($t->volume !== null ? max(0.0, (float) $t->volume) : null);
+                    if ($vol !== null && $vol > 0) {
+                        $volumeDoneByProject[$tk] = ($volumeDoneByProject[$tk] ?? 0.0) + $vol;
+                    }
+                }
             }
             if (($tk = $topKeyOf($t->project_id !== null ? (int) $t->project_id : null)) !== null) {
                 $tasksDoneByProject[$tk] = ($tasksDoneByProject[$tk] ?? 0) + 1;
@@ -360,7 +383,7 @@ final class GoalMetricsService
         $lastStudyAt = null;
         $touchProject = function (int $pid) use (&$byProject, $nameOf): void {
             if (! isset($byProject[$pid])) {
-                $byProject[$pid] = ['project_id' => $pid, 'name' => $nameOf[$pid] ?? ('#'.$pid), 'minutes' => 0, 'blocks' => 0, 'pages' => 0.0, 'tasks' => 0];
+                $byProject[$pid] = ['project_id' => $pid, 'name' => $nameOf[$pid] ?? ('#'.$pid), 'minutes' => 0, 'blocks' => 0, 'pages' => 0.0, 'tasks' => 0, 'volume' => 0.0];
             }
         };
         foreach ($inRange as $row) {
@@ -409,6 +432,10 @@ final class GoalMetricsService
         foreach ($tasksDoneByProject as $tk => $c) {
             $touchProject($tk);
             $byProject[$tk]['tasks'] += $c;
+        }
+        foreach ($volumeDoneByProject as $tk => $v) {
+            $touchProject($tk);
+            $byProject[$tk]['volume'] = round($byProject[$tk]['volume'] + $v, 1);
         }
 
         $activeDays = 0;

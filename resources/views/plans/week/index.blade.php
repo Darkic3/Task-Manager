@@ -423,6 +423,7 @@
                         </div>
                         <span class="pw-day-count" data-day-count>{{ app_num($day['items']->count()) }}</span>
                         @if($day['isToday'])<span class="pw-today-dot">{{ __('Today') }}</span>@endif
+                        <a class="pw-mini-btn" href="{{ route('plans.day.index', ['date' => $day['date']->toDateString()]) }}" style="margin-inline-start:auto;">{{ __('Day details') }}</a>
                         <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pw-day-body">
@@ -986,9 +987,41 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         req.then(function (res) {
             if (!res.body.ok) { alert(failMsg); return; }
-            window.location.reload();
+            if (editingId) { window.location.reload(); return; }
+            // Insert the new card without a full reload, then refresh the goal card.
+            try {
+                if (res.body.html) {
+                    var day = res.body.item ? res.body.item.date : payload.date;
+                    var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
+                    var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
+                    if (zone) {
+                        zone.insertAdjacentHTML('beforeend', res.body.html);
+                        var badge = document.querySelector('[data-day="' + day + '"] [data-day-count]');
+                        if (badge) badge.textContent = String(zone.querySelectorAll('[data-item]').length);
+                    }
+                }
+            } catch (e) { /* fall through to card refresh */ }
+            closeModals();
+            resetForm();
+            refreshGoalCard();
         });
     });
+
+    function refreshGoalCard() {
+        var url = @json(route('goals.weeks.card', ['weekStart' => '__WS__'])).replace('__WS__', weekStart);
+        fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j || !j.ok || !j.html) { window.location.reload(); return; }
+            document.querySelectorAll('[data-goal-card]').forEach(function (el) {
+                var tmp = document.createElement('div');
+                tmp.innerHTML = j.html;
+                var fresh = tmp.firstElementChild;
+                if (fresh) {
+                    el.replaceWith(fresh);
+                    if (window.wireGoalCard) window.wireGoalCard(fresh);
+                }
+            });
+        }).catch(function () { window.location.reload(); });
+    }
 
     /* ── Card actions (delegated) ── */
     board.addEventListener('click', function (e) {

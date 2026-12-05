@@ -102,6 +102,8 @@ class GoalController extends Controller
             'daysToTarget' => $daysToTarget,
             'rampPct' => $rampPct,
             'rampEnd' => $rampEnd,
+            'overall' => \App\Services\Goals\GoalOverallService::data($user, $goal),
+            'planned' => \App\Services\Goals\GoalPlanMetricsService::week($user, $goal, $today),
             'idealToday' => \App\Services\Goals\RampService::idealDailyMinutesOn($goal, $today),
             'chart' => $chart,
             'totals' => [

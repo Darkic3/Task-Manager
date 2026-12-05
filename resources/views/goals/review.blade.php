@@ -22,6 +22,12 @@
             $rows = [
                 'minutes' => $metrics['minutes'], 'blocks' => $metrics['blocks'],
                 'pages' => $metrics['pages'], 'tasks' => $metrics['tasks_done_leaf'] + $metrics['tasks_done_parent'],
+                'active_days' => $metrics['active_days'] ?? 0,
+            ];
+            $plannedRows = [
+                'minutes' => $planned['planned_minutes'] ?? 0, 'blocks' => $planned['planned_blocks'] ?? 0,
+                'pages' => $planned['planned_pages'] ?? 0, 'tasks' => $planned['planned_tasks'] ?? 0,
+                'active_days' => $planned['planned_active_days'] ?? 0,
             ];
             $max = max(1.0, (float) collect($metrics['moving_avg_7d'])->max('avg_minutes_7d'));
             $pts = [];
@@ -32,7 +38,7 @@
             }
         @endphp
         <table style="width:100%;font-size:13px;border-collapse:collapse;">
-            <thead><tr style="color:#94a3b8;"><th></th><th>{{ __('Actual') }}</th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th></tr></thead>
+            <thead><tr style="color:#94a3b8;"><th></th><th>{{ __('Actual') }}</th><th>{{ __('Planned') }}</th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th></tr></thead>
             <tbody>
             @foreach($rows as $m => $actual)
                 @php
@@ -43,6 +49,7 @@
                 <tr data-review-row="{{ $m }}" style="border-top:1px solid #f1f5f9;">
                     <td style="font-weight:800;padding:6px;">{{ __($m) }}</td>
                     <td style="padding:6px;">{{ $f($actual) }}</td>
+                    <td style="padding:6px;color:#0d9488;">{{ $f($plannedRows[$m] ?? 0) }}</td>
                     <td style="padding:6px;">{{ $has ? $f($lv['floor'] ?? null) : '–' }}</td>
                     <td style="padding:6px;">{{ $has ? $f($lv['target'] ?? null) : '–' }}</td>
                     <td style="padding:6px;">{{ $has ? $f($lv['stretch'] ?? null) : '–' }}</td>
@@ -160,7 +167,7 @@
             <table style="font-size:13px;border-collapse:collapse;">
                 <thead><tr style="color:#94a3b8;"><th></th><th>{{ __('Minimum') }}</th><th>{{ __('Target') }}</th><th>{{ __('Stretch') }}</th></tr></thead>
                 <tbody>
-                @foreach(['minutes' => __('Minutes'), 'blocks' => __('Blocks'), 'pages' => __('Pages'), 'tasks' => __('Tasks')] as $m => $lbl)
+                @foreach(['minutes' => __('Minutes'), 'blocks' => __('Blocks'), 'pages' => __('Pages'), 'tasks' => __('Tasks'), 'active_days' => __('Active days')] as $m => $lbl)
                     <tr>
                         <td style="font-weight:800;padding:4px 6px;">{{ $lbl }}</td>
                         @foreach(['floor', 'target', 'stretch'] as $k)

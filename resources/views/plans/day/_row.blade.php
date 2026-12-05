@@ -56,6 +56,7 @@
             @if($running)
                 <span class="pw-chip running"><i class="bi bi-record-circle"></i> {{ __('Timer running') }}</span>
             @endif
+            @include('plans._share-chips', ['item' => $item])
         </div>
         @if($item->task && $item->task->status === 'completed' && $item->task->completed_at)
             <p class="pw-exec-note">{{ __('Completed :date', ['date' => app_date($item->task->completed_at)]) }}</p>

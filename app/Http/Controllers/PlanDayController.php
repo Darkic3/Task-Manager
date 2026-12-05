@@ -203,6 +203,9 @@ class PlanDayController extends Controller
             'actualQuantity' => $actualQuantity,
             'planStats' => $planStats,
             'goalCard' => $goalCard,
+            'goalShares' => $activeGoal
+                ? \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, $day)
+                : null,
             'goalDayTargets' => $goalDayTargets,
             'goalDayProjects' => $goalDayProjects,
             'goalRest' => $goalRest,

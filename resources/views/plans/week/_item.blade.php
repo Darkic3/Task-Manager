@@ -63,6 +63,7 @@
             @if($partInfo)
                 <span class="pw-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => $partInfo['position'], 'total' => $partInfo['total']]) }}@if($partInfo['percent'] !== null) · {{ $partInfo['percent'] }}%@endif</span>
             @endif
+            @include('plans._share-chips', ['item' => $item])
             @if($item->workout_day_id && $ws && $ws->status === 'in_progress')
                 <span class="pw-chip task">● {{ __('In progress') }}</span>
             @endif

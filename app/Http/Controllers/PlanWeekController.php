@@ -84,6 +84,10 @@ class PlanWeekController extends Controller
 
         // B3: goal this week (cached 60s).
         $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $week);
+        $activeGoal = \App\Models\Goal::forUser($user->id)->active()->first();
+        $goalShares = $activeGoal
+            ? \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, $week)
+            : null;
 
         $shared = [
             'week' => $week,
@@ -104,6 +108,7 @@ class PlanWeekController extends Controller
             'workoutSessions' => $workoutSessions,
             'planStats' => $planStats,
             'goalCard' => $goalCard,
+            'goalShares' => $goalShares,
         ];
 
         // Workout session states for the board (one grouped query, no N+1):

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class GoalWeekCardService
 {
-    /** @return array{goal:?Goal, week_start:string, levels:array, metrics:array, prev_levels:array, prev_actual:array, today:array, study_days:int, projects:array} */
+    /** @return array{goal:?Goal, week_start:string, levels:array, metrics:array, planned:array, overall:array, prev_levels:array, prev_actual:array, today:array, study_days:int, projects:array} */
     public static function data(User $user, Carbon $week): array
     {
         $weekStart = WeeklyPlan::weekStartFor($week)->startOfDay();
@@ -24,7 +24,8 @@ final class GoalWeekCardService
         if (! $goal) {
             return [
                 'goal' => null, 'week_start' => $weekStart->toDateString(),
-                'levels' => [], 'metrics' => [], 'prev_levels' => [],
+                'levels' => [], 'metrics' => [], 'planned' => [], 'overall' => [],
+                'prev_levels' => [],
                 'prev_actual' => [], 'today' => [], 'study_days' => 7,
                 'projects' => [],
             ];
@@ -34,6 +35,8 @@ final class GoalWeekCardService
 
         return Cache::remember($key, 60, function () use ($user, $goal, $weekStart) {
             $metrics = GoalMetricsService::week($user, $goal, $weekStart);
+            $planned = GoalPlanMetricsService::week($user, $goal, $weekStart);
+            $overall = GoalOverallService::data($user, $goal);
             $target = GoalWeekTarget::where('user_id', $user->id)
                 ->where('goal_id', $goal->id)
                 ->whereDate('week_start', $weekStart->toDateString())
@@ -50,6 +53,8 @@ final class GoalWeekCardService
                 'week_start' => $weekStart->toDateString(),
                 'levels' => $target?->levels ?? [],
                 'metrics' => $metrics,
+                'planned' => $planned,
+                'overall' => $overall,
                 'prev_levels' => $prevTarget?->levels ?? [],
                 'prev_actual' => [
                     'minutes' => $prevMetrics['minutes'],
@@ -67,13 +72,14 @@ final class GoalWeekCardService
     /**
      * Per-project rows for the card/review: actual vs that project's levels.
      *
-     * @return array<int, array{project_id:int, name:string, minutes:int, blocks:int, pages:float, tasks:int, levels:array}>
+     * @return array<int, array{project_id:int, name:string, minutes:int, blocks:int, pages:float, tasks:int, volume:float, planned_minutes:int, planned_volume:float, planned_tasks:int, levels:array}>
      */
-    public static function projectRows(User $user, Goal $goal, Carbon $weekStart, array $metrics): array
+    public static function projectRows(User $user, Goal $goal, Carbon $weekStart, array $metrics, ?array $planned = null): array
     {
         if ($goal->project_id === null) {
             return [];
         }
+        $planned ??= GoalPlanMetricsService::week($user, $goal, $weekStart);
         $levels = \App\Models\GoalWeekProjectTarget::where('user_id', $user->id)
             ->where('goal_id', $goal->id)
             ->whereDate('week_start', $weekStart->toDateString())
@@ -85,9 +91,11 @@ final class GoalWeekCardService
             ->orderBy('sort_order')->orderBy('id')
             ->get(['id', 'name']);
         $actual = collect($metrics['by_project'] ?? [])->keyBy('project_id');
+        $plannedBy = collect($planned['by_project'] ?? [])->keyBy('project_id');
         $rows = [];
         foreach ($children as $ch) {
-            $a = $actual->get($ch->id, ['minutes' => 0, 'blocks' => 0, 'pages' => 0.0, 'tasks' => 0]);
+            $a = $actual->get($ch->id, ['minutes' => 0, 'blocks' => 0, 'pages' => 0.0, 'tasks' => 0, 'volume' => 0.0]);
+            $p = $plannedBy->get($ch->id, ['minutes' => 0, 'volume' => 0.0, 'tasks' => 0]);
             $rows[] = [
                 'project_id' => (int) $ch->id,
                 'name' => $ch->name,
@@ -95,6 +103,10 @@ final class GoalWeekCardService
                 'blocks' => (int) ($a['blocks'] ?? 0),
                 'pages' => round((float) ($a['pages'] ?? 0.0), 1),
                 'tasks' => (int) ($a['tasks'] ?? 0),
+                'volume' => round((float) ($a['volume'] ?? 0.0), 1),
+                'planned_minutes' => (int) ($p['minutes'] ?? 0),
+                'planned_volume' => round((float) ($p['volume'] ?? 0.0), 1),
+                'planned_tasks' => (int) ($p['tasks'] ?? 0),
                 'levels' => $levels->get($ch->id)?->levels ?? [],
             ];
         }

@@ -9,6 +9,7 @@ use App\Models\PlanItem;
 use App\Models\Task;
 use App\Models\WeeklyPlan;
 use App\Services\Goals\GoalMetricsService;
+use App\Services\Goals\GoalPlanMetricsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -74,7 +75,8 @@ class GoalReviewController extends Controller
             ->sortByDesc('minutes')->take(5)->values();
 
         // B7.7: per-project summary + planned-but-undone sections.
-        $projectRows = \App\Services\Goals\GoalWeekCardService::projectRows($user, $goal, $week, $metrics);
+        $planned = GoalPlanMetricsService::week($user, $goal, $week);
+        $projectRows = \App\Services\Goals\GoalWeekCardService::projectRows($user, $goal, $week, $metrics, $planned);
         $undone = $this->undoneSections($user, $goal, $week);
 
         return view('goals.review', [
@@ -84,6 +86,7 @@ class GoalReviewController extends Controller
             'prevWeek' => $week->copy()->subDays(7),
             'nextWeek' => $nextWeek,
             'metrics' => $metrics,
+            'planned' => $planned,
             'levels' => $target?->levels ?? [],
             'review' => $review,
             'best' => $best,

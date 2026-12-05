@@ -15,6 +15,18 @@
         <a href="{{ route('goals.edit') }}" style="margin-inline-start:8px;font-weight:700;color:#059669;">{{ __('Settings') }}</a>
         <a href="{{ route('goals.review.show') }}" style="margin-inline-start:8px;font-weight:700;color:#059669;">{{ __('Weekly review') }}</a>
     </p>
+    @if(! empty($overall) && (($overall['task_count'] ?? 0) > 0))
+    <div dir="rtl" style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:10px 14px;margin-top:12px;" data-goal-overall>
+        <div style="display:flex;gap:8px;align-items:center;font-size:13px;flex-wrap:wrap;">
+            <span style="font-weight:800;">🎯 {{ __('Overall goal progress') }}</span>
+            <strong>{{ $overall['overall_pct'] }}٪</strong>
+            <span style="color:#64748b;">· {{ __('coverage') }} {{ $overall['coverage_pct'] }}٪</span>
+            <span style="flex:1;"></span>
+            <a href="{{ route('tasks.index', ['without_volume' => 1]) }}" style="font-weight:700;color:#059669;">{{ __('Tasks without volume') }}</a>
+        </div>
+        <div style="height:6px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin-top:8px;"><span style="display:block;height:100%;width:{{ max(0, min(100, (float) $overall['overall_pct'])) }}%;background:#059669;"></span></div>
+    </div>
+    @endif
 
     {{-- Ramp chart: ideal (dashed) vs actual weekly daily average + target levels --}}
     <section style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin-top:12px;">

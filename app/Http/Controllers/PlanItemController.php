@@ -88,11 +88,18 @@ class PlanItemController extends Controller
 
         $item->load(['task:id,title,project_id,status', 'task.project:id,name']);
 
+        $this->forgetGoalWeekCard($user, $data['week_start']);
+
+        $goalShares = null;
+        if ($activeGoal = \App\Models\Goal::forUser($user->id)->active()->first()) {
+            $goalShares = \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, \App\Models\WeeklyPlan::weekStartFor($data['date']));
+        }
+
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
                 'item' => $this->serialize($item),
-                'html' => view('plans.week._item', ['item' => $item])->render(),
+                'html' => view('plans.week._item', ['item' => $item, 'goalShares' => $goalShares])->render(),
             ], 201);
         }
 
@@ -110,6 +117,7 @@ class PlanItemController extends Controller
         $period = $data['period'] ?? null;
         $dateChanged = $date !== $item->date->toDateString();
         $periodChanged = $period !== $item->period;
+        $oldWeek = WeeklyPlan::weekStartFor($item->date);
 
         DB::transaction(function () use ($request, $item, $data, $date, $period, $dateChanged, $periodChanged) {
             if ($dateChanged || $periodChanged) {
@@ -168,12 +176,22 @@ class PlanItemController extends Controller
         });
 
         $item->refresh()->load(['task:id,title,project_id,status', 'task.project:id,name']);
+        $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
+        try {
+            $this->forgetGoalWeekCard(Auth::user(), Carbon::parse($data['date']));
+        } catch (\Throwable $e) {
+        }
+
+        $goalShares = null;
+        if ($activeGoal = \App\Models\Goal::forUser(Auth::id())->active()->first()) {
+            $goalShares = \App\Services\Goals\GoalShareService::forWeek(Auth::user(), $activeGoal, \App\Models\WeeklyPlan::weekStartFor($item->date));
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
                 'item' => $this->serialize($item),
-                'html' => view('plans.week._item', ['item' => $item])->render(),
+                'html' => view('plans.week._item', ['item' => $item, 'goalShares' => $goalShares])->render(),
                 'weekStart' => $item->plan->week_start->toDateString(),
                 'moved' => $dateChanged || $periodChanged,
             ]);
@@ -233,6 +251,7 @@ class PlanItemController extends Controller
         $move = null;
         $targetPlanId = $item->weekly_plan_id;
         $sourcePlanId = $item->weekly_plan_id;
+        $oldWeek = WeeklyPlan::weekStartFor($item->date);
 
         DB::transaction(function () use ($item, $date, $period, $start, $end, $zoneId, $data, &$move, &$targetPlanId) {
             $targetWeek = WeeklyPlan::weekStartFor($date)->toDateString();
@@ -268,6 +287,11 @@ class PlanItemController extends Controller
         });
 
         $item->refresh();
+        $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
+        try {
+            $this->forgetGoalWeekCard(Auth::user(), Carbon::parse($date));
+        } catch (\Throwable $e) {
+        }
 
         return response()->json([
             'ok' => true,
@@ -299,6 +323,8 @@ class PlanItemController extends Controller
 
         $this->rehome($item, $date, PlanMove::TYPE_CARRY, $data['reason'] ?? 'carry');
         $item->update(['decision_status' => PlanItem::DECISION_CARRIED]);
+        $this->forgetGoalWeekCard(Auth::user(), $target);
+        $this->forgetGoalWeekCard(Auth::user(), $date);
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'date' => $item->fresh()->date->toDateString()]);
@@ -335,9 +361,12 @@ class PlanItemController extends Controller
         [$start, $end] = $this->resolveMoveTimes($item, $data, $zone, $zoneId);
 
         $date = today()->toDateString();
+        $oldWeek = WeeklyPlan::weekStartFor($item->date);
         $this->rehome($item, $date, PlanMove::TYPE_MOVE, $data['reason'] ?? 'pull_forward', [
             'period' => $period, 'start_time' => $start, 'end_time' => $end, 'day_zone_id' => $zoneId,
         ]);
+        $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
+        $this->forgetGoalWeekCard(Auth::user(), $date);
 
         return response()->json(['ok' => true, 'date' => $item->fresh()->date->toDateString()]);
     }
@@ -519,6 +548,9 @@ class PlanItemController extends Controller
             $item->save();
             $updated++;
         }
+        if ($items->isNotEmpty()) {
+            $this->forgetGoalWeekCard(Auth::id(), $items->first()->date);
+        }
 
         return response()->json(['ok' => true, 'updated' => $updated]);
     }
@@ -546,6 +578,7 @@ class PlanItemController extends Controller
                 ]);
                 $item->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
             });
+            $this->forgetGoalWeekCard(Auth::user(), $item->date);
 
             if ($request->expectsJson()) {
                 return response()->json(['ok' => true, 'cancelled' => true]);
@@ -561,6 +594,7 @@ class PlanItemController extends Controller
         // in the other direction). Linked time entries and day logs survive
         // too — their plan_item_id is nulled, preserving the actuals.
         $item->delete();
+        $this->forgetGoalWeekCard(Auth::user(), $week);
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true]);
@@ -602,6 +636,27 @@ class PlanItemController extends Controller
     {
         abort_if($item->user_id !== Auth::id(), 403);
         abort_if($item->plan === null || $item->plan->user_id !== Auth::id(), 403);
+    }
+
+    /** R5.7: plan writes refresh the cached goal card (planned side). */
+    private function forgetGoalWeekCard(mixed $user, mixed $weekish): void
+    {
+        try {
+            $userId = $user instanceof \App\Models\User ? (int) $user->id : (int) $user;
+            $u = $user instanceof \App\Models\User ? $user : \App\Models\User::find($userId);
+            if (! $u) {
+                return;
+            }
+            $goal = \App\Models\Goal::forUser($userId)->active()->first();
+            if (! $goal) {
+                return;
+            }
+            $week = $weekish instanceof Carbon
+                ? WeeklyPlan::weekStartFor($weekish)
+                : WeeklyPlan::weekStartFor((string) $weekish);
+            \App\Services\Goals\GoalWeekCardService::forget($u, $goal, $week);
+        } catch (\Throwable $e) {
+        }
     }
 
     private function nextSortOrder(int $planId, string $date, ?string $period, ?int $exceptId = null): int

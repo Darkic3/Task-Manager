@@ -60,6 +60,37 @@ class GoalWeekTargetController extends Controller
         ]);
     }
 
+    /**
+     * Fresh card HTML for the week (R5.2): the planner modal calls this
+     * after saving so the bars refresh without a full reload.
+     * Optional ?goal= pins a specific own goal (403 on foreign goals).
+     */
+    public function card(Request $request, string $weekStart)
+    {
+        $user = Auth::user();
+        if ($request->filled('goal')) {
+            $goal = Goal::where('id', (int) $request->input('goal'))->firstOrFail();
+            abort_if((int) $goal->user_id !== (int) $user->id, 403);
+        } else {
+            $goal = Goal::forUser($user->id)->active()->first();
+        }
+        abort_if(! $goal, 404);
+        abort_if((int) $goal->user_id !== (int) $user->id, 403);
+        try {
+            $week = WeeklyPlan::weekStartFor($weekStart);
+        } catch (\Throwable $e) {
+            abort(422, __('Invalid week.'));
+        }
+
+        $data = GoalWeekCardService::data($user, $week);
+
+        return response()->json([
+            'ok' => true,
+            'week_start' => $data['week_start'],
+            'html' => view('plans._goal_card', ['goalCard' => $data])->render(),
+        ]);
+    }
+
     public function update(UpdateGoalWeekTargetRequest $request, string $weekStart)
     {
         $user = Auth::user();
@@ -75,13 +106,18 @@ class GoalWeekTargetController extends Controller
         $levels = $request->levels();
         if ($request->input('input_mode') === 'daily') {
             // B7.1: daily averages → weekly totals (× study days of this week).
+            // active_days is already a week-scale count: keep as-is (cap 7).
             $days = self::studyDays($user, $goal, $week);
             foreach ($levels as $m => $row) {
                 foreach (['floor', 'target', 'stretch'] as $k) {
                     if ($row[$k] === null) {
                         continue;
                     }
-                    $levels[$m][$k] = $m === 'pages'
+                    if ($m === 'active_days') {
+                        $levels[$m][$k] = min(7, max(0, (int) round($row[$k])));
+                        continue;
+                    }
+                    $levels[$m][$k] = $m === 'pages' || $m === 'volume'
                         ? round($row[$k] * $days, 1)
                         : (int) round($row[$k] * $days);
                 }
@@ -120,7 +156,11 @@ class GoalWeekTargetController extends Controller
                         if ($row[$k] === null) {
                             continue;
                         }
-                        $metrics[$m][$k] = $m === 'pages'
+                        if ($m === 'active_days') {
+                            $metrics[$m][$k] = min(7, max(0, (int) round($row[$k])));
+                            continue;
+                        }
+                        $metrics[$m][$k] = $m === 'pages' || $m === 'volume'
                             ? round($row[$k] * $days, 1)
                             : (int) round($row[$k] * $days);
                     }
@@ -285,7 +325,7 @@ class GoalWeekTargetController extends Controller
                 return ($r['floor'] === null && $r['target'] === null && $r['stretch'] === null) ? null : $r;
             };
             $same = true;
-            foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
+            foreach (['minutes', 'blocks', 'pages', 'tasks', 'active_days', 'volume'] as $m) {
                 $a = $norm($request->input("levels.{$m}"));
                 $b = $norm($snap[$m] ?? null);
                 if (json_encode($a) !== json_encode($b)) {

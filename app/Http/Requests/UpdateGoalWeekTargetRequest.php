@@ -11,6 +11,10 @@ class UpdateGoalWeekTargetRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    public const GLOBAL_METRICS = ['minutes', 'blocks', 'pages', 'tasks', 'active_days'];
+
+    public const PROJECT_METRICS = ['minutes', 'blocks', 'pages', 'tasks', 'volume'];
+
     /** @return array<string, mixed> */
     public function rules(): array
     {
@@ -21,13 +25,19 @@ class UpdateGoalWeekTargetRequest extends FormRequest
             'suggested_levels' => 'nullable|array',
             // B7.1: input mode for the main levels table (totals stored).
             'input_mode' => ['nullable', \Illuminate\Validation\Rule::in(['total', 'daily'])],
+            // Volume lives only at project level.
+            'levels.volume' => 'prohibited',
             // B7.2: per-project levels, keyed by project id.
             'project_levels' => 'nullable|array|max:50',
             'project_levels.*' => 'nullable|array',
         ];
-        foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
+        foreach (self::GLOBAL_METRICS as $m) {
             foreach (['floor', 'target', 'stretch'] as $k) {
                 $rules["levels.{$m}.{$k}"] = $num;
+            }
+        }
+        foreach (self::PROJECT_METRICS as $m) {
+            foreach (['floor', 'target', 'stretch'] as $k) {
                 $rules["project_levels.*.{$m}.{$k}"] = $num;
             }
         }
@@ -53,7 +63,7 @@ class UpdateGoalWeekTargetRequest extends FormRequest
                     $v->errors()->add('project_levels', __('Invalid project.'));
                     continue;
                 }
-                foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
+                foreach (self::PROJECT_METRICS as $m) {
                     $lv = $metrics[$m] ?? [];
                     if (! is_array($lv)) {
                         continue;
@@ -66,7 +76,7 @@ class UpdateGoalWeekTargetRequest extends FormRequest
 
     private function checkOrdering($v, string $prefix): void
     {
-        foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
+        foreach (self::GLOBAL_METRICS as $m) {
             $lv = $this->input("{$prefix}.{$m}", []);
             if (! is_array($lv)) {
                 continue;
@@ -103,7 +113,7 @@ class UpdateGoalWeekTargetRequest extends FormRequest
     /** Normalized levels: drop empty metrics, cast numbers. */
     public function levels(): array
     {
-        return self::normalizeMetrics($this->input('levels', []));
+        return self::normalizeMetrics($this->input('levels', []), self::GLOBAL_METRICS);
     }
 
     /** Normalized per-project levels: [projectId => metrics]. */
@@ -114,17 +124,18 @@ class UpdateGoalWeekTargetRequest extends FormRequest
             if (! ctype_digit((string) $pid) || ! is_array($metrics)) {
                 continue;
             }
-            $out[(int) $pid] = self::normalizeMetrics($metrics);
+            $out[(int) $pid] = self::normalizeMetrics($metrics, self::PROJECT_METRICS);
         }
 
         return $out;
     }
 
     /** @return array<string, array{floor:?float,target:?float,stretch:?float}> */
-    public static function normalizeMetrics(mixed $input): array
+    public static function normalizeMetrics(mixed $input, ?array $allowed = null): array
     {
+        $allowed ??= self::GLOBAL_METRICS;
         $out = [];
-        foreach (['minutes', 'blocks', 'pages', 'tasks'] as $m) {
+        foreach ($allowed as $m) {
             $lv = is_array($input) ? ($input[$m] ?? []) : [];
             if (! is_array($lv)) {
                 continue;
@@ -132,7 +143,11 @@ class UpdateGoalWeekTargetRequest extends FormRequest
             $row = [];
             foreach (['floor', 'target', 'stretch'] as $k) {
                 $n = self::staticNum($lv[$k] ?? null);
-                $row[$k] = $n === null ? null : ($m === 'pages' ? round($n, 1) : (int) round($n));
+                if ($n === null) {
+                    $row[$k] = null;
+                    continue;
+                }
+                $row[$k] = ($m === 'pages' || $m === 'volume') ? round($n, 1) : (int) round($n);
             }
             if ($row['floor'] === null && $row['target'] === null && $row['stretch'] === null) {
                 continue;
