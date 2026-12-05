@@ -236,7 +236,12 @@ class TaskController extends Controller
         };
         $flatten($projectRoots);
 
-        return compact('tasks', 'taskRoots', 'projects', 'project', 'projectRoots', 'projectChildren', 'projectAggregates', 'projectDescendants', 'projectOptions', 'withoutVolume');
+        // K4: plan schedule chips (direct + bundle memberships), one batched round.
+        $taskSchedules = \App\Services\Plan\TaskScheduleService::forTasks(
+            $user, $allTasks->pluck('id')->map(fn ($v) => (int) $v)->all()
+        );
+
+        return compact('tasks', 'taskRoots', 'projects', 'project', 'projectRoots', 'projectChildren', 'projectAggregates', 'projectDescendants', 'projectOptions', 'withoutVolume', 'taskSchedules');
     }
 
     public function create()
@@ -408,7 +413,12 @@ class TaskController extends Controller
         $planStats = \App\Services\Study\TaskPlanStatsService::forTask(Auth::user(), $task);
         $studySpeed = \App\Services\Study\StudySpeedService::forTask(Auth::user(), $task, 'reading');
 
-        return view('tasks.show', compact('task', 'linkedNotes', 'recentNotes', 'noteLinks', 'planStats', 'studySpeed'));
+        // K4: plan schedules (direct + bundle memberships, subtree included).
+        $scheduleIds = array_merge([$task->id], $task->children->pluck('id')->map(fn ($v) => (int) $v)->all());
+        $schedules = \App\Services\Plan\TaskScheduleService::forTasks(Auth::user(), $scheduleIds);
+        $taskSchedule = $schedules[$task->id] ?? ['schedules' => [], 'next' => null, 'count' => 0];
+
+        return view('tasks.show', compact('task', 'linkedNotes', 'recentNotes', 'noteLinks', 'planStats', 'studySpeed', 'taskSchedule', 'schedules'));
     }
 
     public function edit(Request $request, Task $task)

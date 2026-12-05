@@ -63,6 +63,18 @@ class Task extends Model
         return $this->hasMany(TimeEntry::class);
     }
 
+    /** Direct plan allocations of this task (PlanItem.task_id). */
+    public function planItems()
+    {
+        return $this->hasMany(PlanItem::class, 'task_id')->orderBy('date')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** Bundle memberships of this task (PlanItemTask rows). */
+    public function bundleMemberships()
+    {
+        return $this->hasMany(PlanItemTask::class, 'task_id')->orderBy('sort_order')->orderBy('id');
+    }
+
     public function parent()
     {
         return $this->belongsTo(Task::class, 'parent_id');

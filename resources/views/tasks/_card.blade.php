@@ -73,6 +73,10 @@
                 <i class="bi {{ $plannedIcon }}"></i> {{ $schedChip }}
             </span>
         @endif
+        @php $planNext = \App\Services\Plan\TaskScheduleService::nextLabel(($taskSchedules[$task->id] ?? null)['next'] ?? null); @endphp
+        @if($planNext)
+            <span class="cu-mini" style="color:#047857;background:#ecfdf5;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ __('Planned') }} · {{ $planNext }}">📅 {{ $planNext }}</span>
+        @endif
 
         @if($task->children->count() > 0)
             <span class="cu-mini" title="{{ $task->children->count() }} {{ __('Subtasks') }}">

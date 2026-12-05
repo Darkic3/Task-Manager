@@ -73,6 +73,10 @@
             <i class="bi {{ $rowPlannedIcon }}"></i>{{ $rowSchedLabel }}
         </span>
     @endif
+    @php $rowPlanNext = \App\Services\Plan\TaskScheduleService::nextLabel(($taskSchedules[$task->id] ?? null)['next'] ?? null); @endphp
+    @if($rowPlanNext)
+        <span class="cu-today-chip" style="background:#ecfdf5;color:#047857;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{{ __('Planned') }} · {{ $rowPlanNext }}">📅 {{ $rowPlanNext }}</span>
+    @endif
     @if($task->due_date)
         <span class="cu-due {{ $chOverdue ? 'overdue' : '' }}" title="{{ app_date($d) }}">
             {{ $chDueRel }}

@@ -393,6 +393,96 @@ a.ts-sub-title:hover { color:#7c3aed; }
         <div class="ts-description">{!! $task->description !!}</div>
     @endif
 
+    {{-- K4: scheduling (read-only; PlanItem.start/end is the truth) --}}
+    @php
+        $schedList = $taskSchedule['schedules'] ?? [];
+        $schedNext = $taskSchedule['next'] ?? null;
+        $openKids = $task->children->where('status', '!=', 'completed');
+        $kidSchedCount = 0;
+        foreach ($openKids as $k) { if (!empty(($schedules[$k->id]['count'] ?? 0))) $kidSchedCount++; }
+    @endphp
+    <hr class="ts-divider">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+        <h2 class="ts-h" style="margin:0;">{{ __('Scheduling') }}</h2>
+        <span style="margin-inline-start:auto;"></span>
+        <button type="button" class="ts-cl-btn" onclick="openSchedModal()" style="min-height:44px;"><i class="bi bi-calendar-plus"></i> {{ $task->children->isNotEmpty() ? __('Schedule open subtasks') : __('Schedule') }}</button>
+    </div>
+    @if($task->children->isNotEmpty())
+        <p style="font-size:12.5px;color:#6b6f78;margin:0 0 8px;">{{ __(':done of :total open subtasks scheduled', ['done' => app_num($kidSchedCount), 'total' => app_num($openKids->count())]) }}</p>
+    @endif
+    @forelse($schedList as $s)
+        <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#3d4149;background:#f8fafc;border:1px solid #eef0f2;border-radius:8px;padding:8px 10px;margin-bottom:6px;max-width:100%;">
+            <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:{{ ($s['state'] ?? '') === 'completed' ? '#30a46c' : '#7c3aed' }};" aria-hidden="true"></span>
+            <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ app_date(\Carbon\Carbon::parse($s['date'])) }}@if($s['zone_name']) · {{ $s['zone_name'] }}@endif @if($s['start_time']) · <span style="font-variant-numeric:tabular-nums;">{{ $s['start_time'] }}{{ $s['end_time'] ? '–'.$s['end_time'] : '' }}</span>@endif @if($s['quantity'] !== null) · {{ app_num(rtrim(rtrim(number_format((float) $s['quantity'], 1, '.', ''), '0'), '.')) }} {{ $s['unit'] ?? '' }}@endif @if($s['is_bundle']) · {{ __('in bundle') }} ‹{{ \Illuminate\Support\Str::limit($s['bundle_title'] ?? '', 40) }}›@endif</span>
+            <a href="{{ route('planner.index', ['date' => $s['date']]) }}" style="color:#7c3aed;font-size:11.5px;font-weight:700;white-space:nowrap;">{{ __('Open in day plan') }}</a>
+        </div>
+    @empty
+        <div class="ts-empty">{{ __('No schedule yet.') }}</div>
+    @endforelse
+
+    {{-- Schedule modal (additive; posts to existing plan endpoints) --}}
+    <div id="schedModal" class="ts-modal-overlay" style="display:none;" onclick="if(event.target===this)closeSchedModal()">
+        <div class="ts-modal-box" role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
+            <div class="ts-modal-head">
+                <h5 id="schedModalTitle">{{ $task->children->isNotEmpty() ? __('Schedule open subtasks') : __('Schedule this task') }}</h5>
+                <button class="ts-modal-x" onclick="closeSchedModal()" aria-label="{{ __('Close') }}"><i class="bi bi-x"></i></button>
+            </div>
+            <div class="ts-modal-body">
+                @if($task->children->isNotEmpty())
+                    <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;margin-bottom:10px;" id="schedKids">
+                        @foreach($openKids as $k)
+                            <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;min-height:44px;">
+                                <input type="checkbox" data-sched-kid="{{ $k->id }}" {{ !empty(($schedules[$k->id]['count'] ?? 0)) ? '' : 'checked' }} style="width:20px;height:20px;accent-color:#7c3aed;">
+                                <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $k->title }}</span>
+                                @if(!empty(($schedules[$k->id]['count'] ?? 0)))<span style="font-size:11px;color:#8b8d98;">📅</span>@endif
+                            </label>
+                        @endforeach
+                    </div>
+                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">{{ __('Bundle title (optional)') }}</label>
+                    <input type="text" id="schedBundleTitle" class="ts-study-input" style="width:100%;margin-bottom:10px;" maxlength="255">
+                @endif
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">{{ __('Date') }}</label>
+                <input type="date" id="schedDate" class="ts-study-input" style="width:100%;margin-bottom:10px;" value="{{ today()->toDateString() }}">
+                <div id="schedErr" role="alert" style="display:none;color:#991b1b;font-size:12px;margin-bottom:8px;"></div>
+            </div>
+            <div class="ts-modal-foot">
+                <button class="ts-modal-cancel" onclick="closeSchedModal()">{{ __('Close') }}</button>
+                <button class="ts-modal-save" id="schedSave" onclick="saveSched()">{{ __('Save') }}</button>
+            </div>
+        </div>
+    </div>
+    <script>
+    function openSchedModal() { document.getElementById('schedModal').style.display = 'flex'; setTimeout(() => document.getElementById('schedDate').focus(), 50); }
+    function closeSchedModal() { document.getElementById('schedModal').style.display = 'none'; }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('schedModal').style.display === 'flex') closeSchedModal(); });
+    function saveSched() {
+        const err = document.getElementById('schedErr');
+        err.style.display = 'none';
+        const btn = document.getElementById('schedSave');
+        btn.disabled = true;
+        const date = document.getElementById('schedDate').value;
+        const hasKids = {{ $task->children->isNotEmpty() ? 'true' : 'false' }};
+        const done = () => { btn.disabled = false; };
+        if (!hasKids) {
+            fetch(@json(route('plans.items.store')), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ task_id: TASK_ID, date }) })
+                .then(r => r.json().then(j => ({ s: r.status, j }))).then(({ s, j }) => { done(); if (!j.ok) throw new Error(j.message || 'err'); location.reload(); })
+                .catch(e => { done(); err.textContent = e.message || @json(__('Failed')); err.style.display = 'block'; });
+            return;
+        }
+        const ids = [...document.querySelectorAll('[data-sched-kid]:checked')].map(c => parseInt(c.dataset.schedKid, 10));
+        if (!ids.length) { done(); err.textContent = @json(__('Pick at least one subtask.')); err.style.display = 'block'; return; }
+        const title = document.getElementById('schedBundleTitle').value.trim() || null;
+        fetch(@json(route('plans.bundles.preview')), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ task_ids: ids }) })
+            .then(r => r.json()).then(p => {
+                if (!p.ok) throw new Error('err');
+                const members = (p.preview.members || []).map(m => ({ task_id: m.task_id, planned_quantity: m.quantity, quantity_unit: m.unit, planned_minutes: m.minutes }));
+                return fetch(@json(route('plans.bundles.store')), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, body: JSON.stringify({ date, title, members }) }).then(r => r.json());
+            })
+            .then(j => { done(); if (!j.ok) throw new Error(j.message || 'err'); location.reload(); })
+            .catch(e => { done(); err.textContent = e.message || @json(__('Failed')); err.style.display = 'block'; });
+    }
+    </script>
+
     <hr class="ts-divider">
     <h2 class="ts-h">{{ __('Subtasks') }} ({{ $task->children->where('status', 'completed')->count() }}/{{ $task->children->count() }})</h2>
     <div id="ts-sub-list" data-parent-id="{{ $task->id }}">
@@ -403,6 +493,8 @@ a.ts-sub-title:hover { color:#7c3aed; }
                     <i class="bi {{ $child->status === 'completed' ? 'bi-check-circle-fill' : 'bi-circle' }}"></i>
                 </span>
                 <a href="{{ route('tasks.show', $child) }}" class="ts-sub-title">{{ $child->title }}</a>
+                @php $csNext = \App\Services\Plan\TaskScheduleService::nextLabel($schedules[$child->id]['next'] ?? null); @endphp
+                @if($csNext)<span style="font-size:10.5px;color:#7c3aed;background:#f3effe;border-radius:10px;padding:2px 8px;white-space:nowrap;flex-shrink:0;" title="{{ __('Scheduled') }}">📅 {{ $csNext }}</span>@endif
                 <span class="ts-sub-move">
                     <button type="button" data-move="up" title="{{ __('Move up') }}" aria-label="{{ __('Move up') }}"><i class="bi bi-chevron-up"></i></button>
                     <button type="button" data-move="down" title="{{ __('Move down') }}" aria-label="{{ __('Move down') }}"><i class="bi bi-chevron-down"></i></button>
