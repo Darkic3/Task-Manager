@@ -1,7 +1,12 @@
 {{-- Single allocated activity card. Used by the week board and re-rendered in JSON responses. --}}
 @php
-    $displayTitle = $item->task?->title ?? $item->title;
-    $isDone = ($item->task?->status ?? null) === 'completed';
+    $isBundle = (bool) ($item->is_bundle ?? false);
+    $bMembers = $isBundle ? ($item->relationLoaded('members') ? $item->members : $item->members()->with('task:id,title')->get()) : collect();
+    $bDone = $bMembers->where('status', 'done')->count();
+    $bTotal = $bMembers->count();
+    $displayTitle = $isBundle ? ($item->title ?? __('Study bundle')) : ($item->task?->title ?? $item->title);
+    $execKey = $isBundle ? $item->executionState()['key'] : null;
+    $isDone = $isBundle ? ($execKey === 'completed') : (($item->task?->status ?? null) === 'completed');
     // Workout blocks have no task: their state comes from the session of the
     // same day (map provided by the board; absent in JSON re-renders).
     $ws = null;
@@ -27,12 +32,37 @@
      data-title="{{ $item->title ?? '' }}"
      data-expected-minutes="{{ $item->expected_minutes ?? '' }}"
      data-expected-quantity="{{ $item->expected_quantity !== null ? rtrim(rtrim(number_format((float) $item->expected_quantity, 2, '.', ''), '0'), '.') : '' }}"
-     data-quantity-unit="{{ $item->quantity_unit ?? '' }}">
+     data-quantity-unit="{{ $item->quantity_unit ?? '' }}"
+     data-bundle="{{ $isBundle ? '1' : '0' }}>
     <span class="pw-grip" title="{{ __('Drag to move') }}"><i class="bi bi-grip-vertical"></i></span>
     <div class="pw-item-main">
         <p class="pw-item-title">{{ $displayTitle }}</p>
+        @if($isBundle)
+            <p style="margin:0 0 4px;font-size:11px;color:#64748b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ app_num($bTotal) }} {{ __('topics') }}@if($item->expected_quantity !== null) · {{ app_num(rtrim(rtrim(number_format((float) $item->expected_quantity, 1, '.', ''), '0'), '.')) }} {{ $item->quantity_unit ?? '' }}@endif @if($item->expected_minutes) · {{ app_num($item->expected_minutes) }}{{ __('min') }}@endif</p>
+            <div style="display:flex;gap:2px;margin:0 0 4px;" aria-hidden="true">
+                @foreach($bMembers as $bm)
+                    <span style="flex:1;height:5px;border-radius:3px;{{ ($bm->status ?? null) === 'done' ? 'background:#059669;' : 'background:#fff;border:1px solid #cbd5e1;' }}"></span>
+                @endforeach
+            </div>
+            <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#065f46;font-variant-numeric:tabular-nums;">{{ app_num($bDone) }}/{{ app_num($bTotal) }}</p>
+            <details style="margin:0 0 4px;">
+                <summary style="font-size:11.5px;font-weight:800;color:#047857;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;">{{ __('Members') }}</summary>
+                <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+                    @foreach($bMembers as $bm)
+                        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;">
+                            <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;{{ ($bm->status ?? null) === 'done' ? 'background:#059669;' : 'background:#e2e8f0;border:1px solid #cbd5e1;' }}" aria-hidden="true"></span>
+                            <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
+                            @if($bm->planned_quantity !== null)<span style="color:#94a3b8;font-variant-numeric:tabular-nums;">{{ app_num(rtrim(rtrim(number_format((float) $bm->planned_quantity, 1, '.', ''), '0'), '.')) }} {{ $bm->quantity_unit ?? '' }}</span>@endif
+                            <a href="{{ route('tasks.show', $bm->task_id) }}" style="color:#059669;font-size:11px;" aria-label="{{ __('Open task') }}">↗</a>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        @endif
         <div class="pw-item-meta">
-            @if($item->task?->project)
+            @if($isBundle)
+                <span class="pw-chip" style="background:#ede9fe;color:#5b21b6;"><i class="bi bi-collection"></i> {{ __('Bundle') }}</span>
+            @elseif($item->task?->project)
                 <span class="pw-chip project"><i class="bi bi-folder"></i> {{ $item->task->project->name }}</span>
             @elseif($item->task_id)
                 <span class="pw-chip task"><i class="bi bi-check2-square"></i> {{ __('Task') }}</span>
@@ -67,7 +97,17 @@
             @if($partInfo)
                 <span class="pw-chip" style="background:#f5f3ff;color:#6d28d9;">{{ __('Part :pos of :total', ['pos' => $partInfo['position'], 'total' => $partInfo['total']]) }}@if($partInfo['percent'] !== null) · {{ $partInfo['percent'] }}%@endif</span>
             @endif
-            @include('plans._share-chips', ['item' => $item])
+            @if($isBundle)
+                @php
+                    $bDenom = isset($goalShares) ? (float) ($goalShares['denoms']['minutes'] ?? 0) : 0;
+                    $bPct = ($bDenom > 0 && $item->expected_minutes) ? round((float) $item->expected_minutes / $bDenom * 100, 1) : null;
+                @endphp
+                @if($bPct !== null)
+                    <span class="pw-chip" data-share-week>{{ __(':n٪ از هدف هفته', ['n' => app_num(rtrim(rtrim(number_format($bPct, 1, '.', ''), '0'), '.'))]) }}</span>
+                @endif
+            @else
+                @include('plans._share-chips', ['item' => $item])
+            @endif
             @if($item->workout_day_id && $ws && $ws->status === 'in_progress')
                 <span class="pw-chip task">● {{ __('In progress') }}</span>
             @endif
@@ -77,7 +117,12 @@
         </div>
     </div>
     <div class="pw-item-actions">
-        @if($isWorkout)
+        @if($isBundle)
+            <button type="button" class="pw-mini-btn" disabled aria-disabled="true" title="{{ __('Start (coming in K2)') }}" aria-label="{{ __('Start') }}" style="border-color:#059669;color:#059669;opacity:.55;"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+            <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
+            <button type="button" class="pw-mini-btn" data-action="edit" data-bundle="1" title="{{ __('Edit bundle') }}" aria-label="{{ __('Edit bundle') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+            <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+        @elseif($isWorkout)
             {{-- Workout-specific actions: view program / start-continue / skip.
                  History + generic edit/delete are hidden here on purpose:
                  time changes happen via drag & drop, cancelling via skip. --}}

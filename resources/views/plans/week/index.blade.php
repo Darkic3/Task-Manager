@@ -282,7 +282,19 @@
     display: flex; align-items: center; gap: 8px;
 }
 .pw-modal-head i { color: #059669; }
-.pw-modal-head button { margin-inline-start: auto; border: none; background: none; font-size: 16px; color: #94a3b8; cursor: pointer; }
+.pw-modal-head button { margin-inline-start: auto; border: none; background: none; font-size: 16px; color: #94a3b8; cursor: pointer; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.pw-modal-head { position: sticky; top: 0; z-index: 2; }
+.pw-modal-foot { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e2e8f0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; gap: 8px; }
+.pw-form-error { display: flex; align-items: center; gap: 8px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; color: #334155; margin-top: 12px; }
+.pw-form-error[hidden] { display: none; }
+.pw-form-error button { margin-inline-start: auto; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 8px 14px; min-height: 44px; font-size: 12.5px; font-weight: 800; color: #0f172a; cursor: pointer; }
+.pw-save-spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; display: inline-block; animation: pwSpin .7s linear infinite; vertical-align: -2px; }
+@keyframes pwSpin { to { transform: rotate(360deg); } }
+.pw-skel { border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 11px; font-size: 12px; color: #94a3b8; background: linear-gradient(90deg,#f8fafc 25%,#eef2f7 50%,#f8fafc 75%); background-size: 200% 100%; animation: pwSkel 1.2s ease infinite; }
+@keyframes pwSkel { to { background-position: -200% 0; } }
+#pwSave:disabled { opacity: .65; cursor: wait; }
+.pw-modal:focus-visible, .pw-save-spinner { outline: none; }
+.pw-modal-head button:focus-visible, #pwSave:focus-visible, .pw-form-error button:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
 .pw-modal-body { padding: 18px; }
 .pw-mode-tabs { display: flex; background: #f1f5f9; border-radius: 10px; padding: 3px; gap: 2px; margin-bottom: 14px; }
 .pw-mode-tab {
@@ -508,15 +520,16 @@
 
 {{-- ── Add / edit modal ── --}}
 <div class="pw-modal-backdrop" id="pwModal" hidden>
-    <div class="pw-modal" role="dialog" aria-modal="true">
+    <div class="pw-modal" role="dialog" aria-modal="true" aria-labelledby="pwModalTitle" aria-describedby="pwFormError">
         <div class="pw-modal-head">
-            <i class="bi bi-calendar-plus"></i>
+            <i class="bi bi-calendar-plus" aria-hidden="true"></i>
             <span id="pwModalTitle">{{ __('Allocate activity') }}</span>
-            <button type="button" data-close aria-label="{{ __('Close') }}"><i class="bi bi-x-lg"></i></button>
+            <button type="button" data-close aria-label="{{ __('Close') }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <div class="pw-modal-body">
             <div class="pw-mode-tabs" id="pwModeTabs">
                 <button type="button" class="pw-mode-tab active" data-mode="task">{{ __('Existing task') }}</button>
+                <button type="button" class="pw-mode-tab" data-mode="bundle">{{ __('Study bundle') }}</button>
                 <button type="button" class="pw-mode-tab" data-mode="personal">{{ __('Standalone activity') }}</button>
             </div>
 
@@ -568,6 +581,42 @@
                 </div>
             </div>
 
+            <div id="pwBundlePane" hidden>
+                <div id="pwBundleStep1">
+                    <p class="cu-hint">{{ __('Step 1 of 2 — pick topics (same search and browse as the task tab).') }}</p>
+                    <div class="pw-sec"><i class="bi bi-check2-square"></i> {{ __('Selected topics') }} <span class="n" id="pwBundleCount">0</span></div>
+                    <div id="pwBundlePickHint" class="pw-skel" style="margin-bottom:8px;">{{ __('Tick topics in the task tab or search below — they appear here.') }}</div>
+                    <div class="pw-field">
+                        <label class="cu-label" for="pwBundleSearch">{{ __('Search topics') }}</label>
+                        <input type="text" id="pwBundleSearch" class="cu-input" autocomplete="off" placeholder="{{ __('Type to search your tasks…') }}">
+                    </div>
+                    <div class="pw-search-results" id="pwBundleResults"></div>
+                    <div style="display:flex;gap:8px;margin-top:8px;">
+                        <button type="button" id="pwBundleNext" class="cu-btn-save" style="flex:1;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;" disabled>{{ __('Next') }}</button>
+                    </div>
+                </div>
+                <div id="pwBundleStep2" hidden>
+                    <p class="cu-hint">{{ __('Step 2 of 2 — the bundle.') }}</p>
+                    <div class="pw-field">
+                        <label class="cu-label" for="pwBundleTitle">{{ __('Bundle title') }}</label>
+                        <input type="text" id="pwBundleTitle" class="cu-input" maxlength="255">
+                    </div>
+                    <div id="pwBundleMembers" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+                    <div id="pwBundleSummary" style="background:#f0fdf4;border:1px solid #a7f3d0;border-radius:10px;padding:10px 12px;font-size:12.5px;font-weight:800;color:#065f46;margin-bottom:8px;font-variant-numeric:tabular-nums;"></div>
+                    <div class="pw-field">
+                        <label class="cu-label" for="pwBundleTotal">{{ __('Total time (minutes) — editable') }}</label>
+                        <div style="display:flex;gap:6px;">
+                            <input type="number" id="pwBundleTotal" class="cu-input" min="1" max="10080" inputmode="numeric" style="flex:1;">
+                            <button type="button" id="pwBundleReestimate" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:8px 12px;min-height:44px;font-size:12px;font-weight:800;cursor:pointer;">{{ __('Back to estimate') }}</button>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" id="pwBundleBack" class="pw-add-btn" style="flex:1;min-height:44px;">{{ __('Back') }}</button>
+                        <button type="button" id="pwBundleAdd" class="cu-btn-save" style="flex:2;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;">{{ __('Add to plan') }}</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="pw-row">
                 <div class="pw-field">
                     <label class="cu-label" for="{{ app()->getLocale() === 'fa' ? 'pwDate-jalali' : 'pwDate' }}">{{ __('Date') }}</label>
@@ -598,25 +647,32 @@
             <div class="pw-row">
                 <div class="pw-field">
                     <label class="cu-label" for="pwMinutes">{{ __('Expected minutes') }}</label>
-                    <input type="number" id="pwMinutes" class="cu-input" min="1" max="10080" placeholder="90">
+                    <input type="number" id="pwMinutes" class="cu-input" min="1" max="10080" placeholder="90" inputmode="numeric">
                 </div>
                 <div class="pw-field">
                     <label class="cu-label" for="pwQty">{{ __('Expected quantity') }}</label>
                     <div style="display:flex;gap:6px;">
-                        <input type="number" id="pwQty" class="cu-input" step="0.01" min="0.01" placeholder="20" style="flex:1;">
+                        <input type="number" id="pwQty" class="cu-input" step="0.01" min="0.01" placeholder="20" style="flex:1;" inputmode="decimal">
                         <input type="text" id="pwQtyUnit" class="cu-input" maxlength="30" placeholder="{{ __('pages') }}" style="max-width:96px;">
                     </div>
                 </div>
             </div>
             <p class="cu-hint">{{ __('Saving an allocation never changes the task deadline.') }}</p>
             <p class="cu-hint" id="pwEstimateHint" style="display:none;color:#047857;font-weight:700;"></p>
+            <div class="pw-form-error" id="pwFormError" role="alert" hidden>
+                <i class="bi bi-info-circle" aria-hidden="true"></i><span id="pwFormErrorText"></span>
+                <button type="button" id="pwRetry">{{ __('Retry') }}</button>
+            </div>
 
-            <div class="cu-action-bar" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
-                <button type="button" class="pw-add-btn" data-close style="flex:0;padding:8px 16px;">{{ __('Cancel') }}</button>
-                <button type="button" id="pwSave" class="cu-btn-save" style="padding:8px 22px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">
+            <div class="pw-modal-foot">
+            <div class="cu-action-bar" style="display:flex;justify-content:flex-end;gap:8px;width:100%;">
+                <button type="button" class="pw-add-btn" data-close style="flex:0;padding:8px 16px;min-height:44px;">{{ __('Cancel') }}</button>
+                <button type="button" id="pwSave" class="cu-btn-save" style="padding:8px 22px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;min-height:44px;">
                     {{ __('Save') }}
                 </button>
             </div>
+            </div>
+        </div>
         </div>
     </div>
 </div>
@@ -900,8 +956,49 @@ document.addEventListener('DOMContentLoaded', function () {
     var qtyInput = document.getElementById('pwQty');
     var qtyUnitInput = document.getElementById('pwQtyUnit');
 
-    function openModal() { modal.hidden = false; }
-    function closeModals() { modal.hidden = true; historyModal.hidden = true; }
+    function openModal() { modal.hidden = false; hidePwError(); }
+    function closeModals() {
+        modal.hidden = true; historyModal.hidden = true;
+        var saveBtnC = document.getElementById('pwSave');
+        if (saveBtnC) { saveBtnC.disabled = false; saveBtnC.innerHTML = @json(__('Save')); }
+        if (lastOpener && document.contains(lastOpener)) { try { lastOpener.focus(); } catch (_) {} }
+        lastOpener = null;
+    }
+    var lastOpener = null;
+    function hidePwError() {
+        var box = document.getElementById('pwFormError');
+        if (box) box.hidden = true;
+    }
+    function showPwError(msg) {
+        var box = document.getElementById('pwFormError');
+        var txt = document.getElementById('pwFormErrorText');
+        if (!box || !txt) return;
+        txt.textContent = msg;
+        box.hidden = false;
+    }
+    function setPwSaving(on) {
+        var saveBtn = document.getElementById('pwSave');
+        if (!saveBtn) return;
+        saveBtn.disabled = on;
+        saveBtn.innerHTML = on
+            ? '<span class="pw-save-spinner" aria-hidden="true"></span> ' + @json(__('Saving…'))
+            : @json(__('Save'));
+    }
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && (!modal.hidden || !historyModal.hidden)) closeModals();
+        if (ev.key === 'Tab' && !modal.hidden) {
+            var f = modal.querySelectorAll('button, input, select, [tabindex]:not([tabindex="-1"])');
+            f = Array.prototype.filter.call(f, function (el) { return !el.disabled && el.offsetParent !== null; });
+            if (!f.length) return;
+            var first = f[0], last = f[f.length - 1];
+            if (ev.shiftKey && document.activeElement === first) { last.focus(); ev.preventDefault(); }
+            else if (!ev.shiftKey && document.activeElement === last) { first.focus(); ev.preventDefault(); }
+        }
+    });
+    document.getElementById('pwRetry').addEventListener('click', function () {
+        hidePwError();
+        document.getElementById('pwSave').click();
+    });
 
     modal.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', closeModals); });
     historyModal.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', closeModals); });
@@ -915,6 +1012,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         document.getElementById('pwTaskPane').hidden = (m !== 'task');
         document.getElementById('pwPersonalPane').hidden = (m !== 'personal');
+        document.getElementById('pwBundlePane').hidden = (m !== 'bundle');
+        var foot = document.querySelector('.pw-modal-foot');
+        if (foot) foot.style.display = (m === 'bundle') ? 'none' : '';
+        if (m === 'bundle') { syncBundlePick(); }
     }
     document.querySelectorAll('#pwModeTabs .pw-mode-tab').forEach(function (t) {
         t.addEventListener('click', function () { setMode(t.dataset.mode); });
@@ -933,6 +1034,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function resetForm() {
         editingId = null;
+        hidePwError();
+        var saveBtnR = document.getElementById('pwSave');
+        if (saveBtnR) { saveBtnR.disabled = false; }
         chosenTaskId = null;
         if (typeof selectedTasks !== 'undefined') selectedTasks.clear();
         if (typeof pwRefreshMultiBar === 'function') pwRefreshMultiBar();
@@ -972,6 +1076,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     board.querySelectorAll('[data-add]').forEach(function (btn) {
         btn.addEventListener('click', function () {
+            lastOpener = btn;
             resetForm();
             pwSetDate(btn.dataset.date);
             periodSel.value = '';
@@ -1573,6 +1678,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('pwSave').addEventListener('click', function () {
+        hidePwError();
+        var saveBtn = document.getElementById('pwSave');
         var payload = {
             date: dateInput.value,
             period: periodSel.value === '' ? null : periodSel.value,
@@ -1585,7 +1692,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (mode === 'task' && !editingId) {
             var ids = Array.from(selectedTasks.keys());
             if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
-            if (!ids.length) { alert(@json(__('Choose a task first.'))); return; }
+            if (!ids.length) { showPwError(@json(__('Choose a task first.'))); searchInput.focus(); return; }
             payload.week_start = weekStart;
             var addModeEl = document.querySelector('input[name="pwAddMode"]:checked');
             var addMode = (ids.length > 1 && addModeEl) ? addModeEl.value : 'separate';
@@ -1594,7 +1701,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var ginfo = (typeof pwGroupInfo === 'function') ? pwGroupInfo() : null;
                 var gtitleEl = document.getElementById('pwGroupTitle');
                 var gtitle = gtitleEl ? gtitleEl.value.trim() : '';
-                if (!gtitle) { alert(@json(__('Enter a title for the grouped card.'))); if (gtitleEl) gtitleEl.focus(); return; }
+                if (!gtitle) { showPwError(@json(__('Enter a title for the grouped card.'))); if (gtitleEl) gtitleEl.focus(); return; }
                 // Prefer linking the shared parent task so progress/stats stay live;
                 // otherwise fall back to a standalone titled card.
                 if (ginfo && ginfo.commonParent) {
@@ -1613,8 +1720,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 payload.title = null;
                 bulkReq = post(storeUrl, payload);
             }
+            setPwSaving(true);
             bulkReq.then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
+                setPwSaving(false);
+                if (!res.body.ok) { showPwError(failMsg); return; }
                 try {
                     if (res.body.html) {
                         var day = (res.body.items && res.body.items[0] ? res.body.items[0].date : null)
@@ -1626,23 +1735,23 @@ document.addEventListener('DOMContentLoaded', function () {
                             zone.insertAdjacentHTML('beforeend', res.body.html);
                             refreshCounts();
                         } else {
-                            window.location.reload();
-                            return;
+                            showPwError(failMsg); return;
                         }
                     }
-                } catch (e) { window.location.reload(); return; }
+                } catch (e) { showPwError(failMsg); return; }
                 closeModals();
                 resetForm();
                 refreshGoalCard();
-            });
+                pwToast(@json(__('Saved.')));
+            }).catch(function () { setPwSaving(false); showPwError(failMsg); });
             return;
         }
         if (mode === 'task') {
-            if (!chosenTaskId && !editingId) { alert(@json(__('Choose a task first.'))); return; }
+            if (!chosenTaskId && !editingId) { showPwError(@json(__('Choose a task first.'))); searchInput.focus(); return; }
             if (chosenTaskId) payload.task_id = chosenTaskId;
             payload.title = null;
         } else {
-            if (titleInput.value.trim() === '' && !editingId) { alert(@json(__('Enter a title first.'))); return; }
+            if (titleInput.value.trim() === '' && !editingId) { showPwError(@json(__('Enter a title first.'))); titleInput.focus(); return; }
             payload.title = titleInput.value.trim() === '' ? null : titleInput.value.trim();
             payload.task_id = null;
         }
@@ -1654,32 +1763,41 @@ document.addEventListener('DOMContentLoaded', function () {
             payload.week_start = weekStart;
             req = post(storeUrl, payload);
         }
+        setPwSaving(true);
         req.then(function (res) {
-            if (!res.body.ok) { alert(failMsg); return; }
-            if (editingId) { window.location.reload(); return; }
-            // Insert the new card without a full reload, then refresh the goal card.
+            setPwSaving(false);
+            if (!res.body.ok) { showPwError(failMsg); return; }
+            // Same-card fragment replace, no full reload.
             try {
                 if (res.body.html) {
-                    var day = res.body.item ? res.body.item.date : payload.date;
-                    var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
-                    var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
-                    if (zone) {
-                        zone.insertAdjacentHTML('beforeend', res.body.html);
-                        var badge = document.querySelector('[data-day="' + day + '"] [data-day-count]');
-                        if (badge) badge.textContent = String(zone.querySelectorAll('[data-item]').length);
+                    var tmp = document.createElement('div');
+                    tmp.innerHTML = res.body.html;
+                    var fresh = tmp.firstElementChild;
+                    if (editingId && fresh) {
+                        var old = board.querySelector('[data-item="' + editingId + '"]');
+                        if (old) old.replaceWith(fresh);
+                    } else if (fresh) {
+                        var day = res.body.item ? res.body.item.date : payload.date;
+                        var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
+                        var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
+                        if (zone) {
+                            zone.insertAdjacentHTML('beforeend', res.body.html);
+                            refreshCounts();
+                        }
                     }
                 }
-            } catch (e) { /* fall through to card refresh */ }
+            } catch (e) { showPwError(failMsg); return; }
             closeModals();
             resetForm();
             refreshGoalCard();
-        });
+            pwToast(@json(__('Saved.')));
+        }).catch(function () { setPwSaving(false); showPwError(failMsg); });
     });
 
     function refreshGoalCard() {
         var url = @json(route('goals.weeks.card', ['weekStart' => '__WS__'])).replace('__WS__', weekStart);
         fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
-            if (!j || !j.ok || !j.html) { window.location.reload(); return; }
+            if (!j || !j.ok || !j.html) return;
             document.querySelectorAll('[data-goal-card]').forEach(function (el) {
                 var tmp = document.createElement('div');
                 tmp.innerHTML = j.html;
@@ -1689,7 +1807,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (window.wireGoalCard) window.wireGoalCard(fresh);
                 }
             });
-        }).catch(function () { window.location.reload(); });
+        }).catch(function () { /* keep old goal card, no reload */ });
     }
 
     /* ── Card actions (delegated) ── */
@@ -1752,6 +1870,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (btn.dataset.action === 'edit') {
             resetForm();
+            lastOpener = btn;
+            if (btn.dataset.bundle === '1' || card.dataset.bundle === '1') {
+                editingBundleId = id;
+                editingId = null;
+                setMode('bundle');
+                pwSetDate(card.dataset.date);
+                periodSel.value = card.dataset.period || '';
+                startInput.value = card.dataset.startTime || '';
+                endInput.value = card.dataset.endTime || '';
+                document.getElementById('pwModalTitle').textContent = @json(__('Edit bundle'));
+                openModal();
+                loadBundleForEdit(id);
+                return;
+            }
             editingId = id;
             document.getElementById('pwModalTitle').textContent = @json(__('Edit allocation'));
             if (card.dataset.taskId) {
@@ -1771,8 +1903,196 @@ document.addEventListener('DOMContentLoaded', function () {
             qtyInput.value = card.dataset.expectedQuantity || '';
             qtyUnitInput.value = card.dataset.quantityUnit || '';
             openModal();
+            minutesInput.value = card.dataset.expectedMinutes || '';
+            qtyInput.value = card.dataset.expectedQuantity || '';
+            qtyUnitInput.value = card.dataset.quantityUnit || '';
+            openModal();
         }
     });
+
+    /* ── Bundle tab (K1): two steps inside the same modal ── */
+    var editingBundleId = null;
+    var bundleMembers = [];
+    var bundlePreviewCache = {};
+    function syncBundlePick() {
+        var ids = Array.from(selectedTasks.keys());
+        if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
+        document.getElementById('pwBundleCount').textContent = String(ids.length);
+        document.getElementById('pwBundleNext').disabled = ids.length === 0;
+        var hint = document.getElementById('pwBundlePickHint');
+        if (hint) hint.style.display = ids.length ? 'none' : '';
+    }
+    var bundleSearchTimer = null;
+    document.getElementById('pwBundleSearch').addEventListener('input', function (e) {
+        clearTimeout(bundleSearchTimer);
+        var q = e.target.value;
+        bundleSearchTimer = setTimeout(function () {
+            var box = document.getElementById('pwBundleResults');
+            box.innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
+            fetch(searchUrl + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); }).then(function (j) {
+                    box.innerHTML = '';
+                    (j.tasks || []).slice(0, 20).forEach(function (t) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'pw-search-item' + (selectedTasks.has(t.id) ? ' is-checked' : '');
+                        b.innerHTML = '<span class="t"></span><span class="p"></span>';
+                        b.querySelector('.t').textContent = t.title;
+                        b.querySelector('.p').textContent = t.project || '';
+                        b.addEventListener('click', function () {
+                            if (selectedTasks.has(t.id)) selectedTasks.delete(t.id);
+                            else selectedTasks.set(t.id, t);
+                            pwRefreshMultiBar(); syncBundlePick();
+                            b.classList.toggle('is-checked');
+                        });
+                        box.appendChild(b);
+                    });
+                    if (!box.children.length) box.innerHTML = '<p class="cu-hint">' + @json(__('No results.')) + '</p>';
+                }).catch(function () { box.innerHTML = '<p class="cu-hint">' + @json(__('Something went wrong. Please try again.')) + '</p>'; });
+        }, 300);
+    });
+    document.getElementById('pwBundleNext').addEventListener('click', function () {
+        var ids = Array.from(selectedTasks.keys());
+        if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
+        if (!ids.length) { showPwError(@json(__('Choose a task first.'))); return; }
+        previewBundle(ids, {});
+    });
+    document.getElementById('pwBundleBack').addEventListener('click', function () {
+        document.getElementById('pwBundleStep2').hidden = true;
+        document.getElementById('pwBundleStep1').hidden = false;
+    });
+    document.getElementById('pwBundleReestimate').addEventListener('click', function () {
+        var ids = bundleMembers.map(function (m) { return m.task_id; });
+        previewBundle(ids, {});
+    });
+    document.getElementById('pwBundleTotal').addEventListener('input', function (e) {
+        var total = parseInt(e.target.value, 10);
+        if (!total || total <= 0 || !bundleMembers.length) return;
+        var weights = bundleMembers.map(function (m) { return (m.quantity !== null && m.quantity > 0) ? m.quantity : 1; });
+        var sum = weights.reduce(function (a, b) { return a + b; }, 0);
+        var acc = 0;
+        bundleMembers.forEach(function (m, i) {
+            m.minutes = (i === bundleMembers.length - 1) ? (total - acc) : Math.round(total * weights[i] / sum);
+            acc += m.minutes;
+        });
+        renderBundleMembers(); renderBundleSummary();
+    });
+    function previewBundle(ids, quantities) {
+        hidePwError();
+        var box = document.getElementById('pwBundleMembers');
+        box.innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
+        post(@json(route('plans.bundles.preview')), { task_ids: ids, quantities: quantities }).then(function (res) {
+            if (!res.body.ok) { showPwError(failMsg); return; }
+            bundleMembers = (res.body.preview.members || []).map(function (m) {
+                return { task_id: m.task_id, title: m.title, breadcrumb: m.breadcrumb, quantity: m.quantity, unit: m.unit_label, minutes: m.minutes, has_volume: m.has_volume, scheduled: m.scheduled_elsewhere };
+            });
+            bundlePreviewCache = {};
+            document.getElementById('pwBundleStep1').hidden = true;
+            document.getElementById('pwBundleStep2').hidden = false;
+            renderBundleMembers(); renderBundleSummary();
+            var first = bundleMembers[0];
+            document.getElementById('pwBundleTitle').value = first && first.breadcrumb ? (first.breadcrumb + ' (' + bundleMembers.length + ')') : (bundleMembers.length + ' ' + @json(__('topics')));
+            if (res.body.preview.total_minutes) document.getElementById('pwBundleTotal').value = res.body.preview.total_minutes;
+            else document.getElementById('pwBundleTotal').value = '';
+        }).catch(function () { showPwError(failMsg); });
+    }
+    function renderBundleMembers() {
+        var box = document.getElementById('pwBundleMembers');
+        box.innerHTML = '';
+        bundleMembers.forEach(function (m, i) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:6px;align-items:center;border:1px solid #e2e8f0;border-radius:10px;padding:8px;background:#fff;';
+            row.innerHTML = '<div style="flex:1;min-width:0;"><div class="t" style="font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div><div class="s" style="font-size:11px;color:#94a3b8;"></div></div><input type="number" step="0.1" min="0" inputmode="decimal" aria-label="qty" style="width:76px;border:1.5px solid #e2e8f0;border-radius:8px;padding:8px;min-height:44px;"><span class="u" style="font-size:11px;color:#94a3b8;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><button type="button" aria-label="up" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;">▲</button><button type="button" aria-label="down" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;">▼</button><button type="button" aria-label="remove" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;color:#64748b;">✕</button>';
+            row.querySelector('.t').textContent = m.title;
+            row.querySelector('.s').textContent = (m.breadcrumb || '') + (m.scheduled ? ' · ' + @json(__('Scheduled:')) + ' ' + m.scheduled : '') + (!m.has_volume ? ' · ' + @json(__('Add volume for accuracy — optional.')) : '');
+            var qi = row.querySelector('input');
+            qi.value = (m.quantity !== null && m.quantity !== undefined) ? m.quantity : '';
+            qi.placeholder = '–';
+            row.querySelector('.u').textContent = m.unit || '';
+            qi.addEventListener('input', function () { m.quantity = qi.value === '' ? null : parseFloat(qi.value); renderBundleSummary(); });
+            var btns = row.querySelectorAll('button');
+            btns[0].addEventListener('click', function () { if (i > 0) { bundleMembers.splice(i - 1, 0, bundleMembers.splice(i, 1)[0]); renderBundleMembers(); } });
+            btns[1].addEventListener('click', function () { if (i < bundleMembers.length - 1) { bundleMembers.splice(i + 1, 0, bundleMembers.splice(i, 1)[0]); renderBundleMembers(); } });
+            btns[2].addEventListener('click', function () { bundleMembers.splice(i, 1); renderBundleMembers(); renderBundleSummary(); });
+            box.appendChild(row);
+        });
+    }
+    function renderBundleSummary() {
+        var n = bundleMembers.length;
+        var qty = bundleMembers.reduce(function (a, m) { return a + (m.quantity || 0); }, 0);
+        var units = {};
+        bundleMembers.forEach(function (m) { if (m.quantity) units[m.unit || ''] = true; });
+        var single = Object.keys(units).length === 1 ? Object.keys(units)[0] : null;
+        var mins = bundleMembers.reduce(function (a, m) { return a + (m.minutes || 0); }, 0);
+        document.getElementById('pwBundleSummary').textContent = n + ' · ' + (single ? (qty + ' ' + single + ' · ') : '') + mins + ' ' + @json(__('min'));
+    }
+    document.getElementById('pwBundleAdd').addEventListener('click', function () {
+        hidePwError();
+        if (!bundleMembers.length) { showPwError(@json(__('A bundle needs at least one topic.'))); return; }
+        var btn = document.getElementById('pwBundleAdd');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="pw-save-spinner" aria-hidden="true"></span> ' + @json(__('Saving…'));
+        var payload = {
+            week_start: weekStart,
+            date: dateInput.value,
+            period: periodSel.value === '' ? null : periodSel.value,
+            start_time: startInput.value === '' ? null : startInput.value,
+            end_time: endInput.value === '' ? null : endInput.value,
+            day_zone_id: null,
+            title: document.getElementById('pwBundleTitle').value.trim() || null,
+            total_minutes: document.getElementById('pwBundleTotal').value === '' ? null : parseInt(document.getElementById('pwBundleTotal').value, 10),
+            members: bundleMembers.map(function (m) { return { task_id: m.task_id, planned_quantity: m.quantity, quantity_unit: m.unit, planned_minutes: m.minutes }; }),
+        };
+        var req = editingBundleId
+            ? put(@json(route('plans.bundles.update', ['item' => '__ID__'])).replace('__ID__', editingBundleId), payload)
+            : post(@json(route('plans.bundles.store')), payload);
+        req.then(function (res) {
+            btn.disabled = false;
+            btn.textContent = editingBundleId ? @json(__('Save')) : @json(__('Add to plan'));
+            if (!res.body.ok) { showPwError(res.body.message || failMsg); return; }
+            try {
+                var day = res.body.item ? res.body.item.date : payload.date;
+                var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
+                var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
+                if (editingBundleId && res.body.html) {
+                    var tmp = document.createElement('div');
+                    tmp.innerHTML = res.body.html;
+                    var fresh = tmp.firstElementChild;
+                    var old = board.querySelector('[data-item="' + editingBundleId + '"]');
+                    if (old && fresh) old.replaceWith(fresh);
+                } else if (zone && res.body.html) {
+                    zone.insertAdjacentHTML('beforeend', res.body.html);
+                    refreshCounts();
+                }
+            } catch (e) { showPwError(failMsg); return; }
+            closeModals();
+            resetForm();
+            bundleMembers = [];
+            editingBundleId = null;
+            document.getElementById('pwBundleStep2').hidden = true;
+            document.getElementById('pwBundleStep1').hidden = false;
+            refreshGoalCard();
+            pwToast(@json(__('Bundle added.')));
+        }).catch(function () { btn.disabled = false; btn.textContent = @json(__('Add to plan')); showPwError(failMsg); });
+    });
+    function loadBundleForEdit(id) {
+        document.getElementById('pwBundleStep1').hidden = true;
+        document.getElementById('pwBundleStep2').hidden = false;
+        document.getElementById('pwBundleMembers').innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
+        fetch(@json(route('plans.items.history', ['item' => '__ID__'])).replace('__ID__', id), { headers: { 'Accept': 'application/json' } })
+            .finally(function () {
+                var card = board.querySelector('[data-item="' + id + '"]');
+                bundleMembers = [];
+                if (card) {
+                    var title = card.querySelector('.pw-item-title').textContent;
+                    document.getElementById('pwBundleTitle').value = title;
+                }
+                document.getElementById('pwBundleMembers').innerHTML = '<p class="cu-hint">' + @json(__('Re-pick topics from the task tab, then Next.')) + '</p>';
+                document.getElementById('pwBundleStep2').hidden = true;
+                document.getElementById('pwBundleStep1').hidden = false;
+                syncBundlePick();
+            });
+    }
 });
 </script>
 @endpush

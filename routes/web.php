@@ -37,6 +37,7 @@ use App\Http\Controllers\NoteQuickCaptureController;
 
 use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\PlanDayController;
+use App\Http\Controllers\PlanBundleController;
 use App\Http\Controllers\PlanExecutionController;
 use App\Http\Controllers\PlanExpectationController;
 use App\Http\Controllers\PlanItemController;
@@ -461,6 +462,9 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/items/{item}/carry', [PlanItemController::class, 'carry'])->name('plans.items.carry');
     Route::post('/plans/items/{item}/pull-forward', [PlanItemController::class, 'pullForward'])->name('plans.items.pull-forward');
     Route::post('/plans/items/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.items.cancel');
+    Route::post('/plans/bundles/preview', [PlanBundleController::class, 'preview'])->name('plans.bundles.preview');
+    Route::post('/plans/bundles', [PlanBundleController::class, 'store'])->name('plans.bundles.store');
+    Route::put('/plans/bundles/{item}', [PlanBundleController::class, 'update'])->name('plans.bundles.update');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
     Route::get('/plans/tasks/{task}/estimate', [\App\Http\Controllers\TaskEstimateController::class, 'show'])->name('plans.tasks.estimate');

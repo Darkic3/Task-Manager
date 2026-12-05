@@ -58,17 +58,22 @@ class PlanItem extends Model
         'end_time',
         'day_zone_id',
         'workout_day_id',
+        'is_bundle',
+        'continued_from_id',
         'expected_minutes',
         'expected_quantity',
         'quantity_unit',
         'sort_order',
         'decision_status',
         'execution_status',
+        'session_closed_at',
     ];
 
     protected $casts = [
         'date' => 'date',
         'expected_quantity' => 'decimal:2',
+        'is_bundle' => 'boolean',
+        'session_closed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -76,8 +81,16 @@ class PlanItem extends Model
         // A plan item is either linked to a task, carries its own title,
         // or references a workout day. The legacy `period` string is kept
         // as a read fallback only (never written by the new zone flow).
+        // Bundles link many tasks via plan_item_tasks: task_id/workout_day_id must be null + title required.
         static::saving(function (PlanItem $item) {
-            if ($item->task_id === null && trim((string) $item->title) === '' && $item->workout_day_id === null) {
+            if (! empty($item->is_bundle)) {
+                if ($item->task_id !== null || $item->workout_day_id !== null) {
+                    throw new \InvalidArgumentException('A bundle cannot link a single task or workout day.');
+                }
+                if (trim((string) $item->title) === '') {
+                    throw new \InvalidArgumentException('A bundle requires a title.');
+                }
+            } elseif ($item->task_id === null && trim((string) $item->title) === '' && $item->workout_day_id === null) {
                 throw new \InvalidArgumentException('A plan item requires either a task, a title, or a workout day.');
             }
 
@@ -153,17 +166,59 @@ class PlanItem extends Model
         return $this->hasMany(DayLog::class);
     }
 
+    public function members(): HasMany
+    {
+        return $this->hasMany(PlanItemTask::class, 'plan_item_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function continuedFrom(): BelongsTo
+    {
+        return $this->belongsTo(PlanItem::class, 'continued_from_id');
+    }
+
+    public function isBundle(): bool
+    {
+        return (bool) $this->is_bundle;
+    }
+
     /**
      * Execution display state.
      *
-     * Task-linked items derive it from the task (single source of truth —
-     * completing the task never writes to decision_status or execution_status).
-     * Standalone items use their own persisted execution_status.
+     * Bundles derive from members (never persisted): running timer on the
+     * item → in_progress; all members done → completed; any done/partial →
+     * partial; else not_started. Task-linked items derive from the task.
+     * Standalone items use persisted execution_status.
      *
      * @return array{key: string, label: string}
      */
     public function executionState(): array
     {
+        if ($this->is_bundle) {
+            if ($this->relationLoaded('timeEntries')) {
+                $running = $this->timeEntries->firstWhere(fn ($e) => in_array($e->status, [\App\Models\TimeEntry::STATUS_RUNNING, \App\Models\TimeEntry::STATUS_PAUSED], true));
+                if ($running) {
+                    return ['key' => 'in_progress', 'label' => __('In progress')];
+                }
+            }
+            if ($this->relationLoaded('members')) {
+                $statuses = $this->members->pluck('status')->all();
+                if ($statuses !== [] && collect($statuses)->every(fn ($s) => $s === PlanItemTask::STATUS_DONE)) {
+                    return ['key' => 'completed', 'label' => __('Completed')];
+                }
+                if (collect($statuses)->contains(fn ($s) => in_array($s, [PlanItemTask::STATUS_DONE, PlanItemTask::STATUS_PARTIAL], true))) {
+                    return ['key' => 'partial', 'label' => __('Partially done')];
+                }
+
+                return ['key' => 'not_started', 'label' => __('Not started')];
+            }
+
+            return match ($this->execution_status) {
+                self::EXEC_IN_PROGRESS => ['key' => 'in_progress', 'label' => __('In progress')],
+                self::EXEC_PARTIAL => ['key' => 'partial', 'label' => __('Partially done')],
+                self::EXEC_COMPLETED => ['key' => 'completed', 'label' => __('Completed')],
+                default => ['key' => 'not_started', 'label' => __('Not started')],
+            };
+        }
         if ($this->task) {
             return match ($this->task->status) {
                 'completed' => ['key' => 'completed', 'label' => __('Completed')],

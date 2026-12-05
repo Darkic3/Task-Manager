@@ -142,6 +142,8 @@ class PlanDayController extends Controller
                     'timeEntries' => fn ($q) => $q->orderBy('started_at'),
                     'dayLogs' => fn ($q) => $q->orderBy('id'),
                     'moves' => fn ($q) => $q->orderByDesc('id')->limit(1),
+                    'members.task' => fn ($q) => $q->select('id', 'title', 'project_id', 'status'),
+                    'members.task.project' => fn ($q) => $q->select('id', 'name'),
                 ])
                 ->orderBy('sort_order')->orderBy('id')
                 ->get()

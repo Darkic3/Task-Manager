@@ -2,6 +2,9 @@
      from the task; standalone items use their own execution_status. --}}
 @php
     $exec = $item->executionState();
+    $isBundleRow = (bool) ($item->is_bundle ?? false);
+    $bMembersRow = $isBundleRow ? $item->members : collect();
+    $bDoneRow = $bMembersRow->where('status', 'done')->count();
     $linkedSeconds = (int) $item->timeEntries->where('status', \App\Models\TimeEntry::STATUS_STOPPED)->sum('duration_seconds');
     $linkedQty = (float) $item->dayLogs->sum('amount');
     $running = $item->timeEntries->firstWhere(fn ($e) => in_array($e->status, [\App\Models\TimeEntry::STATUS_RUNNING, \App\Models\TimeEntry::STATUS_PAUSED], true));
@@ -19,7 +22,21 @@
      data-execution="{{ $item->execution_status }}">
     <span class="pw-grip"><i class="bi bi-grip-vertical"></i></span>
     <div class="pw-item-main">
-        <p class="pw-item-title">{{ $item->task?->title ?? $item->title }}</p>
+        <p class="pw-item-title">{{ $isBundleRow ? ($item->title ?? __('Study bundle')) : ($item->task?->title ?? $item->title) }}</p>
+        @if($isBundleRow)
+            <p style="margin:0 0 4px;font-size:11px;color:#64748b;font-weight:600;">{{ app_num($bMembersRow->count()) }} {{ __('topics') }} · {{ app_num($bDoneRow) }}/{{ app_num($bMembersRow->count()) }}</p>
+            <details style="margin:0 0 4px;">
+                <summary style="font-size:11.5px;font-weight:800;color:#047857;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;">{{ __('Members') }}</summary>
+                <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+                    @foreach($bMembersRow as $bm)
+                        <div style="display:flex;align-items:center;gap:6px;font-size:12px;">
+                            <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
+                            <a href="{{ route('tasks.show', $bm->task_id) }}" style="color:#059669;" aria-label="{{ __('Open task') }}">↗</a>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        @endif
         <div class="pw-item-meta">
             @if($item->task?->project)
                 <span class="pw-chip project"><i class="bi bi-folder"></i> {{ $item->task->project->name }}</span>
@@ -63,7 +80,9 @@
         @endif
     </div>
     <div class="pw-item-actions">
-        @if($item->task_id)
+        @if($isBundleRow)
+            <button type="button" class="pw-mini-btn" disabled aria-disabled="true" title="{{ __('Start (coming in K2)') }}" aria-label="{{ __('Start') }}" style="opacity:.55;"><i class="bi bi-play-fill"></i></button>
+        @elseif($item->task_id)
             <a class="pw-mini-btn" href="{{ route('tasks.show', $item->task_id) }}" title="{{ __('Open task') }}"><i class="bi bi-box-arrow-up-right"></i></a>
         @endif
         <button type="button" class="pw-mini-btn" data-action="timer" title="{{ __('Start timer') }}"><i class="bi bi-play-fill"></i></button>

@@ -543,6 +543,7 @@ class PlanItemController extends Controller
     public function update(UpdatePlanItemRequest $request, PlanItem $item)
     {
         $this->authorizeItem($item);
+        abort_if($item->is_bundle, 422, __('Bundles are edited via the bundle editor.'));
         $data = $request->validated();
 
         $date = Carbon::parse($data['date'])->toDateString();

@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\PreviewBundleRequest;
+use App\Http\Requests\StoreBundleRequest;
+use App\Http\Requests\UpdateBundleRequest;
+use App\Models\PlanItem;
+use App\Services\Plan\BundleService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class PlanBundleController extends Controller
+{
+    public function preview(PreviewBundleRequest $request)
+    {
+        $data = $request->validated();
+        $q = [];
+        foreach ((array) ($data['quantities'] ?? []) as $k => $v) {
+            $q[(int) $k] = $v === null ? null : (float) $v;
+        }
+
+        return response()->json(['ok' => true, 'preview' => BundleService::preview($request->user(), $data['task_ids'], $q)]);
+    }
+
+    public function store(StoreBundleRequest $request)
+    {
+        $data = $request->validated();
+        $user = $request->user();
+        $members = collect($data['members'])->map(fn ($m) => [
+            'task_id' => (int) $m['task_id'],
+            'planned_quantity' => isset($m['planned_quantity']) && $m['planned_quantity'] !== null ? (float) $m['planned_quantity'] : null,
+            'quantity_unit' => $m['quantity_unit'] ?? null,
+            'planned_minutes' => $m['planned_minutes'] ?? null,
+        ])->values()->all();
+
+        $item = BundleService::create(
+            $user,
+            $data['date'],
+            $data['period'] ?? null,
+            $data['start_time'] ?? null,
+            $data['end_time'] ?? null,
+            $data['day_zone_id'] ?? null,
+            isset($data['title']) ? trim((string) $data['title']) ?: null : null,
+            $members,
+            $data['total_minutes'] ?? null
+        );
+        $item->load(['members.task:id,title,project_id,status', 'members.task.project:id,name']);
+        $this->forgetGoal($user, $data['week_start'] ?? $data['date']);
+
+        return response()->json([
+            'ok' => true,
+            'item' => $this->serialize($item),
+            'html' => view('plans.week._item', ['item' => $item])->render(),
+        ], 201);
+    }
+
+    public function update(UpdateBundleRequest $request, PlanItem $item)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+        abort_if($item->session_closed_at !== null, 422, __('Bundle session is closed.'));
+        $data = $request->validated();
+
+        DB::transaction(function () use ($item, $data) {
+            $item->fill([
+                'title' => array_key_exists('title', $data) && $data['title'] !== null ? trim((string) $data['title']) : $item->title,
+                'date' => $data['date'],
+                'period' => $data['period'] ?? null,
+                'start_time' => $data['start_time'] ?? null,
+                'end_time' => $data['end_time'] ?? null,
+                'day_zone_id' => $data['day_zone_id'] ?? null,
+            ]);
+            $item->save();
+            if (array_key_exists('members', $data)) {
+                $order = $data['order'] ?? null;
+                $rows = collect($data['members']);
+                if ($order !== null) {
+                    $rows = $rows->sortBy(fn ($m) => array_search((int) $m['task_id'], array_map('intval', $order)))->values();
+                }
+                $userId = $item->user_id;
+                $taskIds = $rows->pluck('task_id')->map(fn ($v) => (int) $v)->all();
+                abort_if(count($taskIds) !== count(array_unique($taskIds)), 422, __('Duplicate topics.'));
+                $tasks = \App\Models\Task::where('user_id', $userId)->whereIn('id', $taskIds)->get()->keyBy('id');
+                foreach ($taskIds as $tid) {
+                    abort_if(! $tasks->has($tid), 403);
+                    abort_if(\App\Models\Task::where('parent_id', $tid)->exists(), 422, __('Only leaf topics can join a bundle.'));
+                }
+                $prepared = $rows->map(fn ($m) => [
+                    'task_id' => (int) $m['task_id'],
+                    'planned_quantity' => isset($m['planned_quantity']) && $m['planned_quantity'] !== null ? (float) $m['planned_quantity'] : null,
+                    'quantity_unit' => $m['quantity_unit'] ?? null,
+                    'planned_minutes' => $m['planned_minutes'] ?? null,
+                ])->values()->all();
+                $prepared = BundleService::distributeMinutes($prepared, $data['total_minutes'] ?? null);
+                $item->members()->delete();
+                foreach ($prepared as $i => $row) {
+                    $item->members()->create($row + ['user_id' => $userId, 'status' => 'pending', 'sort_order' => $i]);
+                }
+                $units = collect($prepared)->filter(fn ($r) => ($r['planned_quantity'] ?? null) !== null)->pluck('quantity_unit')->unique()->values();
+                $single = $units->count() === 1 ? $units->first() : null;
+                $item->update([
+                    'expected_minutes' => array_sum(array_map(fn ($r) => (int) ($r['planned_minutes'] ?? 0), $prepared)) ?: null,
+                    'expected_quantity' => $single !== null ? round(array_sum(array_map(fn ($r) => (float) ($r['planned_quantity'] ?? 0), $prepared)), 1) : null,
+                    'quantity_unit' => $single ?: null,
+                ]);
+            } elseif (array_key_exists('total_minutes', $data) && $data['total_minutes'] !== null) {
+                $rows = $item->members()->orderBy('sort_order')->orderBy('id')->get()
+                    ->map(fn ($m) => ['task_id' => (int) $m->task_id, 'planned_quantity' => $m->planned_quantity !== null ? (float) $m->planned_quantity : null, 'quantity_unit' => $m->quantity_unit, 'planned_minutes' => $m->planned_minutes])->all();
+                $rows = BundleService::distributeMinutes($rows, (int) $data['total_minutes']);
+                foreach ($rows as $row) {
+                    $item->members()->where('task_id', $row['task_id'])->update(['planned_minutes' => $row['planned_minutes']]);
+                }
+                $item->update(['expected_minutes' => (int) $data['total_minutes']]);
+            }
+        });
+
+        $item->refresh()->load(['members.task:id,title,project_id,status', 'members.task.project:id,name']);
+        $this->forgetGoal($request->user(), $item->date);
+
+        return response()->json([
+            'ok' => true,
+            'item' => $this->serialize($item),
+            'html' => view('plans.week._item', ['item' => $item])->render(),
+        ]);
+    }
+
+    private function serialize(PlanItem $item): array
+    {
+        $item->loadMissing(['members.task:id,title,project_id,status']);
+        $total = $item->members->count();
+        $done = $item->members->where('status', 'done')->count();
+
+        return [
+            'id' => $item->id,
+            'is_bundle' => true,
+            'title' => $item->title,
+            'date' => $item->date->toDateString(),
+            'period' => $item->period,
+            'expected_minutes' => $item->expected_minutes,
+            'expected_quantity' => $item->expected_quantity !== null ? (float) $item->expected_quantity : null,
+            'quantity_unit' => $item->quantity_unit,
+            'members_total' => $total,
+            'members_done' => $done,
+            'decision_status' => $item->decision_status,
+        ];
+    }
+
+    private function forgetGoal($user, $weekish): void
+    {
+        try {
+            $goal = \App\Models\Goal::forUser($user->id)->active()->first();
+            if (! $goal) {
+                return;
+            }
+            $week = \App\Models\WeeklyPlan::weekStartFor((string) $weekish);
+            \App\Services\Goals\GoalWeekCardService::forget($user, $goal, $week);
+        } catch (\Throwable $e) {
+        }
+    }
+}

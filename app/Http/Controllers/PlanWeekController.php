@@ -37,6 +37,8 @@ class PlanWeekController extends Controller
                 'items' => fn ($q) => $q->orderBy('sort_order')->orderBy('id'),
                 'items.task' => fn ($q) => $q->select('id', 'user_id', 'project_id', 'title', 'status', 'priority', 'due_date'),
                 'items.task.project' => fn ($q) => $q->select('id', 'name'),
+                'items.members.task' => fn ($q) => $q->select('id', 'title', 'project_id', 'status'),
+                'items.members.task.project' => fn ($q) => $q->select('id', 'name'),
             ])
             ->first();
 

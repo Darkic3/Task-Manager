@@ -42,6 +42,25 @@ $startHref = $wsid && $row['state'] === 'in_progress'
                 @if($isDone)<span style="color:#15803d;font-weight:800;" aria-hidden="true">✓</span>@endif
             </div>
             @if($row['subtitle'])<div class="pl-sub">{{ $row['subtitle'] }}</div>@endif
+            @if(!empty($row['is_bundle']))
+                <div style="display:flex;gap:2px;margin-top:6px;" aria-hidden="true">
+                    @foreach(($row['members'] ?? []) as $m)
+                        <span style="flex:1;height:5px;border-radius:3px;{{ ($m['status'] ?? null) === 'done' ? 'background:#059669;' : 'background:#fff;border:1px solid #cbd5e1;' }}"></span>
+                    @endforeach
+                </div>
+                <p style="margin:4px 0 0;font-size:11px;font-weight:800;color:#065f46;font-variant-numeric:tabular-nums;">{{ app_num($row['members_done'] ?? 0) }}/{{ app_num($row['members_total'] ?? 0) }}</p>
+                <details style="margin-top:4px;">
+                    <summary style="font-size:11.5px;font-weight:800;color:#047857;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;">{{ __('Members') }}</summary>
+                    <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+                        @foreach(($row['members'] ?? []) as $m)
+                            <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;">
+                                <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $m['title'] }}</span>
+                                @if(!empty($m['quantity']))<span style="color:#94a3b8;font-variant-numeric:tabular-nums;">{{ app_num($m['quantity']) }} {{ $m['unit'] ?? '' }}</span>@endif
+                            </div>
+                        @endforeach
+                    </div>
+                </details>
+            @endif
             <div class="pl-meta">
                 @if($row['start'] && $row['end'])
                     <span class="pl-chip pl-tnum" dir="ltr">{{ app_num($row['start']) }}–{{ app_num($row['end']) }}</span>

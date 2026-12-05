@@ -72,7 +72,7 @@ class DayTimelineService
 
         $items = PlanItem::forUser($user->id)
             ->whereBetween('plan_items.date', [$fromKey, $toKey])
-            ->with(['task:id,user_id,project_id,title,status', 'task.project:id,name', 'timeEntries', 'dayLogs', 'zone:id,name', 'workoutDay:id,title'])
+            ->with(['task:id,user_id,project_id,title,status', 'task.project:id,name', 'timeEntries', 'dayLogs', 'zone:id,name', 'workoutDay:id,title', 'members.task:id,title,project_id,status', 'members.task.project:id,name'])
             ->withCount('moves')
             ->orderBy('date')->orderBy('sort_order')->orderBy('id')
             ->get();
@@ -250,13 +250,43 @@ class DayTimelineService
         $start = $this->clock($item->start_time);
         $end = $this->clock($item->end_time);
 
+        $isBundle = (bool) ($item->is_bundle ?? false);
+        $members = [];
+        $membersDone = 0;
+        if ($isBundle) {
+            $projNames = [];
+            foreach (($item->members ?? collect()) as $m) {
+                if (($m->status ?? null) === 'done') {
+                    $membersDone++;
+                }
+                $members[] = [
+                    'task_id' => (int) $m->task_id,
+                    'title' => $m->task?->title ?? ('#'.$m->task_id),
+                    'quantity' => $m->planned_quantity !== null ? (float) $m->planned_quantity : null,
+                    'unit' => $m->quantity_unit,
+                    'minutes' => $m->planned_minutes !== null ? (int) $m->planned_minutes : null,
+                    'status' => $m->status ?? 'pending',
+                ];
+                if ($m->task?->project?->name) {
+                    $projNames[$m->task->project->name] = true;
+                }
+            }
+            $topProject = count($projNames) === 1 ? array_key_first($projNames) : null;
+        }
+
         return [
             'key' => "plan:{$item->id}",
             'source' => 'plan',
             'origin' => 'planned',
             'state' => $state,
-            'title' => $item->task?->title ?? $item->title ?? __('Workout'),
-            'subtitle' => $item->task?->project?->name,
+            'title' => $isBundle ? ($item->title ?? __('Study bundle')) : ($item->task?->title ?? $item->title ?? __('Workout')),
+            'subtitle' => $isBundle
+                ? (count($members).' '.__('topics').(isset($topProject) && $topProject ? ' · '.$topProject : ''))
+                : $item->task?->project?->name,
+            'is_bundle' => $isBundle,
+            'members' => $members,
+            'members_done' => $membersDone,
+            'members_total' => count($members),
             'start' => $start,
             'end' => $end,
             'planned_minutes' => (int) ($item->expected_minutes ?? 0),
