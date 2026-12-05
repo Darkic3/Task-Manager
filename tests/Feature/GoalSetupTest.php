@@ -15,8 +15,8 @@ class GoalSetupTest extends TestCase
     private function payload(array $over = []): array
     {
         return array_merge([
-            'title' => 'Senior exam',
-            'exam_date' => today()->addMonths(6)->toDateString(),
+            'title' => 'My goal',
+            'target_date' => today()->addMonths(6)->toDateString(),
             'start_date' => today()->toDateString(),
             'baseline_daily_minutes' => 30,
             'ideal_daily_minutes' => 180,
@@ -34,7 +34,7 @@ class GoalSetupTest extends TestCase
         $this->actingAs($user)->post(route('goals.store'), $this->payload())
             ->assertRedirect(route('goals.edit'));
         $this->assertDatabaseHas('goals', ['user_id' => $user->id, 'status' => 'active']);
-        // Default ramp_end = exam - 21 days.
+        // Default ramp_end = target - 21 days.
         $goal = Goal::forUser($user->id)->active()->first();
         $this->assertSame(
             today()->addMonths(6)->subDays(21)->toDateString(),
@@ -87,10 +87,10 @@ class GoalSetupTest extends TestCase
     public function test_validation_rules(): void
     {
         $user = User::factory()->create();
-        // exam before start.
+        // target before start.
         $this->actingAs($user)->post(route('goals.store'), $this->payload([
-            'exam_date' => today()->toDateString(), 'start_date' => today()->addDay()->toDateString(),
-        ]))->assertSessionHasErrors('exam_date');
+            'target_date' => today()->toDateString(), 'start_date' => today()->addDay()->toDateString(),
+        ]))->assertSessionHasErrors('target_date');
         // ideal < baseline.
         $this->actingAs($user)->post(route('goals.store'), $this->payload([
             'baseline_daily_minutes' => 200, 'ideal_daily_minutes' => 100,

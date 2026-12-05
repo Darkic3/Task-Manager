@@ -21,8 +21,8 @@ class GoalRampTest extends TestCase
     private function goal(User $user, array $over = []): Goal
     {
         return Goal::create(array_merge([
-            'user_id' => $user->id, 'title' => 'Exam',
-            'exam_date' => today()->addMonths(6)->toDateString(),
+            'user_id' => $user->id, 'title' => 'My goal',
+            'target_date' => today()->addMonths(6)->toDateString(),
             'start_date' => today()->subMonths(2)->toDateString(),
             'ramp_end_date' => today()->addMonths(2)->toDateString(),
             'baseline_daily_minutes' => 30, 'ideal_daily_minutes' => 120,

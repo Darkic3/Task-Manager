@@ -6,8 +6,8 @@
 <div dir="rtl" style="max-width:780px;margin:0 auto;padding:20px;">
     <h1 style="font-size:20px;font-weight:800;margin:0;">🎯 {{ $goal->title }}</h1>
     <p style="font-size:13px;color:#475569;margin:6px 0 0;">
-        @if($daysToExam !== null)
-            <strong>{{ $daysToExam }} {{ __('days to exam') }}</strong> ·
+        @if($daysToTarget !== null)
+            <strong>{{ $daysToTarget }} {{ __('days to target') }}</strong> ·
         @endif
         {{ __('Ramp progress') }}: <strong>{{ $rampPct }}٪</strong>
         <span style="display:inline-block;width:120px;height:8px;background:#f1f5f9;border-radius:99px;vertical-align:middle;overflow:hidden;"><span style="display:block;height:100%;width:{{ $rampPct }}%;background:#059669;"></span></span>

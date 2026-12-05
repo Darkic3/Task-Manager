@@ -23,7 +23,7 @@ final class RampService
         $start = $goal->start_date ? $goal->start_date->copy()->startOfDay() : null;
         $rampEnd = $goal->ramp_end_date
             ? $goal->ramp_end_date->copy()->startOfDay()
-            : ($goal->exam_date ? $goal->exam_date->copy()->subDays(21)->startOfDay() : null);
+            : ($goal->target_date ? $goal->target_date->copy()->subDays(21)->startOfDay() : null);
         $day = $date->copy()->startOfDay();
 
         if ($start === null || $rampEnd === null || $rampEnd->lte($start)) {

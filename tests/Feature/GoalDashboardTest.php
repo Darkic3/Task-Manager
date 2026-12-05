@@ -18,8 +18,8 @@ class GoalDashboardTest extends TestCase
     private function goal(User $user): Goal
     {
         return Goal::create([
-            'user_id' => $user->id, 'title' => 'Exam',
-            'exam_date' => today()->addDays(40)->toDateString(),
+            'user_id' => $user->id, 'title' => 'My goal',
+            'target_date' => today()->addDays(40)->toDateString(),
             'start_date' => today()->subDays(20)->toDateString(),
             'baseline_daily_minutes' => 30, 'ideal_daily_minutes' => 120,
             'status' => 'active',
@@ -40,8 +40,8 @@ class GoalDashboardTest extends TestCase
             'duration_seconds' => 2400, 'status' => 'stopped', 'is_study' => true, 'pages_read' => 8]);
 
         $html = $this->actingAs($user)->get(route('goals.index'))->assertOk()->getContent();
-        $this->assertStringContainsString('Exam', $html);
-        $this->assertStringContainsString('days to exam', $html);
+        $this->assertStringContainsString('My goal', $html);
+        $this->assertStringContainsString('days to target', $html);
         $this->assertStringContainsString('<svg', $html);
         $this->assertStringContainsString('Totals', $html);
         $this->assertStringContainsString('Supporting habits', $html);

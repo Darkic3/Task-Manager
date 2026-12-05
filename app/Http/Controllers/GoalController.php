@@ -35,14 +35,14 @@ class GoalController extends Controller
     private function dashboardData($user, Goal $goal): array
     {
         $today = today()->startOfDay();
-        $daysToExam = $goal->exam_date
-            ? max(0, (int) $today->diffInDays($goal->exam_date->copy()->startOfDay(), false))
+        $daysToTarget = $goal->target_date
+            ? max(0, (int) $today->diffInDays($goal->target_date->copy()->startOfDay(), false))
             : null;
 
         $start = $goal->start_date ? $goal->start_date->copy()->startOfDay() : $today->copy();
         $rampEnd = $goal->ramp_end_date
             ? $goal->ramp_end_date->copy()->startOfDay()
-            : ($goal->exam_date ? $goal->exam_date->copy()->subDays(21)->startOfDay() : $today->copy());
+            : ($goal->target_date ? $goal->target_date->copy()->subDays(21)->startOfDay() : $today->copy());
         $rampPct = 0;
         if ($rampEnd->gt($start)) {
             $rampPct = (int) round(max(0, min(1, $start->diffInDays(min($today, $rampEnd)) / max(1, $start->diffInDays($rampEnd)))) * 100);
@@ -99,7 +99,7 @@ class GoalController extends Controller
 
         return [
             'goal' => $goal,
-            'daysToExam' => $daysToExam,
+            'daysToTarget' => $daysToTarget,
             'rampPct' => $rampPct,
             'rampEnd' => $rampEnd,
             'idealToday' => \App\Services\Goals\RampService::idealDailyMinutesOn($goal, $today),
@@ -231,8 +231,8 @@ class GoalController extends Controller
         $routineIds = $data['routine_ids'] ?? null;
         $routineLinks = $data['routine_links'] ?? null;
         unset($data['project_ids'], $data['routine_ids'], $data['routine_links']);
-        if (($data['kind'] ?? $goal->kind) === Goal::KIND_HABIT && empty($data['exam_date'])) {
-            $data['exam_date'] = null;
+        if (($data['kind'] ?? $goal->kind) === Goal::KIND_HABIT && empty($data['target_date'])) {
+            $data['target_date'] = null;
             $data['ramp_end_date'] = $data['ramp_end_date'] ?? null;
         }
         if (is_array($projectIds) && $projectIds !== []) {

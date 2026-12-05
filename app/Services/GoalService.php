@@ -34,14 +34,14 @@ class GoalService
 
             $data['user_id'] = $user->id;
             $data['status'] = Goal::STATUS_ACTIVE;
-            $kind = $data['kind'] ?? Goal::KIND_EXAM;
-            $data['kind'] = in_array($kind, Goal::KINDS, true) ? $kind : Goal::KIND_EXAM;
+            $kind = $data['kind'] ?? Goal::KIND_GENERAL;
+            $data['kind'] = in_array($kind, Goal::KINDS, true) ? $kind : Goal::KIND_GENERAL;
             if (($data['kind'] ?? null) === Goal::KIND_HABIT) {
-                $data['exam_date'] = $data['exam_date'] ?? null;
+                $data['target_date'] = $data['target_date'] ?? null;
                 $data['ramp_end_date'] = $data['ramp_end_date'] ?? null;
             }
-            if (empty($data['ramp_end_date']) && ! empty($data['exam_date'])) {
-                $data['ramp_end_date'] = Carbon::parse($data['exam_date'])->subDays(21)->toDateString();
+            if (empty($data['ramp_end_date']) && ! empty($data['target_date'])) {
+                $data['ramp_end_date'] = Carbon::parse($data['target_date'])->subDays(21)->toDateString();
             }
 
             // Primary project for BC = first selected (or legacy project_id).

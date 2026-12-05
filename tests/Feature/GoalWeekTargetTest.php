@@ -20,8 +20,8 @@ class GoalWeekTargetTest extends TestCase
     private function goal(User $user): Goal
     {
         return Goal::create([
-            'user_id' => $user->id, 'title' => 'Exam',
-            'exam_date' => today()->addMonths(3)->toDateString(),
+            'user_id' => $user->id, 'title' => 'My goal',
+            'target_date' => today()->addMonths(3)->toDateString(),
             'start_date' => today()->subMonth()->toDateString(),
             'baseline_daily_minutes' => 30, 'ideal_daily_minutes' => 180,
             'status' => 'active',

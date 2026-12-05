@@ -12,11 +12,16 @@ class Goal extends Model
 {
     use HasFactory;
 
+    public const KIND_GENERAL = 'general';
     public const KIND_EXAM = 'exam';
+    public const KIND_SKILL = 'skill';
     public const KIND_PROJECT = 'project';
     public const KIND_HABIT = 'habit';
 
-    public const KINDS = [self::KIND_EXAM, self::KIND_PROJECT, self::KIND_HABIT];
+    public const KINDS = [self::KIND_GENERAL, self::KIND_EXAM, self::KIND_SKILL, self::KIND_HABIT, self::KIND_PROJECT];
+
+    /** Kinds that carry a target date (habit is ongoing). Labels only — no behavior difference. */
+    public const DATED_KINDS = [self::KIND_GENERAL, self::KIND_EXAM, self::KIND_SKILL, self::KIND_PROJECT];
 
     public const STATUS_ACTIVE = 'active';
 
@@ -32,7 +37,7 @@ class Goal extends Model
         'user_id',
         'title',
         'kind',
-        'exam_date',
+        'target_date',
         'start_date',
         'ramp_end_date',
         'project_id',
@@ -46,7 +51,7 @@ class Goal extends Model
     ];
 
     protected $casts = [
-        'exam_date' => 'date',
+        'target_date' => 'date',
         'start_date' => 'date',
         'ramp_end_date' => 'date',
         'rest_weekdays' => 'array',
@@ -118,14 +123,14 @@ class Goal extends Model
 
     public function isDated(): bool
     {
-        return in_array($this->kind ?? self::KIND_EXAM, [self::KIND_EXAM, self::KIND_PROJECT], true)
-            && $this->exam_date !== null;
+        return in_array($this->kind ?? self::KIND_GENERAL, self::DATED_KINDS, true)
+            && $this->target_date !== null;
     }
 
-    /** Generic target date (exam date / deadline). Null = ongoing habit. */
+    /** Generic target date (deadline). Null = ongoing habit. */
     public function targetDate(): ?\Carbon\Carbon
     {
-        return $this->exam_date?->copy();
+        return $this->target_date?->copy();
     }
 
     public static function weekStartFor($date): Carbon

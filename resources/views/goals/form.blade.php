@@ -226,7 +226,7 @@
 @endpush
 
 @section('content')
-@php $kind = old('kind', $goal?->kind ?? 'exam'); @endphp
+@php $kind = old('kind', $goal?->kind ?? 'general'); @endphp
 <div class="gs-wrap">
     <div class="gs-hero">
         <div class="gs-hero-ring"></div>
@@ -234,7 +234,7 @@
         <h1 class="gs-title">{{ $mode === 'setup' ? __('Where do you want to go?') : __('Edit goal') }}</h1>
         <p class="gs-sub">{{ __('One active goal. Weekly levels and reviews come in later steps.') }}</p>
         <div class="gs-meta">
-            <span class="gs-chip" data-gs-chip-days><i class="bi bi-calendar-event-fill"></i> <b data-gs-days-num>–</b>&nbsp;{{ __('days to exam') }}</span>
+            <span class="gs-chip" data-gs-chip-days><i class="bi bi-calendar-event-fill"></i> <b data-gs-days-num>–</b>&nbsp;{{ __('days to target') }}</span>
             <span class="gs-chip"><i class="bi bi-graph-up-arrow"></i> <b data-gs-growth>–</b></span>
         </div>
     </div>
@@ -262,25 +262,24 @@
                     <p class="gs-sec-desc">{{ __('What kind of journey is this?') }}</p>
                 </div>
             </div>
-            <div class="kind-grid">
-                <label class="kind-card">
-                    <input type="radio" name="kind" value="exam" @checked($kind === 'exam')>
-                    <span><i class="bi bi-mortarboard-fill"></i><span><b>{{ __('Exam') }}</b><small>{{ __('With a fixed date and countdown') }}</small></span></span>
-                </label>
-                <label class="kind-card">
-                    <input type="radio" name="kind" value="project" @checked($kind === 'project')>
-                    <span><i class="bi bi-folder-check"></i><span><b>{{ __('Project with deadline') }}</b><small>{{ __('You have a due date, but it is not an exam') }}</small></span></span>
-                </label>
-                <label class="kind-card">
-                    <input type="radio" name="kind" value="habit" @checked($kind === 'habit')>
-                    <span><i class="bi bi-infinity"></i><span><b>{{ __('Steady path') }}</b><small>{{ __('No end date, just a kind rhythm') }}</small></span></span>
-                </label>
-            </div>
+            <label class="gs-field"><span class="lbl"><i class="bi bi-signpost-2-fill"></i>{{ __('Goal type') }}</span>
+                <span class="gs-control no-ico">
+                    <select name="kind" class="gs-select @error('kind') is-invalid @enderror">
+                        <option value="general" @selected($kind === 'general')>{{ __('General goal') }}</option>
+                        <option value="exam" @selected($kind === 'exam')>{{ __('Dated goal') }}</option>
+                        <option value="skill" @selected($kind === 'skill')>{{ __('Skill') }}</option>
+                        <option value="habit" @selected($kind === 'habit')>{{ __('Steady path') }}</option>
+                        <option value="project" @selected($kind === 'project')>{{ __('Project with deadline') }}</option>
+                    </select>
+                </span>
+                @error('kind')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                <span class="gs-hint"><i class="bi bi-info-circle"></i> {{ __('What kind of journey is this?') }}</span>
+            </label>
             <div style="display:grid;gap:14px;margin-top:14px;">
                 <label class="gs-field"><span class="lbl"><i class="bi bi-bullseye"></i>{{ __('Title') }}</span>
                     <span class="gs-control">
                         <i class="bi bi-type"></i>
-                        <input type="text" name="title" required maxlength="120" value="{{ old('title', $goal?->title) }}" placeholder="{{ __('e.g. Senior exam') }}" class="gs-input @error('title') is-invalid @enderror">
+                        <input type="text" name="title" required maxlength="120" value="{{ old('title', $goal?->title) }}" placeholder="{{ __('Goal title') }}" class="gs-input @error('title') is-invalid @enderror">
                     </span>
                     @error('title')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
                 </label>
@@ -328,12 +327,12 @@
                     <span class="gs-hint"><i class="bi bi-heart"></i> {{ __('Countdown starts from this day') }}</span>
                 </label>
                 <div class="gs-field" data-gs-target-wrap>
-                    <span class="lbl"><i class="bi bi-flag-fill"></i><span data-gs-target-label>{{ $kind === 'project' ? __('Deadline') : __('Exam date') }}</span></span>
+                    <span class="lbl"><i class="bi bi-flag-fill"></i><span data-gs-target-label>{{ __('Target date') }}</span></span>
                     <span class="gs-control">
                         <i class="bi bi-calendar-event"></i>
-                        <x-jalali-date name="exam_date" :value="old('exam_date', $goal?->exam_date?->toDateString())" class="gs-input @error('exam_date') is-invalid @enderror" />
+                        <x-jalali-date name="target_date" :value="old('target_date', $goal?->target_date?->toDateString())" class="gs-input @error('target_date') is-invalid @enderror" />
                     </span>
-                    @error('exam_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
+                    @error('target_date')<span class="gs-err"><i class="bi bi-exclamation-circle"></i>{{ $message }}</span>@enderror
                     <span class="gs-hint"><i class="bi bi-heart"></i> <span data-gs-target-hint>{{ $kind === 'habit' ? __('No end date, just a kind rhythm') : __('With a fixed date and countdown') }}</span></span>
                 </div>
             </div>
@@ -549,9 +548,10 @@
 
 <script>
 (function () {
+    const kindSelect = document.querySelector('select[name="kind"]');
     const kindInputs = document.querySelectorAll('input[name="kind"]');
     const startInput = document.querySelector('[name="start_date"]');
-    const examInput = document.querySelector('[name="exam_date"]');
+    const targetInput = document.querySelector('[name="target_date"]');
     const baseInput = document.querySelector('[name="baseline_daily_minutes"]');
     const idealInput = document.querySelector('[name="ideal_daily_minutes"]');
     const numInputs = document.querySelectorAll('[data-gs-num]');
@@ -575,8 +575,7 @@
     const targetWrap = document.querySelector('[data-gs-target-wrap]');
     const targetLabel = document.querySelector('[data-gs-target-label]');
     const targetHint = document.querySelector('[data-gs-target-hint]');
-    const txtExam = @json(__('Exam date'));
-    const txtDeadline = @json(__('Deadline'));
+    const txtTarget = @json(__('Target date'));
     const txtWithDate = @json(__('With a fixed date and countdown'));
     const txtSteady = @json(__('No end date, just a kind rhythm'));
     const txtDaysLeft = @json(__('days left'));
@@ -649,25 +648,26 @@
     });
 
     function kind() {
+        if (kindSelect) return kindSelect.value || 'general';
         const c = document.querySelector('input[name="kind"]:checked');
-        return c ? c.value : 'exam';
+        return c ? c.value : 'general';
     }
     function syncKind() {
         const k = kind();
         const isHabit = k === 'habit';
         if (targetWrap) targetWrap.style.display = isHabit ? 'none' : '';
-        if (targetLabel) targetLabel.textContent = k === 'project' ? txtDeadline : txtExam;
+        if (targetLabel) targetLabel.textContent = txtTarget;
         if (targetHint) targetHint.textContent = isHabit ? txtSteady : txtWithDate;
-        if (examInput) {
-            if (isHabit) { examInput.removeAttribute('required'); examInput.disabled = true; }
-            else { examInput.disabled = false; }
+        if (targetInput) {
+            if (isHabit) { targetInput.removeAttribute('required'); targetInput.disabled = true; }
+            else { targetInput.disabled = false; }
         }
     }
     function fmt(d) { return d || '–'; }
     function tick() {
         syncKind();
         const k = kind();
-        const s = startInput?.value, e = examInput?.value;
+        const s = startInput?.value, e = targetInput?.value;
         const b = parseInt(normNum(baseInput?.value) || '0', 10), i = parseInt(normNum(idealInput?.value) || '0', 10);
         if (k === 'habit' || !s || (k !== 'habit' && !e)) {
             if (k === 'habit') {
@@ -729,6 +729,7 @@
         }
     }
     kindInputs.forEach(el => el.addEventListener('change', tick));
+    if (kindSelect) kindSelect.addEventListener('change', tick);
     const habCount = document.querySelector('[data-hab-count]');
     const txtSelected = @json(__(':count selected'));
     function syncHabCount() {
@@ -745,13 +746,13 @@
         });
     });
     syncHabCount();
-    [startInput, examInput, baseInput, idealInput].forEach(el => {
+    [startInput, targetInput, baseInput, idealInput].forEach(el => {
         if (!el) return;
         el.addEventListener('input', tick);
         el.addEventListener('change', tick);
     });
     document.addEventListener('change', (ev) => {
-        if (ev.target && ev.target.matches('[name="start_date"],[name="exam_date"]')) tick();
+        if (ev.target && ev.target.matches('[name="start_date"],[name="target_date"]')) tick();
     });
     tick();
     setTimeout(tick, 400);

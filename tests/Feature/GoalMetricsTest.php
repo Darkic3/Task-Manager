@@ -25,8 +25,8 @@ class GoalMetricsTest extends TestCase
     {
         return Goal::create([
             'user_id' => $user->id,
-            'title' => 'Exam',
-            'exam_date' => today()->addMonths(3)->toDateString(),
+            'title' => 'My goal',
+            'target_date' => today()->addMonths(3)->toDateString(),
             'start_date' => today()->subMonth()->toDateString(),
             'project_id' => $project?->id,
             'baseline_daily_minutes' => 30,
