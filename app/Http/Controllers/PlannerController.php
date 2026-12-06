@@ -69,6 +69,28 @@ class PlannerController extends Controller
         $pending = $this->sortByPriority($tasks->where('status', '!=', 'completed')->values());
         $done = $tasks->where('status', 'completed')->values();
 
+        // P2: one card per thing. Tasks with an active single-task PlanItem
+        // for the selected day live in the Today-plan block, not the old grid.
+        $legacyGrid = (bool) request()->boolean('legacy_grid', false);
+        $scheduledTaskIds = \App\Models\PlanItem::forUser($user->id)
+            ->whereDate('date', $selected->toDateString())
+            ->whereNotNull('task_id')
+            ->whereNull('workout_day_id')
+            ->where(function ($w) { $w->whereNull('is_bundle')->orWhere('is_bundle', false); })
+            ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
+            ->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $scheduledFlip = array_flip($scheduledTaskIds);
+        $tlxScheduledTotal = 0;
+        if (! $legacyGrid && $scheduledTaskIds !== []) {
+            $tlxScheduledTotal = $tasks->filter(fn ($t) => isset($scheduledFlip[(int) $t->id]))->count();
+            $pending = $pending->reject(fn ($t) => isset($scheduledFlip[(int) $t->id]))->values();
+            $done = $done->reject(fn ($t) => isset($scheduledFlip[(int) $t->id]))->values();
+        }
+        $tlxHasWorkoutBlock = \App\Models\PlanItem::forUser($user->id)
+            ->whereDate('date', $selected->toDateString())
+            ->whereNotNull('workout_day_id')
+            ->exists();
+
         $overdue = $this->sortByPriority(
             Task::where('user_id', $user->id)
                 ->where('status', '!=', 'completed')
@@ -156,6 +178,9 @@ class PlannerController extends Controller
             'periodMeta' => $periodMeta,
             'periodOrder' => $periodOrder,
             'overdue' => $overdue,
+            'tlxScheduledTotal' => $tlxScheduledTotal ?? 0,
+            'legacyGrid' => $legacyGrid ?? false,
+            'tlxHasWorkoutBlock' => $tlxHasWorkoutBlock ?? false,
             'routines' => $routinesData['today'],
             'bucketWeek' => $routinesData['week'],
             'bucketMonth' => $routinesData['month'],
@@ -1048,6 +1073,61 @@ class PlannerController extends Controller
         $task->update(['title' => trim($data['title'])]);
 
         return response()->json(['ok' => true, 'title' => $task->title]);
+    }
+
+    /**
+     * P2: lightweight counts for the day header (no reload).
+     * Same filter as dayView: scheduled tasks live in the Today block.
+     * GET /planner/day-counts?date= → {ok, pending, done, overdue, scheduled}
+     */
+    public function dayCounts(Request $request)
+    {
+        $user = Auth::user();
+        $selected = $this->parseDate($request->input('date'))->copy()->startOfDay();
+        $legacy = (bool) $request->boolean('legacy_grid', false);
+
+        $dayTasks = Task::where('user_id', $user->id)
+            ->whereDate('due_date', $selected->toDateString())
+            ->where(function ($w) {
+                $w->whereNull('project_id')
+                  ->orWhereNotIn('project_id', Project::inactiveIds());
+            })->get(['id', 'status']);
+
+        $scheduledIds = \App\Models\PlanItem::forUser($user->id)
+            ->whereDate('date', $selected->toDateString())
+            ->whereNotNull('task_id')
+            ->whereNull('workout_day_id')
+            ->where(function ($w) { $w->whereNull('is_bundle')->orWhere('is_bundle', false); })
+            ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
+            ->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $flip = array_flip($scheduledIds);
+        $scheduled = $legacy ? 0 : $dayTasks->filter(fn ($t) => isset($flip[(int) $t->id]))->count();
+        if (! $legacy && $scheduledIds !== []) {
+            $dayTasks = $dayTasks->reject(fn ($t) => isset($flip[(int) $t->id]))->values();
+        }
+        $pending = $dayTasks->where('status', '!=', 'completed')->count();
+        $done = $dayTasks->where('status', 'completed')->count();
+
+        $overdueTaskIds = Task::where('user_id', $user->id)
+            ->where('status', '!=', 'completed')
+            ->whereDate('due_date', '<', $selected->toDateString())
+            ->where(function ($w) use ($user) {
+                $w->whereNull('project_id')
+                  ->orWhereHas('project', fn ($p) => $p->whereIn('id', Project::activeIdsForUser($user->id)));
+            })->pluck('id')->map(fn ($v) => (int) $v)->values()->all();
+        $pastItemTaskIds = \App\Models\PlanItem::forUser($user->id)
+            ->where('decision_status', \App\Models\PlanItem::DECISION_PENDING)
+            ->whereDate('date', '<', $selected->toDateString())
+            ->whereNotNull('task_id')
+            ->whereNull('workout_day_id')
+            ->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $overdue = count(array_unique(array_merge($overdueTaskIds, $pastItemTaskIds)));
+
+        return response()->json([
+            'ok' => true, 'date' => $selected->toDateString(),
+            'pending' => $pending, 'done' => $done,
+            'overdue' => $overdue, 'scheduled' => $scheduled,
+        ])->header('Cache-Control', 'no-store');
     }
 
     /**

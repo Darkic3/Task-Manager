@@ -32,6 +32,7 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
         @empty
             <p id="tlxEmpty" class="tlx-empty">{{ __('Nothing planned yet.') }}</p>
         @endforelse
+        <p id="tlxRoutineNote" class="tlx-empty">{{ __('Timed routines stay read-only here.') }} <a href="#plRoutinesBody">{{ __('Do it in the routines section') }}</a></p>
     </div>
 
     @if(count($timeline['unzoned'] ?? []))

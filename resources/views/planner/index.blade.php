@@ -3030,6 +3030,12 @@ body:has(.pl-task-menu.is-open)::before {
         @endif
 
         {{-- MAIN WORK: Today's Tasks (primary) + Routines (habits) side by side --}}
+        @if(($view ?? null) === 'day' && empty($legacyGrid) && (($tlxScheduledTotal ?? 0) > 0))
+        <p id="tlxScheduledNote" style="font-size:12px;color:#64748b;margin:8px 2px;">
+            {{ __(':n scheduled tasks are in Today plan.', ['n' => app_num($tlxScheduledTotal)]) }}
+            <a href="#tlxHost" style="color:#047857;font-weight:800;">{{ __('View') }}</a>
+        </p>
+        @endif
         <div class="pl-duo pl-main-grid">
         {{-- Today's tasks first: the day's real workload --}}
         <div class="pl-section pl-section-primary">
@@ -3313,9 +3319,16 @@ body:has(.pl-task-menu.is-open)::before {
         {{-- Side rail: workout is secondary context, compact next to the day log --}}
         <div class="pl-side-stack">
             @if(isset($todayWorkoutDay))
+                @if(!empty($tlxHasWorkoutBlock))
+                    <details class="pl-section" id="plWorkoutCollapsed">
+                        <summary style="padding:10px 12px;font-size:12px;font-weight:800;color:#475569;cursor:pointer;">{{ __('Workout is in Today plan') }}</summary>
+                        <div style="padding:0 12px 12px;"><a href="#tlxHost" style="font-size:12px;font-weight:800;color:#047857;">{{ __('Open Today plan') }}</a></div>
+                    </details>
+                @else
                 <div class="pl-workout-mini-wrap">
                     @include('planner._workout-card')
                 </div>
+                @endif
             @endif
         </div>
         </div>{{-- /Lower grid --}}
@@ -6830,6 +6843,52 @@ body:has(.pl-task-menu.is-open)::before {
 @endpush
 @push('scripts')
 <script src="{{ asset('assets/js/tlx.js') }}" defer></script>
+@endpush
+@push('scripts')
+<script>
+/* P2: two-way sync without reload. tlx:changed → day-counts patch;
+   grid mutations → tlx refresh (debounced, no loops: counts never touch the grid). */
+(function () {
+    if (window.__plxSyncWired) return;
+    window.__plxSyncWired = true;
+    var dateEl = document.getElementById('tlxHost');
+    var date = dateEl ? dateEl.getAttribute('data-url').match(/(\d{4}-\d{2}-\d{2})/) : null;
+    var day = date ? date[1] : null;
+    function plNum(v) { try { return Number(v).toLocaleString(); } catch (_) { return String(v); } }
+    document.addEventListener('tlx:changed', function () {
+        if (!day) return;
+        var legacy = /[?&]legacy_grid=1/.test(location.search) ? '&legacy_grid=1' : '';
+        fetch('/planner/day-counts?date=' + encodeURIComponent(day) + legacy, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j || !j.ok) return;
+            var p = document.getElementById('plPendingCount');
+            var t = document.getElementById('plTodaySectionCount');
+            var d = document.querySelector('#plDoneSection #plDoneCount');
+            var o = document.getElementById('plOverdueCount');
+            var os = document.getElementById('plOverdueStat');
+            if (p) p.textContent = plNum(j.pending);
+            if (t) t.textContent = plNum(j.pending);
+            if (d) d.textContent = plNum(j.done);
+            if (o) o.textContent = plNum(j.overdue);
+            if (os) os.textContent = plNum(j.overdue);
+            if (window.plRefreshDayProgress) window.plRefreshDayProgress();
+            if (window.refreshNextUp) { try { window.refreshNextUp(); } catch (_) {} }
+        }).catch(function () {});
+    });
+    var tlxT = null;
+    function queueTlx() {
+        if (!window.TLX) return;
+        clearTimeout(tlxT);
+        tlxT = setTimeout(function () { window.TLX.refresh(); }, 600);
+    }
+    ['plPendingBody', 'plDoneBody', 'plOverdueBody'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el && window.MutationObserver) new MutationObserver(queueTlx).observe(el, { childList: true, subtree: true });
+    });
+})();
+</script>
 @endpush
 @endif
 

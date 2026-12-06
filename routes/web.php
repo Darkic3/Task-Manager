@@ -300,6 +300,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/planner/tasks/{task}/postpone', [PlannerController::class, 'postponeTask'])->name('planner.tasks.postpone');
     Route::post('/planner/tasks/{task}/schedule', [PlannerController::class, 'scheduleTask'])->name('planner.tasks.schedule');
     Route::get('/planner/backlog', [PlannerController::class, 'backlog'])->name('planner.backlog');
+    Route::get('/planner/day-counts', [PlannerController::class, 'dayCounts'])->name('planner.day-counts');
     Route::post('/planner/tasks/{task}/fail', [PlannerController::class, 'failTask'])->name('planner.tasks.fail');
     Route::post('/planner/tasks/{task}/unfail', [PlannerController::class, 'unfailTask'])->name('planner.tasks.unfail');
     Route::post('/planner/tasks/{task}/title', [PlannerController::class, 'renameTask'])->name('planner.tasks.title');
