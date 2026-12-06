@@ -437,6 +437,9 @@ class PlanItemController extends Controller
 
         $this->forgetGoalWeekCard($user, $data['week_start']);
 
+        // S1′: the structured write mirrors onto the task's execution day.
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
+
         $goalShares = null;
         if ($activeGoal = \App\Models\Goal::forUser($user->id)->active()->first()) {
             $goalShares = \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, \App\Models\WeeklyPlan::weekStartFor($data['date']));
@@ -523,6 +526,11 @@ class PlanItemController extends Controller
 
         $this->forgetGoalWeekCard($user, $data['week_start']);
 
+        // S1′: every structured write mirrors onto the task's execution day.
+        foreach ($created as $item) {
+            \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
+        }
+
         $goalShares = null;
         if ($activeGoal = \App\Models\Goal::forUser($user->id)->active()->first()) {
             $goalShares = \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, WeeklyPlan::weekStartFor($date));
@@ -545,6 +553,7 @@ class PlanItemController extends Controller
         $this->authorizeItem($item);
         abort_if($item->is_bundle, 422, __('Bundles are edited via the bundle editor.'));
         $data = $request->validated();
+        $oldTaskId = $item->task_id ? (int) $item->task_id : null;
 
         $date = Carbon::parse($data['date'])->toDateString();
         $period = $data['period'] ?? null;
@@ -609,6 +618,14 @@ class PlanItemController extends Controller
         });
 
         $item->refresh()->load(['task:id,title,project_id,status', 'task.project:id,name']);
+        // S1′: mirror onto the task; a changed-away task re-derives its day.
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
+        if ($oldTaskId && $oldTaskId !== (int) ($item->task_id ?? 0)) {
+            $oldTask = Task::where('id', $oldTaskId)->where('user_id', Auth::id())->first();
+            if ($oldTask) {
+                \App\Services\Plan\TaskSchedulingService::syncDueDateFromItems(Auth::user(), $oldTask);
+            }
+        }
         $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
         try {
             $this->forgetGoalWeekCard(Auth::user(), Carbon::parse($data['date']));
@@ -720,6 +737,8 @@ class PlanItemController extends Controller
         });
 
         $item->refresh();
+        // S1′: the item moved — the task's execution day follows it.
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
         $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
         try {
             $this->forgetGoalWeekCard(Auth::user(), Carbon::parse($date));
@@ -756,6 +775,8 @@ class PlanItemController extends Controller
 
         $this->rehome($item, $date, PlanMove::TYPE_CARRY, $data['reason'] ?? 'carry');
         $item->update(['decision_status' => PlanItem::DECISION_CARRIED]);
+        // S1′: carried item stays the task's execution day.
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
         $this->forgetGoalWeekCard(Auth::user(), $target);
         $this->forgetGoalWeekCard(Auth::user(), $date);
 
@@ -798,6 +819,8 @@ class PlanItemController extends Controller
         $this->rehome($item, $date, PlanMove::TYPE_MOVE, $data['reason'] ?? 'pull_forward', [
             'period' => $period, 'start_time' => $start, 'end_time' => $end, 'day_zone_id' => $zoneId,
         ]);
+        // S1′: pulled item becomes today's execution day.
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
         $this->forgetGoalWeekCard(Auth::user(), $oldWeek);
         $this->forgetGoalWeekCard(Auth::user(), $date);
 

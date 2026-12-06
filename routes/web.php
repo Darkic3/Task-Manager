@@ -450,6 +450,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     // MUST stay above /plans/{weekStart?} — the wildcard would swallow it
     // and return HTML (causes "Unexpected token '<'" JSON errors).
     Route::get('/plans/browse', [PlanItemController::class, 'browse'])->name('plans.browse');
+    Route::get('/plans/pool', [PlanWeekController::class, 'pool'])->name('plans.pool');
     Route::get('/plans/{weekStart?}', [PlanWeekController::class, 'index'])->name('plans.week.index');
     Route::get('/plans-tasks/search', [PlanItemController::class, 'searchTasks'])->name('plans.tasks.search');
     Route::get('/plans-projects/search', [PlanItemController::class, 'searchProjects'])->name('plans.projects.search');

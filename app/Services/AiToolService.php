@@ -3271,6 +3271,14 @@ class AiToolService
         ]);
         $task->reopenCompletedAncestors();
 
+        // S1′: a due_date at creation also plants the structured counterpart.
+        if (! empty($r['due_date'])) {
+            \App\Services\Plan\TaskSchedulingService::schedule(
+                $user, $task->fresh(), $r['due_date'], ['source' => 'ai.taskCreate']
+            );
+            $task->refresh();
+        }
+
         $msg = isset($r['parent_id'])
             ? __("Subtask ':title' created under ':parent'.", ['title' => $task->title, 'parent' => $r['parent_title']])
             : __("Task ':title' created.", ['title' => $task->title]);
@@ -3291,6 +3299,13 @@ class AiToolService
         $task->update($data);
         if (($data['status'] ?? null) && $data['status'] !== 'completed') {
             $task->reopenCompletedAncestors();
+        }
+        // S1′: due_date edits flow through the single scheduling point.
+        if (array_key_exists('due_date', $data) && $data['due_date']) {
+            \App\Services\Plan\TaskSchedulingService::schedule(
+                $user, $task->fresh(), $data['due_date'], ['source' => 'ai.taskUpdate']
+            );
+            $task->refresh();
         }
 
         return ['ok' => true, 'message' => __("Task ':title' updated.", ['title' => $task->title]), 'id' => $task->id];

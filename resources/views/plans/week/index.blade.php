@@ -389,6 +389,128 @@ footer { max-width: 100%; overflow-x: clip; }
 }
 .pw-history-row .mv { font-weight: 800; color: #0f172a; }
 .pw-history-row .rsn { color: #94a3b8; font-size: 11px; }
+
+/* ── U1 command bar ── */
+.pw-cmd { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:8px 10px; margin-bottom:12px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+.pw-cmd-nav { display:flex; align-items:center; gap:4px; }
+.pw-cmd-btn, .pw-cmd-today { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid #e2e8f0; background:#fff; border-radius:10px; color:#334155; font-size:12.5px; font-weight:700; cursor:pointer; text-decoration:none; padding:0 12px; }
+.pw-cmd-btn { width:44px; padding:0; font-size:15px; }
+.pw-cmd-today { font-variant-numeric:tabular-nums; }
+.pw-cmd-btn:hover, .pw-cmd-today:hover { border-color:#059669; color:#059669; }
+.pw-seg { display:flex; background:#f1f5f9; border-radius:12px; padding:3px; gap:2px; margin-inline-start:auto; }
+.pw-seg-btn { border:none; background:transparent; border-radius:9px; padding:8px 14px; font-size:12.5px; font-weight:800; color:#64748b; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px; min-height:44px; }
+.pw-seg-btn.active { background:#fff; color:#0f172a; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+.pw-cmd-side { display:flex; align-items:center; gap:6px; }
+.pw-cmd-lbl { font-size:12px; }
+.pw-cmd .pw-cmd-btn { width:auto; padding:0 12px; font-size:12.5px; }
+.pw-menu { position:relative; }
+.pw-menu > summary { list-style:none; cursor:pointer; }
+.pw-menu > summary::-webkit-details-marker { display:none; }
+.pw-menu-list { position:absolute; inset-inline-end:0; top:calc(100% + 6px); z-index:60; background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 16px 40px -12px rgba(15,23,42,.25); padding:6px; min-width:220px; display:flex; flex-direction:column; }
+.pw-menu-list a, .pw-menu-list button { display:flex; align-items:center; gap:9px; padding:10px 12px; border-radius:8px; font-size:13px; font-weight:700; color:#334155; text-decoration:none; background:none; border:none; cursor:pointer; text-align:start; min-height:44px; font-family:inherit; width:100%; }
+.pw-menu-list a:hover, .pw-menu-list button:hover { background:#ecfdf5; color:#047857; }
+.pw-mini-count { margin-inline-start:auto; background:#059669; color:#fff; border-radius:12px; font-size:11px; padding:1px 8px; font-variant-numeric:tabular-nums; }
+
+/* ── U1 review strip ── */
+.pw-review-strip { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.pw-review-chip { display:inline-flex; align-items:center; gap:7px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:7px 13px; font-size:12px; font-weight:700; color:#334155; }
+.pw-review-chip strong { font-size:14px; color:#0f172a; }
+.pw-review-chip.ok { border-color:#a7f3d0; background:#f0fdf4; }
+.pw-review-chip.warn { border-color:#fde68a; background:#fffbeb; }
+.pw-review-chip.leak { border-color:#e2e8f0; background:#f8fafc; }
+
+/* ── U1 collapsible goal ── */
+.pw-goal-wrap { margin-bottom:14px; }
+.pw-goal-toggle { display:flex; align-items:center; gap:8px; width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:10px 14px; font-size:13px; font-weight:800; color:#0f172a; cursor:pointer; min-height:44px; }
+.pw-goal-toggle .pw-goal-chev { margin-inline-start:auto; transition:transform .15s; color:#94a3b8; }
+.pw-goal-toggle[aria-expanded="false"] .pw-goal-chev { transform:rotate(-90deg); }
+#pwGoalBody[hidden] { display:none; }
+.pw-goal-wrap .tl-ctx { margin-bottom:0; }
+
+/* ── U1 capacity bar + rest marker ── */
+.pw-cap { display:flex; align-items:center; gap:8px; padding:6px 12px 0; }
+.pw-cap-bar { flex:1; height:6px; background:#eef2f7; border-radius:4px; overflow:hidden; }
+.pw-cap-bar > span { display:block; height:100%; background:linear-gradient(90deg,#059669,#34d399); border-radius:4px; }
+.pw-day.is-overcap .pw-cap-bar > span { background:linear-gradient(90deg,#d97706,#fbbf24); }
+.pw-cap-lbl { font-size:10.5px; font-weight:800; color:#64748b; white-space:nowrap; }
+.pw-cap-over { padding:2px 12px 0; font-size:10.5px; font-weight:800; color:#92400e; }
+.pw-day.is-rest .pw-day-name { color:#92400e; }
+.pw-rest-dot { font-size:12px; flex-shrink:0; }
+.pw-unplanned-lbl { color:#94a3b8 !important; }
+.pw-unplanned-list { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
+.pw-unplanned-row { display:flex; align-items:center; gap:8px; background:transparent; border:1.5px dashed #cbd5e1; border-radius:9px; padding:7px 10px; font-size:12px; color:#64748b; opacity:.85; min-height:44px; }
+.pw-unplanned-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-unplanned-mins { flex-shrink:0; font-weight:800; }
+
+/* ── U1 compact cards ── */
+.pw-item-title { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pw-item-meta { display:flex; flex-wrap:nowrap; gap:4px; overflow:hidden; max-height:22px; }
+.pw-item-meta .pw-chip { flex-shrink:0; }
+.pw-item-meta .pw-chip[data-share-week], .pw-item-meta .pw-chip[data-share-total] { display:none; }
+.pw-item:hover .pw-item-meta .pw-chip[data-share-week], .pw-item:focus-within .pw-item-meta .pw-chip[data-share-week],
+.pw-item:hover .pw-item-meta .pw-chip[data-share-total], .pw-item:focus-within .pw-item-meta .pw-chip[data-share-total] { display:inline-flex; }
+.pw-item-meta .pw-chip { max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-item-actions { flex-direction:row; align-items:center; gap:4px; }
+.pw-primary-act.is-done { border-color:#059669; color:#059669; pointer-events:none; }
+.pw-item-menu { position:relative; flex-shrink:0; }
+.pw-item-menu > summary { list-style:none; cursor:pointer; }
+.pw-item-menu > summary::-webkit-details-marker { display:none; }
+.pw-item-menu-list { position:absolute; inset-inline-end:0; top:calc(100% + 6px); z-index:70; background:#fff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 16px 40px -12px rgba(15,23,42,.25); padding:6px; min-width:170px; display:flex; flex-direction:column; }
+.pw-item-menu-list button { display:flex; align-items:center; gap:9px; width:100%; border:none; background:transparent; border-radius:8px; padding:10px; font-size:12.5px; font-weight:700; color:#334155; cursor:pointer; text-align:start; min-height:44px; font-family:inherit; }
+.pw-item-menu-list button:hover { background:#ecfdf5; color:#047857; }
+.pw-item-menu-list button.danger:hover { background:#fef2f2; color:#dc2626; }
+.pw-quickadd-input { font-size:14px; }
+.pw-board[data-mode="review"] .pw-quickadd,
+.pw-board[data-mode="review"] .pw-day-foot .pw-add-btn[data-add],
+.pw-board[data-mode="review"] ~ #pwFab { display:none !important; }
+/* compact card: one-line title + one-line meta; share chips on hover/focus only */
+.pw-item-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-item-meta { flex-wrap:nowrap; overflow:hidden; max-height:24px; }
+.pw-item-meta .pw-chip { flex-shrink:0; }
+.pw-skel { border:1px dashed #cbd5e1; border-radius:9px; padding:10px; font-size:12px; color:#94a3b8; text-align:center; animation:pwPulse 1.2s ease infinite; }
+@keyframes pwPulse { 50% { opacity:.55; } }
+
+/* ── U1 pool drawer + FAB ── */
+.pw-fab { display:none; position:fixed; inset-inline-end:16px; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:60; width:56px; height:56px; border-radius:50%; border:none; cursor:pointer; background:linear-gradient(135deg,#059669,#0d9488); color:#fff; font-size:22px; box-shadow:0 8px 24px rgba(5,150,105,.4); align-items:center; justify-content:center; }
+.pw-fab:hover { filter:brightness(1.07); }
+.pw-pool-backdrop[hidden] { display:none; }
+.pw-pool-backdrop { position:fixed; inset:0; z-index:90; background:rgba(15,23,42,.45); }
+.pw-pool { position:absolute; inset-block:0; inset-inline-end:0; width:min(420px,94vw); background:#fff; display:flex; flex-direction:column; box-shadow:-12px 0 40px rgba(15,23,42,.2); animation:pwPoolIn .2s ease; }
+@keyframes pwPoolIn { from { transform:translateX(24px); opacity:.5; } to { transform:none; opacity:1; } }
+.pw-pool-head { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid #eef0f3; }
+.pw-pool-tabs { display:flex; gap:4px; padding:10px 14px 0; }
+.pw-pool-tab { flex:1; border:1px solid transparent; background:transparent; border-radius:9px; padding:9px 6px; font-size:12px; font-weight:800; color:#64748b; cursor:pointer; min-height:44px; }
+.pw-pool-tab.active { background:#ecfdf5; color:#065f46; border-color:#a7f3d0; }
+.pw-pool-tools { display:flex; gap:6px; padding:10px 14px; }
+.pw-pool-list { flex:1; overflow-y:auto; padding:0 14px 10px; display:flex; flex-direction:column; gap:6px; }
+.pw-pool-row { display:flex; align-items:center; gap:8px; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; background:#fff; cursor:grab; min-height:52px; }
+.pw-pool-row:active { cursor:grabbing; }
+.pw-pool-row .t { flex:1; min-width:0; font-size:12.5px; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-pool-row .m { font-size:10.5px; color:#94a3b8; flex-shrink:0; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pw-pool-chips { display:flex; gap:4px; flex-wrap:wrap; padding:0 14px 8px; }
+.pw-pool-chip { border:1px solid #e2e8f0; background:#f8fafc; color:#334155; border-radius:999px; padding:6px 12px; font-size:11.5px; font-weight:700; cursor:pointer; min-height:36px; font-family:inherit; }
+.pw-pool-chip.picked { background:#059669; border-color:#059669; color:#fff; }
+.pw-pool-days { display:flex; gap:4px; flex-wrap:wrap; padding:8px 14px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid #eef0f3; }
+.pw-pool-days button { flex:1 1 30%; border:1px solid #e2e8f0; background:#fff; border-radius:9px; padding:8px 4px; font-size:11.5px; font-weight:800; color:#334155; cursor:pointer; min-height:44px; }
+.pw-pool-days button:hover { border-color:#059669; color:#059669; }
+
+/* ── U1 mobile: tabs + single column + bottom sheet, no h-scroll ── */
+.pw-mtabs { display:none; }
+@media (max-width: 720px) {
+    .pw-cmd { position:sticky; top:0; z-index:40; border-radius:12px; }
+    .pw-cmd-lbl { display:none; }
+    .pw-jump { display:none; }
+    .pw-mtabs { display:flex; gap:6px; overflow-x:auto; margin-bottom:10px; padding-bottom:2px; position:sticky; top:76px; z-index:39; background:#f8fafc; padding-top:4px; }
+    .pw-mtabs button { flex:1 0 auto; border:1px solid #e2e8f0; background:#fff; border-radius:10px; padding:9px 10px; font-size:12px; font-weight:800; color:#64748b; cursor:pointer; min-height:44px; min-width:48px; }
+    .pw-mtabs button.active { background:linear-gradient(135deg,#059669,#0d9488); border-color:#059669; color:#fff; }
+    .pw-board { display:block; overflow:visible; }
+    .pw-board .pw-day { display:none; }
+    .pw-board .pw-day.m-active { display:flex; }
+    .pw-fab { display:inline-flex; }
+    .pw-pool { inset-inline:0; inset-block:auto 0; top:auto; bottom:0; width:100%; max-height:88dvh; border-radius:20px 20px 0 0; animation:pwSheetUp .2s ease; }
+    @keyframes pwSheetUp { from { transform:translateY(24px); opacity:.6; } to { transform:none; opacity:1; } }
+    .pw-item-actions { flex-direction:row; }
+}
 </style>
 @endpush
 
@@ -434,7 +556,50 @@ footer { max-width: 100%; overflow-x: clip; }
         </div>
     </div>
 
+    {{-- U1 command bar: week nav + mode switch + overflow menu --}}
+    <div class="pw-cmd" role="toolbar" aria-label="{{ __('Weekly planning') }}">
+        <div class="pw-cmd-nav">
+            <a class="pw-cmd-btn" href="{{ route('plans.week.index', array_merge(['weekStart' => $prevWeek->toDateString()], ($mode ?? 'planning') === 'review' ? ['mode' => 'review'] : [])) }}" aria-label="{{ __('Prev week') }}"><i class="bi bi-chevron-left"></i></a>
+            <a class="pw-cmd-today" href="{{ route('plans.week.index', ($mode ?? 'planning') === 'review' ? ['mode' => 'review'] : []) }}">{{ __('Current week') }}</a>
+            <a class="pw-cmd-btn" href="{{ route('plans.week.index', array_merge(['weekStart' => $nextWeek->toDateString()], ($mode ?? 'planning') === 'review' ? ['mode' => 'review'] : [])) }}" aria-label="{{ __('Next week') }}"><i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div class="pw-seg" role="tablist" aria-label="{{ __('View mode') }}">
+            <a href="{{ route('plans.week.index', ['weekStart' => $week->toDateString()]) }}" role="tab" aria-selected="{{ ($mode ?? 'planning') !== 'review' ? 'true' : 'false' }}" class="pw-seg-btn {{ ($mode ?? 'planning') !== 'review' ? 'active' : '' }}"><i class="bi bi-calendar-plus"></i> {{ __('Planning') }}</a>
+            <a href="{{ route('plans.week.index', ['weekStart' => $week->toDateString(), 'mode' => 'review']) }}" role="tab" aria-selected="{{ ($mode ?? 'planning') === 'review' ? 'true' : 'false' }}" class="pw-seg-btn {{ ($mode ?? 'planning') === 'review' ? 'active' : '' }}"><i class="bi bi-check2-circle"></i> {{ __('Review') }}</a>
+        </div>
+        <div class="pw-cmd-side">
+            <button type="button" class="pw-cmd-btn" id="pwPoolBtn" aria-haspopup="dialog"><i class="bi bi-inboxes"></i> <span class="pw-cmd-lbl">{{ __('Unscheduled') }}</span></button>
+            <details class="pw-menu">
+                <summary class="pw-cmd-btn" aria-label="{{ __('More') }}"><i class="bi bi-three-dots"></i></summary>
+                <div class="pw-menu-list">
+                    <a href="{{ route('plans.zones.index', ['date' => $week->toDateString()]) }}"><i class="bi bi-clock"></i> {{ __('Day zones') }}</a>
+                    <a href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString()]) }}"><i class="bi bi-bullseye"></i> {{ __('Weekly Expectations') }}</a>
+                    <a href="{{ route('plans.day.index') }}"><i class="bi bi-sun"></i> {{ __('Daily Execution') }}</a>
+                    <a href="{{ route('plans.needs.index') }}"><i class="bi bi-exclamation-circle"></i> {{ __('Needs Attention') }}
+                        @if($pendingPastCount > 0)<span class="pw-mini-count">{{ app_num($pendingPastCount) }}</span>@endif
+                    </a>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    @if(($mode ?? 'planning') === 'review')
+        <div class="pw-review-strip" role="status">
+            <span class="pw-review-chip"><i class="bi bi-list-check"></i> {{ __('Planned') }} <strong class="pl-tnum">{{ app_num($weekSummary['planned'] ?? 0) }}</strong> {{ __('min') }}</span>
+            <span class="pw-review-chip ok"><i class="bi bi-check2-circle"></i> {{ __('Done') }} <strong class="pl-tnum">{{ app_num($weekSummary['done'] ?? 0) }}</strong> {{ __('min') }}</span>
+            <span class="pw-review-chip warn"><i class="bi bi-plus-circle-dotted"></i> {{ __('Unplanned') }} <strong class="pl-tnum">{{ app_num($weekSummary['unplanned'] ?? 0) }}</strong> {{ __('min') }}</span>
+            <span class="pw-review-chip leak"><i class="bi bi-droplet"></i> {{ __('Leaks') }} <strong class="pl-tnum">{{ app_num($weekSummary['leak'] ?? 0) }}</strong> {{ __('min') }}</span>
+        </div>
+    @endif
+
+    <div class="pw-goal-wrap" data-goal-wrap>
+        <button type="button" class="pw-goal-toggle" id="pwGoalToggle" aria-expanded="true" aria-controls="pwGoalBody">
+            <i class="bi bi-bullseye"></i> {{ __('Weekly goal') }} <i class="bi bi-chevron-down pw-goal-chev" aria-hidden="true"></i>
+        </button>
+        <div id="pwGoalBody">
     @include('plans._goal_card', ['goalCard' => $goalCard ?? null])
+        </div>
+    </div>
 
     @if(!$plan)
         <div class="pe-empty">
@@ -478,56 +643,51 @@ footer { max-width: 100%; overflow-x: clip; }
                 </a>
             @endforeach
         </nav>
-        <div class="pw-board" id="pwBoard">
+        <div class="pw-board" id="pwBoard" data-mode="{{ $mode ?? 'planning' }}">
             @foreach($days as $day)
-                <section class="pw-day{{ $day['isToday'] ? ' is-today' : '' }}" data-day="{{ $day['date']->toDateString() }}" id="pw-day-{{ $day['date']->toDateString() }}">
-                    <div class="pw-day-head">
-                        <div>
-                            <div class="pw-day-name">{{ app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('%A') : $day['date']->format('l') }}</div>
-                            <div class="pw-day-date">{{ app()->getLocale() === 'fa' ? app_date($day['date']) : $day['date']->format('M j') }}</div>
-                        </div>
-                        <span class="pw-day-count" data-day-count>{{ app_num($day['items']->count()) }}</span>
-                        @if($day['isToday'])<span class="pw-today-dot">{{ __('Today') }}</span>@endif
-                        <a class="pw-mini-btn" href="{{ route('plans.day.index', ['date' => $day['date']->toDateString()]) }}" style="margin-inline-start:auto;">{{ __('Day details') }}</a>
-                        <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
-                    </div>
-                    <div class="pw-day-body">
-                        {{-- Fixed group order: every period band always renders in
-                             config position (empty ones stay as drop targets),
-                             so assigning an item never moves a section. --}}
-                        @foreach($periodOrder as $pkey)
-                            @php
-                                $pmeta = $pkey === '__none' ? $periodMeta['__none'] : ($periodMeta[$pkey] ?? $periodMeta['__none']);
-                                $pitems = $day['items']->filter(fn ($i) => ($i->period ?? '__none') === $pkey)->sortBy(fn ($i) => $i->start_time ? substr((string) $i->start_time, 0, 5) : '99:99')->values();
-                            @endphp
-                            <div>
-                                <p class="pw-group-lbl" style="color:{{ $pmeta['color'] }};">
-                                    <i class="bi {{ $pmeta['icon'] }}"></i> {{ $pmeta['label'] }}
-                                </p>
-                                <div class="pw-drop" data-date="{{ $day['date']->toDateString() }}" data-period="{{ $pkey === '__none' ? '' : $pkey }}">
-                                    @foreach($pitems as $item)
-                                        @include('plans.week._item', ['item' => $item])
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="pw-day-foot">
-                        <button type="button" class="pw-add-btn" data-add="task" data-date="{{ $day['date']->toDateString() }}">
-                            <i class="bi bi-check2-square"></i> {{ __('Task') }}
-                        </button>
-                        <button type="button" class="pw-add-btn" data-add="personal" data-date="{{ $day['date']->toDateString() }}">
-                            <i class="bi bi-plus-lg"></i> {{ __('Personal') }}
-                        </button>
-                    </div>
-                </section>
+                @include('plans.week._day', ['day' => $day, 'mode' => $mode ?? 'planning'])
             @endforeach
         </div>
     @endif
 
+    {{-- U1 mobile day tabs (progressive enhancement over the jump strip) --}}
+    <div class="pw-mtabs" role="tablist" aria-label="{{ __('Days') }}">
+        @foreach($days as $day)
+            <button type="button" role="tab" data-mtab="{{ $day['date']->toDateString() }}" aria-selected="{{ $day['isToday'] ? 'true' : 'false' }}" class="{{ $day['isToday'] ? 'active' : '' }}">{{ app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($day['date'])->format('%A') : $day['date']->format('D') }}</button>
+        @endforeach
+    </div>
+
 </div>
 
 <div id="pwToast" hidden style="position:fixed;bottom:18px;inset-inline:0;margin:0 auto;width:max-content;max-width:90vw;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;padding:10px 16px;border-radius:10px;z-index:120;box-shadow:0 8px 24px rgba(2,6,23,.25);" role="status"></div>
+
+{{-- U1 unscheduled pool drawer --}}
+<div class="pw-pool-backdrop" id="pwPoolBackdrop" hidden>
+    <div class="pw-pool" role="dialog" aria-modal="true" aria-labelledby="pwPoolTitle">
+        <div class="pw-pool-head">
+            <span id="pwPoolTitle" style="font-weight:800;font-size:14px;">{{ __('Unscheduled') }}</span>
+            <button type="button" class="pw-mini-btn" data-pool-close aria-label="{{ __('Close') }}"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="pw-pool-tabs" role="tablist" aria-label="{{ __('Pool') }}">
+            <button type="button" class="pw-pool-tab active" data-pool-tab="goal" role="tab" aria-selected="true">{{ __('Goal tasks') }}</button>
+            <button type="button" class="pw-pool-tab" data-pool-tab="overdue" role="tab" aria-selected="false">{{ __('Overdue / backlog') }}</button>
+            <button type="button" class="pw-pool-tab" data-pool-tab="bundles" role="tab" aria-selected="false">{{ __('Unfinished bundles') }}</button>
+        </div>
+        <div class="pw-pool-tools">
+            <input type="search" id="pwPoolSearch" class="cu-input" placeholder="{{ __('Search…') }}" aria-label="{{ __('Search pool') }}" style="flex:1;min-width:0;">
+            <select id="pwPoolProject" class="cu-input" aria-label="{{ __('Project') }}" style="flex:0 1 130px;min-width:0;">
+                <option value="">{{ __('All projects') }}</option>
+                <option value="0">{{ __('No project') }}</option>
+            </select>
+            <button type="button" class="pw-add-btn" id="pwPoolBundle" style="flex:0 0 auto;" disabled><i class="bi bi-collection"></i> {{ __('Bundle') }} (<span id="pwPoolCount">0</span>)</button>
+        </div>
+        <div class="pw-pool-list" id="pwPoolList" role="list"></div>
+        <p class="cu-hint" id="pwPoolHint" style="margin:8px 2px 0;">{{ __('Drag a row onto a day, or tap a day to place it.') }}</p>
+        <div class="pw-pool-days" id="pwPoolDays" role="group" aria-label="{{ __('Pick a day') }}"></div>
+    </div>
+</div>
+
+<button type="button" class="pw-fab" id="pwFab" aria-label="{{ __('Unscheduled') }}"><i class="bi bi-inboxes"></i></button>
 
 {{-- ── Add / edit modal ── --}}
 <div class="pw-modal-backdrop" id="pwModal" hidden>
@@ -865,49 +1025,61 @@ document.addEventListener('DOMContentLoaded', function () {
         board.querySelectorAll('.pw-drop.drag-over').forEach(function (el) { el.classList.remove('drag-over'); });
     });
 
-    board.querySelectorAll('.pw-drop').forEach(function (zone) {
-        zone.addEventListener('dragover', function (e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            zone.classList.add('drag-over');
-        });
-        zone.addEventListener('dragleave', function () { zone.classList.remove('drag-over'); });
-        zone.addEventListener('drop', function (e) {
-            e.preventDefault();
-            zone.classList.remove('drag-over');
-            if (!dragged) return;
-            var card = dragged;
-            var itemId = card.dataset.id;
-            var fromDate = card.dataset.date;
-            var fromPeriod = card.dataset.period || '';
-            var toDate = zone.dataset.date;
-            var toPeriod = zone.dataset.period || '';
+    /* U1: delegated so server-replaced columns keep working. */
+    board.addEventListener('dragover', function (e) {
+        var zone = e.target.closest ? e.target.closest('.pw-drop') : null;
+        if (!zone || !board.contains(zone)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        zone.classList.add('drag-over');
+    });
+    board.addEventListener('dragleave', function (e) {
+        var zone = e.target.closest ? e.target.closest('.pw-drop') : null;
+        if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove('drag-over');
+    });
+    board.addEventListener('drop', function (e) {
+        var zone = e.target.closest ? e.target.closest('.pw-drop') : null;
+        if (!zone || !board.contains(zone)) return;
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        /* Pool drop: {kind:'task'|'item'|'bundle', id} from the unscheduled drawer. */
+        var poolRaw = null;
+        try { poolRaw = e.dataTransfer.getData('application/x-pw-pool'); } catch (_) {}
+        if (poolRaw) {
+            pwPoolDrop(JSON.parse(poolRaw), zone.dataset.date, zone.dataset.period || null);
+            return;
+        }
+        if (!dragged) return;
+        var card = dragged;
+        var itemId = card.dataset.id;
+        var fromDate = card.dataset.date;
+        var fromPeriod = card.dataset.period || '';
+        var toDate = zone.dataset.date;
+        var toPeriod = zone.dataset.period || '';
 
-            if (fromDate === toDate && fromPeriod === toPeriod) {
-                // Same group → persist new order.
-                persistOrder(zone);
-                return;
+        if (fromDate === toDate && fromPeriod === toPeriod) {
+            // Same group → persist new order.
+            persistOrder(zone);
+            return;
+        }
+        post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', itemId), {
+            date: toDate,
+            period: toPeriod === '' ? null : toPeriod,
+        }).then(function (res) {
+            if (!res.body.ok) { pwToast(failMsg); return; }
+            if (res.body.cross_week || toPeriod !== fromPeriod) {
+                // Period change may auto-fit the clock/zone: refresh for
+                // fresh values, then offer setting an exact time.
+                try { localStorage.setItem('pw-settime', itemId); } catch (_) {}
             }
-            post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', itemId), {
-                date: toDate,
-                period: toPeriod === '' ? null : toPeriod,
-            }).then(function (res) {
-                if (!res.body.ok) { alert(failMsg); return; }
-                if (res.body.cross_week || toPeriod !== fromPeriod) {
-                    // Period change may auto-fit the clock/zone: reload for
-                    // fresh values, then offer setting an exact time.
-                    try { localStorage.setItem('pw-settime', itemId); } catch (_) {}
-                    window.location.reload();
-                    return;
-                }
-                zone.appendChild(card);
-                card.dataset.date = toDate;
-                card.dataset.period = toPeriod;
-                refreshCounts();
-                persistOrder(zone);
+            refreshDayColumn(fromDate);
+            if (toDate !== fromDate) refreshDayColumn(toDate);
+            refreshGoalCard();
+            persistOrder(zone, true);
+            if (fromDate !== toDate) {
                 var oldZone = board.querySelector('.pw-drop[data-date="' + fromDate + '"][data-period="' + fromPeriod + '"]');
                 if (oldZone) persistOrder(oldZone, true);
-            });
+            }
         });
     });
 
@@ -918,7 +1090,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
         if (!ids.length) return;
         post(@json(route('plans.items.reorder')), { items: ids }).then(function (res) {
-            if (!res.body.ok && !silent) alert(failMsg);
+            if (!res.body.ok && !silent) pwToast(failMsg);
         });
     }
 
@@ -1762,21 +1934,9 @@ document.addEventListener('DOMContentLoaded', function () {
             bulkReq.then(function (res) {
                 setPwSaving(false);
                 if (!res.body.ok) { showPwError(failMsg); return; }
-                try {
-                    if (res.body.html) {
-                        var day = (res.body.items && res.body.items[0] ? res.body.items[0].date : null)
-                            || (res.body.item ? res.body.item.date : payload.date);
-                        var period = (res.body.items && res.body.items[0] ? (res.body.items[0].period || '') : null);
-                        if (period === null || period === undefined) period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
-                        var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
-                        if (zone) {
-                            zone.insertAdjacentHTML('beforeend', res.body.html);
-                            refreshCounts();
-                        } else {
-                            showPwError(failMsg); return;
-                        }
-                    }
-                } catch (e) { showPwError(failMsg); return; }
+                var day = (res.body.items && res.body.items[0] ? res.body.items[0].date : null)
+                    || (res.body.item ? res.body.item.date : payload.date);
+                refreshDayColumn(day);
                 closeModals();
                 resetForm();
                 refreshGoalCard();
@@ -1795,7 +1955,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         var req;
+        var editingOldDate = null;
         if (editingId) {
+            var editingCard = board.querySelector('[data-item="' + editingId + '"]');
+            editingOldDate = editingCard ? editingCard.dataset.date : null;
             req = put(@json(route('plans.items.update', ['item' => '__ID__'])).replace('__ID__', editingId), payload);
         } else {
             payload.week_start = weekStart;
@@ -1805,26 +1968,10 @@ document.addEventListener('DOMContentLoaded', function () {
         req.then(function (res) {
             setPwSaving(false);
             if (!res.body.ok) { showPwError(failMsg); return; }
-            // Same-card fragment replace, no full reload.
-            try {
-                if (res.body.html) {
-                    var tmp = document.createElement('div');
-                    tmp.innerHTML = res.body.html;
-                    var fresh = tmp.firstElementChild;
-                    if (editingId && fresh) {
-                        var old = board.querySelector('[data-item="' + editingId + '"]');
-                        if (old) old.replaceWith(fresh);
-                    } else if (fresh) {
-                        var day = res.body.item ? res.body.item.date : payload.date;
-                        var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
-                        var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
-                        if (zone) {
-                            zone.insertAdjacentHTML('beforeend', res.body.html);
-                            refreshCounts();
-                        }
-                    }
-                }
-            } catch (e) { showPwError(failMsg); return; }
+            // Server re-renders the whole column (counts, capacity, rows).
+            var newDay = (res.body.item && res.body.item.date) ? res.body.item.date : payload.date;
+            refreshDayColumn(newDay);
+            if (editingOldDate && editingOldDate !== newDay) refreshDayColumn(editingOldDate);
             closeModals();
             resetForm();
             refreshGoalCard();
@@ -1859,12 +2006,11 @@ document.addEventListener('DOMContentLoaded', function () {
             (async function () {
                 var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Mark this workout as not done for this day?')), { isDelete: true }) : confirm(@json(__('Mark this workout as not done for this day?')));
                 if (!ok) return;
+                var dayKey = card ? card.dataset.date : null;
                 del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
                     if (!res.body.ok) { pwToast(failMsg); return; }
-                    var meta = card.querySelector('.pw-item-meta');
-                    if (meta) meta.insertAdjacentHTML('beforeend', '<span class="pw-chip" style="background:#f1f5f9;color:#64748b;">' + @json(__('Skipped')) + '</span>');
-                    var skipBtn = card.querySelector('[data-action="workout-skip"]');
-                    if (skipBtn) skipBtn.remove();
+                    if (dayKey) refreshDayColumn(dayKey);
+                    refreshGoalCard();
                     pwToast(@json(__('Done.')));
                 });
             })();
@@ -1875,10 +2021,11 @@ document.addEventListener('DOMContentLoaded', function () {
             (async function () {
                 var ok = (typeof confirmSwal === 'function') ? await confirmSwal(@json(__('Remove this allocation? The task itself stays untouched.')), { isDelete: true }) : confirm(@json(__('Remove this allocation? The task itself stays untouched.')));
                 if (!ok) return;
+                var dayKey = card ? card.dataset.date : null;
                 del(@json(route('plans.items.destroy', ['item' => '__ID__'])).replace('__ID__', id)).then(function (res) {
                     if (!res.body.ok) { pwToast(failMsg); return; }
-                    card.remove();
-                    refreshCounts();
+                    if (dayKey) refreshDayColumn(dayKey);
+                    refreshGoalCard();
                     pwToast(@json(__('Removed.')));
                 });
             })();
@@ -2327,21 +2474,14 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.disabled = false;
             btn.textContent = editingBundleId ? @json(__('Save')) : @json(__('Add to plan'));
             if (!res.body.ok) { showPwError(res.body.message || failMsg); return; }
-            try {
-                var day = res.body.item ? res.body.item.date : payload.date;
-                var period = res.body.item ? (res.body.item.period || '') : (payload.period || '');
-                var zone = document.querySelector('.pw-drop[data-date="' + day + '"][data-period="' + period + '"]');
-                if (editingBundleId && res.body.html) {
-                    var tmp = document.createElement('div');
-                    tmp.innerHTML = res.body.html;
-                    var fresh = tmp.firstElementChild;
-                    var old = board.querySelector('[data-item="' + editingBundleId + '"]');
-                    if (old && fresh) old.replaceWith(fresh);
-                } else if (zone && res.body.html) {
-                    zone.insertAdjacentHTML('beforeend', res.body.html);
-                    refreshCounts();
-                }
-            } catch (e) { showPwError(failMsg); return; }
+            var day = res.body.item ? res.body.item.date : payload.date;
+            var oldBundleDate = null;
+            if (editingBundleId) {
+                var oldBundle = board.querySelector('[data-item="' + editingBundleId + '"]');
+                oldBundleDate = oldBundle ? oldBundle.dataset.date : null;
+            }
+            refreshDayColumn(day);
+            if (oldBundleDate && oldBundleDate !== day) refreshDayColumn(oldBundleDate);
             closeModals();
             resetForm();
             bundleMembers = [];
@@ -2374,6 +2514,450 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function () { showPwError(failMsg); });
     }
+
+    /* ══ U1: no-reload column refresh (same _day partial as the board) ══ */
+    var pwMode = (board.dataset && board.dataset.mode) || 'planning';
+    var pwWeekStart = @json($week->toDateString());
+    var pwWeekDays = @json(collect($days)->map(fn ($d) => ['date' => $d['date']->toDateString(), 'label' => app()->getLocale() === 'fa' ? \Morilog\Jalali\Jalalian::fromCarbon($d['date'])->format('j D') : $d['date']->format('D j')])->values()->all());
+    function refreshDayColumn(dateKey) {
+        var url = @json(route('plans.week.index')) + '?partial=day&weekStart=' + encodeURIComponent(pwWeekStart) + '&date=' + encodeURIComponent(dateKey) + '&mode=' + encodeURIComponent(pwMode);
+        return fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (!j || !j.ok || !j.html) throw new Error('bad partial');
+                var sec = board.querySelector('[data-day="' + dateKey + '"]');
+                if (!sec) throw new Error('no column');
+                var tmp = document.createElement('div');
+                tmp.innerHTML = j.html.trim();
+                var fresh = tmp.firstElementChild;
+                if (!fresh) throw new Error('empty partial');
+                sec.replaceWith(fresh);
+                pwSyncMobileActive(false);
+                return j;
+            })
+            .catch(function () { pwToast(failMsg); });
+    }
+
+    /* ══ U1: collapsible goal card (persisted) ══ */
+    (function pwGoalCollapse() {
+        var btn = document.getElementById('pwGoalToggle');
+        var body = document.getElementById('pwGoalBody');
+        if (!btn || !body) return;
+        var stored = null;
+        try { stored = localStorage.getItem('pw.goal.collapsed'); } catch (e) {}
+        if (stored === '1') {
+            body.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+        }
+        btn.addEventListener('click', function () {
+            var collapsed = !body.hidden;
+            body.hidden = collapsed;
+            btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            try { localStorage.setItem('pw.goal.collapsed', collapsed ? '1' : '0'); } catch (e) {}
+        });
+    })();
+
+    /* ══ U1: one open ⋯ menu at a time + Esc ══ */
+    document.addEventListener('toggle', function (e) {
+        var d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.classList.contains('pw-item-menu')) return;
+        if (d.open) {
+            document.querySelectorAll('details.pw-item-menu[open]').forEach(function (o) { if (o !== d) o.removeAttribute('open'); });
+        }
+    }, true);
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('details.pw-item-menu')) return;
+        document.querySelectorAll('details.pw-item-menu[open]').forEach(function (o) { o.removeAttribute('open'); });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('details.pw-item-menu[open]').forEach(function (o) { o.removeAttribute('open'); });
+        var pb = document.getElementById('pwPoolBackdrop');
+        if (pb && !pb.hidden) closePool();
+    });
+
+    /* ══ U1: mobile day tabs ══ */
+    function pwSetActiveDay(dateKey, scroll) {
+        board.querySelectorAll('.pw-day').forEach(function (s) {
+            s.classList.toggle('m-active', s.dataset.day === dateKey);
+        });
+        document.querySelectorAll('[data-mtab]').forEach(function (b) {
+            var on = b.dataset.mtab === dateKey;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        if (scroll) {
+            var sec = board.querySelector('[data-day="' + dateKey + '"]');
+            if (sec && sec.scrollIntoView) { try { sec.scrollIntoView({ block: 'start' }); } catch (_) {} }
+        }
+    }
+    function pwSyncMobileActive(scroll) {
+        var mql = window.matchMedia ? window.matchMedia('(max-width: 720px)') : null;
+        if (mql && !mql.matches) return;
+        var active = board.querySelector('.pw-day.m-active');
+        pwSetActiveDay(active ? active.dataset.day : (board.querySelector('.pw-day.is-today') || board.querySelector('.pw-day') || {}).dataset.day, scroll);
+    }
+    document.querySelectorAll('[data-mtab]').forEach(function (b) {
+        b.addEventListener('click', function () { pwSetActiveDay(b.dataset.mtab, true); });
+    });
+    pwSyncMobileActive(false);
+
+    /* ══ U1: quick-add per column (search → optional estimate → save) ══ */
+    document.querySelectorAll('form.pw-quickadd').forEach(function (form) {
+        var input = form.querySelector('.pw-quickadd-input');
+        var taskInput = form.querySelector('input[name="task_id"]');
+        var results = form.parentElement.querySelector('.pw-quickadd-results');
+        var estMinutes = null;
+        var searchT = null;
+        function clearPick() { taskInput.value = ''; estMinutes = null; }
+        input.addEventListener('input', function () {
+            if (input.value.trim() !== (input.dataset.picked || '')) clearPick();
+            clearTimeout(searchT);
+            var q = input.value.trim();
+            if (q.length < 2) { results.hidden = true; results.innerHTML = ''; return; }
+            searchT = setTimeout(function () {
+                fetch(searchUrl + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json(); }).then(function (j) {
+                        var list = (j.tasks || []).slice(0, 6);
+                        results.innerHTML = '';
+                        if (!list.length) { results.hidden = true; return; }
+                        list.forEach(function (t) {
+                            var b = document.createElement('button');
+                            b.type = 'button';
+                            b.className = 'pw-search-item';
+                            b.style.cssText = 'display:flex;width:100%;text-align:start;';
+                            b.innerHTML = '<span class="t"></span><span class="p"></span>';
+                            b.querySelector('.t').textContent = t.title;
+                            b.querySelector('.p').textContent = t.project || t.project_path || '';
+                            b.addEventListener('mousedown', function (ev) {
+                                ev.preventDefault();
+                                taskInput.value = t.id;
+                                input.value = t.title;
+                                input.dataset.picked = t.title;
+                                results.hidden = true; results.innerHTML = '';
+                                if (window.TaskEstimate && window.TaskEstimate.fetch) {
+                                    window.TaskEstimate.fetch(t.id).then(function (est) {
+                                        if (est && est.ok && est.minutes) { estMinutes = est.minutes; }
+                                    }).catch(function () {});
+                                }
+                            });
+                            results.appendChild(b);
+                        });
+                        results.hidden = false;
+                    }).catch(function () { results.hidden = true; });
+            }, 250);
+        });
+        input.addEventListener('blur', function () { setTimeout(function () { results.hidden = true; }, 150); });
+        input.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { results.hidden = true; results.innerHTML = ''; } });
+        var detailsBtn = form.parentElement.querySelector('.pw-quickadd-details');
+        if (detailsBtn) detailsBtn.addEventListener('click', function () {
+            openModalPrefill({ date: form.dataset.date, taskId: taskInput.value || null, title: taskInput.value ? input.value.trim() : input.value.trim() });
+        });
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var title = input.value.trim();
+            if (!title && !taskInput.value) return;
+            var payload = { week_start: weekStart, date: form.dataset.date };
+            if (taskInput.value) {
+                payload.task_id = parseInt(taskInput.value, 10);
+                payload.title = null;
+                if (estMinutes) payload.expected_minutes = estMinutes;
+            } else {
+                payload.title = title;
+            }
+            var btn = form.querySelector('[type="submit"]');
+            btn.disabled = true;
+            post(storeUrl, payload).then(function (res) {
+                btn.disabled = false;
+                if (!res.body.ok) { pwToast(failMsg); return; }
+                input.value = ''; delete input.dataset.picked; clearPick();
+                results.hidden = true; results.innerHTML = '';
+                refreshDayColumn(form.dataset.date);
+                refreshGoalCard();
+                pwToast(@json(__('Saved.')));
+            }).catch(function () { btn.disabled = false; pwToast(failMsg); });
+        });
+    });
+    function openModalPrefill(o) {
+        resetForm();
+        pwSetDate(o.date);
+        periodSel.value = '';
+        if (o.taskId) {
+            setMode('task');
+            chosenTaskId = parseInt(o.taskId, 10);
+            chosenTitle.textContent = o.title || '';
+            chosenBox.hidden = false;
+        } else {
+            setMode('personal');
+            titleInput.value = o.title || '';
+        }
+        openModal();
+    }
+
+    /* ══ U1: card primary actions (timer / standalone done) ══ */
+    board.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-action="timer"]');
+        if (t && !t.disabled) {
+            var card = t.closest('[data-item]');
+            t.disabled = true;
+            post(@json(route('plans.items.timer', ['item' => '__ID__'])).replace('__ID__', card.dataset.id), {}).then(function (res) {
+                t.disabled = false;
+                if (!res.body.ok) { pwToast(failMsg); return; }
+                pwToast(@json(__('Timer started.')));
+            }).catch(function () { t.disabled = false; pwToast(failMsg); });
+            return;
+        }
+        var c = e.target.closest('[data-action="complete"]');
+        if (c && !c.disabled) {
+            var card2 = c.closest('[data-item]');
+            c.disabled = true;
+            post(@json(route('plans.items.execution', ['item' => '__ID__'])).replace('__ID__', card2.dataset.id), { execution_status: 'completed' }).then(function (res) {
+                c.disabled = false;
+                if (!res.body.ok) { pwToast(failMsg); return; }
+                refreshDayColumn(card2.dataset.date);
+                refreshGoalCard();
+                pwToast(@json(__('Done.')));
+            }).catch(function () { c.disabled = false; pwToast(failMsg); });
+        }
+    });
+
+    /* ══ U1: unscheduled pool drawer ══ */
+    var poolBackdrop = document.getElementById('pwPoolBackdrop');
+    var poolState = { tab: 'goal', q: '', items: { goal: [], overdue: [], bundles: [] }, project: '' };
+    var poolChecked = new Set();
+    function openPool() {
+        if (!poolBackdrop) return;
+        poolBackdrop.hidden = false;
+        document.body.classList.add('pl-modal-open');
+        renderPoolDays();
+        loadPoolProjectOptions();
+        loadPool();
+        setTimeout(function () { var s = document.getElementById('pwPoolSearch'); if (s) s.focus(); }, 60);
+    }
+    function closePool() {
+        if (!poolBackdrop) return;
+        poolBackdrop.hidden = true;
+        document.body.classList.remove('pl-modal-open');
+    }
+    var pwPoolBtn = document.getElementById('pwPoolBtn');
+    if (pwPoolBtn) pwPoolBtn.addEventListener('click', openPool);
+    var pwFab = document.getElementById('pwFab');
+    if (pwFab) {
+        if (pwMode === 'review') pwFab.style.display = 'none';
+        pwFab.addEventListener('click', openPool);
+    }
+    document.querySelectorAll('[data-pool-close]').forEach(function (b) { b.addEventListener('click', closePool); });
+    if (poolBackdrop) poolBackdrop.addEventListener('click', function (e) { if (e.target === poolBackdrop) closePool(); });
+    document.querySelectorAll('[data-pool-tab]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            poolState.tab = b.dataset.poolTab;
+            document.querySelectorAll('[data-pool-tab]').forEach(function (x) {
+                var on = x === b;
+                x.classList.toggle('active', on);
+                x.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            renderPoolList();
+        });
+    });
+    var poolSearchT = null;
+    var poolSearch = document.getElementById('pwPoolSearch');
+    if (poolSearch) poolSearch.addEventListener('input', function () {
+        clearTimeout(poolSearchT);
+        poolSearchT = setTimeout(function () { poolState.q = poolSearch.value.trim(); loadPool(); }, 300);
+    });
+    function poolUrl() {
+        var p = new URLSearchParams();
+        p.set('week', pwWeekStart);
+        if (poolState.q) p.set('q', poolState.q);
+        if (poolState.project) p.set('project_id', poolState.project);
+        return @json(route('plans.pool')) + '?' + p.toString();
+    }
+    function loadPool() {
+        var list = document.getElementById('pwPoolList');
+        if (list) list.innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
+        fetch(poolUrl(), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); }).then(function (j) {
+                if (!j || !j.ok) throw new Error('bad pool');
+                poolState.items.goal = j.goal_tasks || [];
+                poolState.items.overdue = j.overdue || [];
+                poolState.items.bundles = j.bundles || [];
+                renderPoolList();
+            }).catch(function () {
+                if (list) list.innerHTML = '<p class="cu-hint">' + @json(__('Could not load. Please try again.')) + '</p>';
+            });
+    }
+    function poolTaskMeta(t) {
+        var parts = [];
+        if (t.project && t.project.name) parts.push(t.project.name);
+        else if (t.project) parts.push(t.project);
+        if (t.due_date) parts.push(t.due_date);
+        if (t.estimated_hours) parts.push(t.estimated_hours + 'h');
+        return parts.join(' · ');
+    }
+    function renderPoolList() {
+        var box = document.getElementById('pwPoolList');
+        if (!box) return;
+        box.replaceChildren();
+        var tab = poolState.tab;
+        var rows = poolState.items[tab] || [];
+        if (!rows.length) {
+            var d = document.createElement('div');
+            d.className = 'pw-skel';
+            d.textContent = @json(__('Nothing here.'));
+            box.appendChild(d);
+        }
+        rows.forEach(function (r) { box.appendChild(poolRow(r, tab)); });
+        var bundleBtn = document.getElementById('pwPoolBundle');
+        var cnt = document.getElementById('pwPoolCount');
+        var n = poolChecked.size;
+        if (cnt) cnt.textContent = String(n);
+        if (bundleBtn) bundleBtn.disabled = n < 2;
+    }
+    function poolRow(r, tab) {
+        var row = document.createElement('div');
+        row.className = 'pw-pool-row';
+        row.setAttribute('role', 'listitem');
+        var title = '', meta = '', drag = null, checkable = false, taskId = null;
+        if (tab === 'goal') {
+            title = r.title; meta = (r.project ? r.project.name : '') + (r.due_date ? ' · ' + r.due_date : '');
+            taskId = r.id;
+            drag = { kind: 'task', id: r.id };
+            checkable = true;
+        } else if (tab === 'overdue') {
+            title = (r.task && r.task.title) || r.title || ('#' + r.id);
+            meta = (r.date || '').toString().slice(5) + (r.expected_minutes ? ' · ' + r.expected_minutes + @json(__('min')) : '');
+            taskId = r.task_id || null;
+            drag = { kind: 'item', id: r.id };
+        } else {
+            title = r.title || @json(__('Study bundle'));
+            var done = r.members_done || 0, total = r.members_total || 0;
+            meta = done + '/' + total;
+            drag = { kind: 'item', id: r.id };
+        }
+        if (drag) {
+            row.draggable = true;
+            row.addEventListener('dragstart', function (ev) {
+                try { ev.dataTransfer.setData('application/x-pw-pool', JSON.stringify(drag)); } catch (_) {}
+                try { ev.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+            });
+        }
+        if (checkable && taskId) {
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = selectedTasks.has(taskId) || poolChecked.has(taskId);
+            cb.setAttribute('aria-label', title);
+            cb.addEventListener('change', function () {
+                if (cb.checked) { poolChecked.add(taskId); selectedTasks.set(taskId, { id: taskId, title: title }); }
+                else { poolChecked.delete(taskId); selectedTasks.delete(taskId); }
+                pwRefreshMultiBar(); syncBundlePick(); renderPoolCount();
+            });
+            row.appendChild(cb);
+        }
+        var t = document.createElement('span');
+        t.className = 't'; t.textContent = title; t.title = title;
+        var m = document.createElement('span');
+        m.className = 'm'; m.textContent = meta; m.title = meta;
+        var add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'pw-mini-btn';
+        add.style.minWidth = '44px';
+        add.innerHTML = '<i class="bi bi-plus-lg" aria-hidden="true"></i>';
+        add.setAttribute('aria-label', @json(__('Place on a day')));
+        add.addEventListener('click', function () { poolPickDay(row, drag, title); });
+        row.appendChild(t); row.appendChild(m); row.appendChild(add);
+        return row;
+    }
+    function renderPoolCount() {
+        var cnt = document.getElementById('pwPoolCount');
+        if (cnt) cnt.textContent = String(poolChecked.size);
+        var bundleBtn = document.getElementById('pwPoolBundle');
+        if (bundleBtn) bundleBtn.disabled = poolChecked.size < 2;
+        var selBtn = document.getElementById('bwSelectAll');
+        if (selBtn && poolState.tab === 'goal') { /* keep modal select-all in sync lazily */ }
+    }
+    function poolPickDay(row, drag, title) {
+        if (!drag) return;
+        var box = document.getElementById('pwPoolDays');
+        box.innerHTML = '';
+        var hint = document.createElement('div');
+        hint.style.cssText = 'width:100%;font-size:11.5px;color:#64748b;font-weight:700;margin-bottom:2px;';
+        hint.textContent = title;
+        box.appendChild(hint);
+        pwWeekDays.forEach(function (d) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = d.label;
+            b.addEventListener('click', function () { poolPlace(drag, d.date); });
+            box.appendChild(b);
+        });
+        box.scrollIntoView({ block: 'nearest' });
+    }
+    function poolPlace(drag, dateKey) {
+        if (drag.kind === 'task') {
+            post(storeUrl, { week_start: weekStart, date: dateKey, task_id: drag.id }).then(function (res) {
+                if (!res.body.ok) { pwToast(failMsg); return; }
+                poolChecked.delete(drag.id); selectedTasks.delete(drag.id);
+                renderPoolCount(); loadPool(); refreshDayColumn(dateKey); refreshGoalCard();
+                pwToast(@json(__('Saved.')));
+            }).catch(function () { pwToast(failMsg); });
+        } else {
+            post(@json(route('plans.items.move', ['item' => '__ID__'])).replace('__ID__', drag.id), { date: dateKey }).then(function (res) {
+                if (!res.body.ok) { pwToast(failMsg); return; }
+                loadPool(); refreshDayColumn(dateKey); refreshGoalCard();
+                pwToast(@json(__('Moved.')));
+            }).catch(function () { pwToast(failMsg); });
+        }
+    }
+    function pwPoolDrop(payload, dateKey, periodKey) {
+        poolPickPlace(payload, dateKey);
+    }
+    function poolPickPlace(drag, dateKey) {
+        poolPlace(drag, dateKey);
+    }
+    var pwPoolProjectsLoaded = false;
+    function loadPoolProjectOptions() {
+        if (pwPoolProjectsLoaded) return;
+        pwPoolProjectsLoaded = true;
+        var sel = document.getElementById('pwPoolProject');
+        fetch(@json(route('plans.projects.search')), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (j) {
+                if (!sel) return;
+                (j.projects || []).forEach(function (p) {
+                    var o = document.createElement('option');
+                    o.value = String(p.id);
+                    o.textContent = (p.path || p.name) + ' (' + (p.open_tasks || 0) + ')';
+                    sel.appendChild(o);
+                });
+            }).catch(function () { pwPoolProjectsLoaded = false; });
+    }
+    function renderPoolDays() {
+        var box = document.getElementById('pwPoolDays');
+        if (!box) return;
+        box.innerHTML = '';
+        pwWeekDays.forEach(function (d) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = d.label;
+            b.title = d.date;
+            b.addEventListener('click', function () {
+                pwToast(@json(__('Pick a row first, then a day.')));
+            });
+            box.appendChild(b);
+        });
+    }
+    var poolProjectSel = document.getElementById('pwPoolProject');
+    if (poolProjectSel) poolProjectSel.addEventListener('change', function () {
+        poolState.project = poolProjectSel.value;
+        loadPool();
+    });
+    var pwPoolBundleBtn = document.getElementById('pwPoolBundle');
+    if (pwPoolBundleBtn) pwPoolBundleBtn.addEventListener('click', function () {
+        if (poolChecked.size < 2) return;
+        if (typeof setMode === 'function') setMode('bundle');
+        if (typeof syncBundlePick === 'function') syncBundlePick();
+        if (typeof openModal === 'function') openModal();
+        closePool();
+    });
 });
 </script>
 @endpush

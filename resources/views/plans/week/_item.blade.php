@@ -6,7 +6,8 @@
     $bTotal = $bMembers->count();
     $displayTitle = $isBundle ? ($item->title ?? __('Study bundle')) : ($item->task?->title ?? $item->title);
     $execKey = $isBundle ? $item->executionState()['key'] : null;
-    $isDone = $isBundle ? ($execKey === 'completed') : (($item->task?->status ?? null) === 'completed');
+    $isDone = $isBundle ? ($execKey === 'completed') : (($item->task?->status ?? null) === 'completed'
+        || (! $item->task_id && ($item->executionState()['key'] ?? null) === 'completed'));
     // Workout blocks have no task: their state comes from the session of the
     // same day (map provided by the board; absent in JSON re-renders).
     $ws = null;
@@ -133,13 +134,18 @@
                 <span class="pw-chip" style="background:#f8fafc;border:1px dashed #cbd5e1;color:#475569;">{{ __('Result not recorded') }}</span>
             @endif
             @if($bUnrecorded)
-                <button type="button" class="pw-mini-btn" data-bundle-finish="{{ $item->id }}" title="{{ __('Record result') }}" aria-label="{{ __('Record result') }}" style="border-color:#059669;color:#059669;width:auto;padding:0 10px;min-height:44px;font-size:12px;font-weight:800;">{{ __('Record') }}</button>
+                <button type="button" class="pw-mini-btn pw-primary-act" data-bundle-finish="{{ $item->id }}" title="{{ __('Record result') }}" aria-label="{{ __('Record result') }}" style="border-color:#059669;color:#059669;width:auto;padding:0 10px;min-height:44px;font-size:12px;font-weight:800;">{{ __('Record') }}</button>
             @else
-                <button type="button" class="pw-mini-btn" data-bundle-timer="{{ $item->id }}" title="{{ __('Start') }}" aria-label="{{ __('Start') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+                <button type="button" class="pw-mini-btn pw-primary-act" data-bundle-timer="{{ $item->id }}" title="{{ __('Start') }}" aria-label="{{ __('Start') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
             @endif
-            <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
-            <button type="button" class="pw-mini-btn" data-action="edit" data-bundle="1" title="{{ __('Edit bundle') }}" aria-label="{{ __('Edit bundle') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-            <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+            <details class="pw-item-menu">
+                <summary class="pw-mini-btn" aria-label="{{ __('More actions') }}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+                <div class="pw-item-menu-list" role="menu">
+                    <button type="button" data-action="history" role="menuitem"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('History') }}</button>
+                    <button type="button" data-action="edit" data-bundle="1" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Edit bundle') }}</button>
+                    <button type="button" class="danger" data-action="delete" role="menuitem"><i class="bi bi-trash" aria-hidden="true"></i> {{ __('Delete') }}</button>
+                </div>
+            </details>
         @elseif($isWorkout)
             {{-- Workout-specific actions: view program / start-continue / skip.
                  History + generic edit/delete are hidden here on purpose:
@@ -178,9 +184,21 @@
                 </button>
             @endif
         @else
-            <button type="button" class="pw-mini-btn" data-action="history" title="{{ __('History') }}" aria-label="{{ __('History') }}"><i class="bi bi-clock-history" aria-hidden="true"></i></button>
-            <button type="button" class="pw-mini-btn" data-action="edit" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-            <button type="button" class="pw-mini-btn danger" data-action="delete" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+            @if($isDone)
+                <span class="pw-mini-btn pw-primary-act is-done" aria-label="{{ __('Done') }}" title="{{ __('Done') }}"><i class="bi bi-check-lg" aria-hidden="true"></i></span>
+            @elseif($item->task_id)
+                <button type="button" class="pw-mini-btn pw-primary-act" data-action="timer" data-url="{{ route('plans.items.timer', $item) }}" title="{{ __('Start timer') }}" aria-label="{{ __('Start timer') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+            @else
+                <button type="button" class="pw-mini-btn pw-primary-act" data-action="complete" title="{{ __('Mark done') }}" aria-label="{{ __('Mark done') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+            @endif
+            <details class="pw-item-menu">
+                <summary class="pw-mini-btn" aria-label="{{ __('More actions') }}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
+                <div class="pw-item-menu-list" role="menu">
+                    <button type="button" data-action="history" role="menuitem"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('History') }}</button>
+                    <button type="button" data-action="edit" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Edit') }}</button>
+                    <button type="button" class="danger" data-action="delete" role="menuitem"><i class="bi bi-trash" aria-hidden="true"></i> {{ __('Delete') }}</button>
+                </div>
+            </details>
         @endif
     </div>
 </div>

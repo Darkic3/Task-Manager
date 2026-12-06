@@ -290,6 +290,14 @@ class TaskController extends Controller
         $task = Task::create($data);
         $task->reopenCompletedAncestors();
 
+        // S1′: a due_date at creation also plants the structured counterpart.
+        if (! empty($data['due_date'])) {
+            \App\Services\Plan\TaskSchedulingService::schedule(
+                Auth::user(), $task->fresh(), $task->due_date, ['source' => 'tasks.store']
+            );
+            $task->refresh();
+        }
+
         // Inline "add subtask" forms on the task show/edit pages pass
         // redirect_to=parent so the user stays on the parent task.
         if ($request->input('redirect_to') === 'parent' && ! empty($data['parent_id'])) {
@@ -483,10 +491,21 @@ class TaskController extends Controller
         }
 
         $task->update($data);
+        // S1′: due_date edits flow through the single scheduling point.
+        if (array_key_exists('due_date', $data)) {
+            if ($data['due_date']) {
+                \App\Services\Plan\TaskSchedulingService::schedule(
+                    Auth::user(), $task->fresh(), $data['due_date'], ['source' => 'tasks.update']
+                );
+                $task->refresh();
+            } else {
+                \App\Services\Plan\TaskSchedulingService::clear(Auth::user(), $task->fresh());
+                $task->refresh();
+            }
+        }
         if ($task->wasChanged('parent_id')) {
             $task->reopenCompletedAncestors();
-        }
-        if ($data['status'] !== 'completed') {
+        }        if ($data['status'] !== 'completed') {
             $task->reopenCompletedAncestors();
         }
 
@@ -813,9 +832,14 @@ class TaskController extends Controller
             : null;
 
         foreach ($tasks as $task) {
-            $task->due_date = $date;
-            $task->save();
-            app(\App\Services\LawEventService::class)->syncTaskTree($task);
+            if ($date === null) {
+                \App\Services\Plan\TaskSchedulingService::clear(Auth::user(), $task);
+            } else {
+                \App\Services\Plan\TaskSchedulingService::schedule(
+                    Auth::user(), $task, $date, ['source' => 'tasks.bulkSetDueDate']
+                );
+            }
+            app(\App\Services\LawEventService::class)->syncTaskTree($task->fresh());
         }
 
         return response()->json(['ok' => true, 'updated' => $tasks->count()]);
@@ -874,9 +898,10 @@ class TaskController extends Controller
             ? Carbon::parse($data['date'])->startOfDay()
             : now()->startOfDay();
 
-        $task->due_date = $date->toDateString();
-        $task->time_period = $data['time_period'] ?? null;
-        $task->save();
+        $item = \App\Services\Plan\TaskSchedulingService::schedule(
+            Auth::user(), $task, $date, ['period' => $data['time_period'] ?? null, 'source' => 'tasks.addToDay']
+        );
+        $task->refresh();
 
         $period = $data['time_period'] ?? null;
 

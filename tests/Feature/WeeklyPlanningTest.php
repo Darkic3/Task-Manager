@@ -135,10 +135,11 @@ class WeeklyPlanningTest extends TestCase
 
         $response->assertCreated()->assertJsonPath('ok', true);
         $this->assertDatabaseHas('plan_items', ['task_id' => $task->id]);
-        // The task deadline is untouched.
+        // S1′: the allocation mirrors onto the task's execution day.
         $task->refresh();
-        $this->assertSame('2026-12-10', $task->due_date->toDateString());
+        $this->assertSame($this->week(), $task->due_date->toDateString());
         $this->assertSame('morning', $task->time_period);
+        // No clock on the item → the exact time is left alone.
         $this->assertSame('08:00:00', (string) $task->due_time);
     }
 
@@ -469,8 +470,9 @@ class WeeklyPlanningTest extends TestCase
 
     // ── Critical regression: task fields never change ─────────────
 
-    public function test_plan_operations_never_touch_task_scheduling_fields(): void
+    public function test_plan_operations_mirror_task_scheduling_fields(): void
     {
+        // S1′: plans writes mirror onto the task's execution day.
         $user = User::factory()->create();
         $plan = $this->planFor($user);
         $task = Task::factory()->create([
@@ -478,31 +480,41 @@ class WeeklyPlanningTest extends TestCase
             'due_date' => '2026-12-10', 'time_period' => 'morning', 'due_time' => '08:00:00',
         ]);
 
-        // Create → move → reorder → update → delete.
+        // Create → task keeps the item's day/period.
         $created = $this->actingAs($user)->postJson(
             route('plans.items.store'), $this->taskPayload(['task_id' => $task->id])
         )->assertCreated();
         $item = PlanItem::find($created->json('item.id'));
 
+        $task->refresh();
+        $this->assertSame($item->date->toDateString(), $task->due_date->toDateString());
+
+        // Move → due_date/period follow the item.
+        $movedDate = WeeklyPlan::weekStartFor(today())->addDays(5)->toDateString();
         $this->actingAs($user)->postJson(route('plans.items.move', $item), [
-            'date' => WeeklyPlan::weekStartFor(today())->addDays(5)->toDateString(), 'period' => 'night',
+            'date' => $movedDate, 'period' => 'night',
         ])->assertOk();
 
+        $task->refresh();
+        $this->assertSame($movedDate, $task->due_date->toDateString());
+        $this->assertSame('night', $task->time_period);
+
+        // Reorder (no scheduling fields) → untouched day, no spurious item.
+        $countBefore = PlanItem::forUser($user->id)->where('task_id', $task->id)->count();
         $this->actingAs($user)->postJson(route('plans.items.reorder'), [
             'items' => [['id' => $item->id, 'sort_order' => 0]],
         ])->assertOk();
+        $this->assertSame($countBefore, PlanItem::forUser($user->id)->where('task_id', $task->id)->count());
 
+        // Update on the same day → still the same execution day.
         $this->actingAs($user)->putJson(route('plans.items.update', $item), [
             'task_id' => $task->id, 'title' => null, 'date' => $item->fresh()->date->toDateString(),
             'expected_minutes' => 120,
         ])->assertOk();
+        $this->assertSame($movedDate, $task->fresh()->due_date->toDateString());
 
+        // Delete orphan check stays: the task itself survives.
         $this->actingAs($user)->deleteJson(route('plans.items.destroy', $item))->assertOk();
-
-        $task->refresh();
-        $this->assertSame('2026-12-10', $task->due_date->toDateString());
-        $this->assertSame('morning', $task->time_period);
-        $this->assertSame('08:00:00', (string) $task->due_time);
         $this->assertDatabaseHas('tasks', ['id' => $task->id]);
     }
 }

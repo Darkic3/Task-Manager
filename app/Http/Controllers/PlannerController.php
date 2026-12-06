@@ -62,6 +62,10 @@ class PlannerController extends Controller
             ->with('project:id,name')
             ->get();
 
+        // S1′ union read (data only): active single-task PlanItems for the
+        // day join by task_id (dedupe). Item wins as display source: the same
+        // Task instance carries its start/end/zone as extra `planItem` relation.
+        $this->mergePlanItems($user, $tasks, $selected->toDateString(), $selected->toDateString());
         $pending = $this->sortByPriority($tasks->where('status', '!=', 'completed')->values());
         $done = $tasks->where('status', 'completed')->values();
 
@@ -77,6 +81,10 @@ class PlannerController extends Controller
                 ->get(),
             byDate: true
         );
+
+        // S1′ union read: unresolved past PlanItems join the overdue strip.
+        $this->mergePlanItems($user, $overdue, null, $selected->copy()->subDay()->toDateString(), true);
+        $overdue = $this->sortByPriority($overdue->values(), byDate: true);
 
         // Single fetch for all routines + one batched completion/step fetch (no N+1).
         $routines = $this->fetchRoutines($user);
@@ -257,15 +265,18 @@ class PlannerController extends Controller
 
         $updates = [];
         foreach ($tasks as $task) {
-            $task->due_date = today()->toDateString();
+            // S1′: same dates/periods as before, now also planting items.
             if ($task->priority === 'high' || ($task->estimated_hours ?? 0) >= 1.5) {
-                $task->time_period = 'morning';
+                $period = 'morning';
             } elseif ($task->priority === 'medium') {
-                $task->time_period = 'afternoon';
+                $period = 'afternoon';
             } else {
-                $task->time_period = 'evening';
+                $period = 'evening';
             }
-            $task->save();
+            \App\Services\Plan\TaskSchedulingService::schedule(
+                $user, $task, today()->toDateString(), ['period' => $period, 'source' => 'planner.aiOptimize']
+            );
+            $task->refresh();
 
             $updates[] = [
                 'id' => $task->id,
@@ -309,11 +320,16 @@ class PlannerController extends Controller
 
         $periodOrder = array_keys(config('routines.periods', []));
         $days = [];
+        // S1′ union read (one extra query for the whole range, data only).
+        $rangeItems = $this->planItemsForRange($user, $start->toDateString(), $end->toDateString(), false);
         for ($i = 0; $i < 7; $i++) {
             $day = $start->copy()->addDays($i);
             $dayTasks = $tasks->filter(
                 fn ($t) => $t->due_date && Carbon::parse($t->due_date)->isSameDay($day)
             );
+            $this->attachPlanItems($user, $dayTasks, $rangeItems->where(
+                fn ($pi) => $pi->date && Carbon::parse($pi->date)->isSameDay($day)
+            )->values());
             $dayRoutines = $this->splitRoutines($routines, $day);
             // Clone per day: the same routine instance (e.g. a daily one like
             // Cobra Pose) occurs on several days, and decorateHabitMetricsBulk
@@ -427,10 +443,15 @@ class PlannerController extends Controller
 
         $today = today()->toDateString();
         $days = [];
+        // S1′ union read (one extra query for the whole grid, data only).
+        $gridItems = $this->planItemsForRange($user, $gridStart->toDateString(), $gridEnd->toDateString(), false);
         $cursor = $gridStart->copy();
         while ($cursor->lte($gridEnd)) {
             $key = $cursor->toDateString();
             $dayTasks = $tasksByDate->get($key, collect());
+            $this->attachPlanItems($user, $dayTasks, $gridItems->where(
+                fn ($pi) => $pi->date && Carbon::parse($pi->date)->toDateString() === $key
+            )->values());
             $open = $dayTasks->where('status', '!=', 'completed')->values();
 
             $days[] = [
@@ -722,13 +743,26 @@ class PlannerController extends Controller
         $previous = $task->due_date?->toDateString();
         $base = $task->due_date && $task->due_date->gt(today()) ? $task->due_date : today();
 
-        $task->due_date = match ($action) {
-            'tomorrow' => $base->copy()->addDay()->toDateString(),
-            'today' => today()->toDateString(),
-            'clear' => null,
-            'restore' => ($data['due_date'] ?? null) ? Carbon::parse($data['due_date'])->toDateString() : null,
-        };
-        $task->save();
+        // S1′: every date move flows through the single scheduling point.
+        if ($action === 'clear') {
+            \App\Services\Plan\TaskSchedulingService::clear(Auth::user(), $task);
+            $task->refresh();
+        } else {
+            $target = match ($action) {
+                'tomorrow' => $base->copy()->addDay()->toDateString(),
+                'today' => today()->toDateString(),
+                'restore' => ($data['due_date'] ?? null) ? Carbon::parse($data['due_date'])->toDateString() : null,
+            };
+            if ($target === null) {
+                \App\Services\Plan\TaskSchedulingService::clear(Auth::user(), $task);
+                $task->refresh();
+            } else {
+                \App\Services\Plan\TaskSchedulingService::reschedule(
+                    Auth::user(), $task, $target, ['source' => 'planner.postpone', 'reason' => 'postpone']
+                );
+                $task->refresh();
+            }
+        }
 
         // Pulling into the day means the row must reappear in the task groups.
         if ($action === 'today') {
@@ -772,12 +806,15 @@ class PlannerController extends Controller
             'time_period' => 'nullable|in:'.implode(',', $periodKeys),
         ]);
 
-        $task->due_date = Carbon::parse($data['due_date'])->toDateString();
+        // S1′: schedule via the single point (writes task + item together).
+        $opts = ['source' => 'planner.schedule'];
         if (array_key_exists('time_period', $request->all())) {
-            $task->time_period = $data['time_period'];
+            $opts['period'] = $data['time_period'];
         }
-        $task->save();
-        $task->load('project:id,name');
+        \App\Services\Plan\TaskSchedulingService::schedule(
+            Auth::user(), $task, Carbon::parse($data['due_date'])->toDateString(), $opts
+        );
+        $task->refresh()->load('project:id,name');
 
         $weekView = $request->input('view') !== 'day';
 
@@ -1038,14 +1075,24 @@ class PlannerController extends Controller
      */
     public function postponeAllOverdue()
     {
-        $moved = Task::where('user_id', Auth::id())
+        // S1′: each overdue task moves through the single scheduling point
+        // (task date + structured item + history stay together).
+        $moved = 0;
+        $overdue = Task::where('user_id', Auth::id())
             ->where('status', '!=', 'completed')
             ->whereDate('due_date', '<', today())
             ->where(function ($w) {
                 $w->whereNull('project_id')
                   ->orWhereNotIn('project_id', Project::inactiveIds());
             })
-            ->update(['due_date' => today()->addDay()->toDateString()]);
+            ->get();
+        foreach ($overdue as $task) {
+            \App\Services\Plan\TaskSchedulingService::reschedule(
+                Auth::user(), $task, today()->addDay()->toDateString(),
+                ['source' => 'planner.postponeAll', 'reason' => 'postpone_all']
+            );
+            $moved++;
+        }
 
         return response()->json(['ok' => true, 'moved' => $moved]);
     }
@@ -2307,7 +2354,17 @@ class PlannerController extends Controller
                 : null,
         ]);
         $task->reopenCompletedAncestors();
-        $task->load('project:id,name');
+        // S1′: the structured counterpart is planted at creation.
+        \App\Services\Plan\TaskSchedulingService::schedule(
+            $user, $task->fresh(), $date->toDateString(),
+            [
+                'period' => $data['time_period'] ?? null,
+                'dueTime' => isset($data['due_time']) && $data['due_time'] !== '' ? $data['due_time'] : null,
+                'minutes' => isset($data['estimated_minutes']) ? (int) $data['estimated_minutes'] : null,
+                'source' => 'planner.quickAdd',
+            ]
+        );
+        $task->refresh()->load('project:id,name');
 
         $weekView = $request->input('view') === 'week';
 
@@ -2927,6 +2984,69 @@ class PlannerController extends Controller
         }
 
         return (int) config("routines.periods.{$period}.order", 99);
+    }
+
+    /**
+     * S1′ union read helpers (data only, no Blade changes).
+     * Active single-task PlanItems join Task collections by task_id
+     * (dedupe). Item wins as display source: every merged task carries
+     * `planItem` (start/end/zone). Bundles, workout blocks, and
+     * cancelled/backlog decisions never merge.
+     */
+    private function planItemsForRange($user, ?string $from, string $to, bool $unresolvedPast = false)
+    {
+        $query = \App\Models\PlanItem::forUser($user->id)
+            ->whereNotNull('task_id')
+            ->whereNull('workout_day_id')
+            ->where(function ($w) {
+                $w->whereNull('is_bundle')->orWhere('is_bundle', false);
+            });
+        if ($unresolvedPast) {
+            $query->where('decision_status', \App\Models\PlanItem::DECISION_PENDING)
+                ->whereDate('date', '<', $to);
+        } else {
+            $query->whereBetween('date', [$from, $to])
+                ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG]);
+        }
+
+        return $query->with(['task' => fn ($t) => $t->with('project:id,name')])
+            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
+            ->get();
+    }
+
+    private function attachPlanItems($user, Collection $tasks, $items, bool $onlyOpen = false): void
+    {
+        $activeIds = Project::activeIdsForUser($user->id);
+        $byTask = $tasks->keyBy('id');
+        foreach ($items as $pi) {
+            $t = $pi->task;
+            if (! $t) {
+                continue;
+            }
+            if ($t->project_id !== null && ! in_array($t->project_id, $activeIds, true)) {
+                continue;
+            }
+            $existing = $byTask->get($t->id);
+            if ($existing) {
+                $existing->setRelation('planItem', $pi);
+            } else {
+                if ($onlyOpen && $t->status === 'completed') {
+                    continue;
+                }
+                $t->setRelation('planItem', $pi);
+                $tasks->push($t);
+                $byTask->put($t->id, $t);
+            }
+        }
+    }
+
+    private function mergePlanItems($user, Collection $tasks, ?string $from, string $to, bool $unresolvedPast = false): void
+    {
+        $this->attachPlanItems(
+            $user, $tasks,
+            $this->planItemsForRange($user, $from, $to, $unresolvedPast),
+            $unresolvedPast
+        );
     }
 
     private function parseDate(?string $value): Carbon

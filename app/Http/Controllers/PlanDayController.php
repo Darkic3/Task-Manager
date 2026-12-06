@@ -287,6 +287,14 @@ class PlanDayController extends Controller
             ]);
             $item->update(['decision_status' => PlanItem::DECISION_BACKLOG]);
         });
+        // S1′: remaining active items re-derive the task's day (untouched if none).
+
+        if ($item->task_id) {
+            $task = \App\Models\Task::where('id', $item->task_id)->where('user_id', Auth::id())->first();
+            if ($task) {
+                \App\Services\Plan\TaskSchedulingService::syncDueDateFromItems(Auth::user(), $task);
+            }
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true]);
@@ -315,6 +323,14 @@ class PlanDayController extends Controller
             ]);
             $item->update(['decision_status' => PlanItem::DECISION_CANCELLED]);
         });
+        // S1′: remaining active items re-derive the task's day (untouched if none).
+
+        if ($item->task_id) {
+            $task = \App\Models\Task::where('id', $item->task_id)->where('user_id', Auth::id())->first();
+            if ($task) {
+                \App\Services\Plan\TaskSchedulingService::syncDueDateFromItems(Auth::user(), $task);
+            }
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true]);
