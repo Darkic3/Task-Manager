@@ -138,9 +138,12 @@ class TaskSchedulingS1Test extends TestCase
 
         $lonely = $this->task($user, ['due_date' => null, 'status' => 'to_do']);
 
+        // P2: the scheduled task lives in the Today-plan block, not the old grid.
         $day = $this->actingAs($user)->get(route('planner.index', ['view' => 'day']))->assertOk();
-        $this->assertSame(1, $day->viewData('pending')->where('id', $task->id)->count());
+        $this->assertSame(0, $day->viewData('pending')->where('id', $task->id)->count());
         $this->assertSame(0, $day->viewData('pending')->where('id', $lonely->id)->count());
+        $legacy = $this->actingAs($user)->get(route('planner.index', ['view' => 'day', 'legacy_grid' => 1]))->assertOk();
+        $this->assertSame(1, $legacy->viewData('pending')->where('id', $task->id)->count());
 
         $week = $this->actingAs($user)->get(route('planner.index', ['view' => 'week']))->assertOk();
         $flat = collect($week->viewData('days'))->flatMap(fn ($d) => $d['tasks'])->pluck('id');
@@ -161,8 +164,11 @@ class TaskSchedulingS1Test extends TestCase
 
         // Plans store derives the execution day onto the task.
         $this->assertSame(today()->toDateString(), $task->fresh()->due_date->toDateString());
+        // P2: it lives in the Today-plan block; the legacy grid still shows it.
         $day = $this->actingAs($user)->get(route('planner.index', ['view' => 'day']))->assertOk();
-        $this->assertSame(1, $day->viewData('pending')->where('id', $task->id)->count());
+        $this->assertSame(0, $day->viewData('pending')->where('id', $task->id)->count());
+        $legacy = $this->actingAs($user)->get(route('planner.index', ['view' => 'day', 'legacy_grid' => 1]))->assertOk();
+        $this->assertSame(1, $legacy->viewData('pending')->where('id', $task->id)->count());
     }
 
     public function test_bundle_store_does_not_change_task_due_date(): void

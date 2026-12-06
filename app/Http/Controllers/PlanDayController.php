@@ -238,24 +238,13 @@ class PlanDayController extends Controller
     }
 
     /**
-     * P1: scoped fragment for the planner "Today plan" block.
-     * Same dayData + timeline as day(), partial HTML only (no layout).
-     * GET /plans/day/{date}/fragment?gaps=0|1 → {ok, date, html}
+     * P3: timeline payload shared by fragment() and nownext() (one fetch round).
      */
-    public function fragment(Request $request, string $date)
+    private function timelinePayload($user, Carbon $day, bool $gaps): array
     {
-        $user = Auth::user();
-
-        try {
-            $day = Carbon::parse($date)->startOfDay();
-        } catch (\Throwable $e) {
-            abort(404);
-        }
-
         app(\App\Services\DayZoneService::class)->ensureDefaults($user);
         app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
 
-        $gaps = $request->boolean('gaps', true);
         $timeline = app(\App\Services\DayTimelineService::class)->day($user, $day, ['gaps' => $gaps]);
 
         $tlTaskIds = collect($timeline['zones'] ?? [])->flatMap(fn ($z) => $z['rows'] ?? [])
@@ -283,11 +272,285 @@ class PlanDayController extends Controller
         }
         $timeline['unzoned'] = $enrich($timeline['unzoned'] ?? []);
 
+        return $timeline;
+    }
+
+    /**
+     * P3: close-day panel data (unfinished, gaps, sleep, reflection, summary, tomorrow).
+     */
+    private function closePayload($user, Carbon $day, array $timeline): array
+    {
+        $dateKey = $day->toDateString();
+
+        $unfinished = PlanItem::forUser($user->id)
+            ->whereDate('date', $dateKey)
+            ->where('decision_status', PlanItem::DECISION_PENDING)
+            ->with(['task:id,title', 'workoutDay:id,title'])
+            ->orderBy('sort_order')->orderBy('id')
+            ->get();
+        $zoneNames = \App\Models\DayZone::where('user_id', $user->id)
+            ->whereIn('id', $unfinished->pluck('day_zone_id')->filter()->unique()->values()->all())
+            ->pluck('name', 'id');
+        $unfinished = $unfinished->map(fn ($i) => [
+                'id' => (int) $i->id,
+                'title' => $i->task?->title ?? $i->title ?? ('#'.$i->id),
+                'kind' => $i->workout_day_id !== null ? 'workout' : ((bool) ($i->is_bundle ?? false) ? 'bundle' : 'task'),
+                'period' => $i->period,
+                'zone_id' => $i->day_zone_id,
+                'zone' => $i->day_zone_id ? ($zoneNames[$i->day_zone_id] ?? null) : null,
+                'start' => $i->start_time ? substr((string) $i->start_time, 0, 5) : null,
+                'end' => $i->end_time ? substr((string) $i->end_time, 0, 5) : null,
+            ])->values()->all();
+
+        $gaps = [];
+        foreach (($timeline['zones'] ?? []) as $z) {
+            foreach (($z['gaps'] ?? []) as $g) {
+                if (count($gaps) >= 5) {
+                    break 2;
+                }
+                $gaps[] = ['start' => $g['start'], 'end' => $g['end'], 'minutes' => (int) $g['minutes']];
+            }
+        }
+
+        $sleep = null;
+        $activeGoal = \App\Models\Goal::forUser($user->id)->active()->first(['id']);
+        if ($activeGoal) {
+            $link = \App\Models\GoalRoutineLink::where('user_id', $user->id)
+                ->where('goal_id', $activeGoal->id)
+                ->where('direction', \App\Models\GoalRoutineLink::DIRECTION_SLEEP)
+                ->first();
+            if ($link) {
+                $routine = \App\Models\Routine::where('id', $link->routine_id)->where('user_id', $user->id)->first();
+                if ($routine && $routine->isTimeValue()) {
+                    $logged = \App\Models\RoutineLog::where('user_id', $user->id)
+                        ->where('routine_id', $routine->id)->where('occurred_date', $dateKey)
+                        ->latest('id')->first();
+                    $sleep = [
+                        'routine_id' => (int) $routine->id,
+                        'title' => $routine->title,
+                        'value' => $logged ? (int) $logged->value : null,
+                        'target_time' => $link->target_time,
+                    ];
+                }
+            }
+        }
+
+        $reflection = \App\Models\DayLog::where('user_id', $user->id)
+            ->where('date', $dateKey)->where('kind', \App\Models\DayLog::KIND_JOURNAL)
+            ->where('title', 'بازتاب روز')->latest('id')->first(['id', 'note']);
+
+        $s = $timeline['summary'] ?? [];
+        $tomorrow = $day->copy()->addDay();
+        $tomItems = PlanItem::forUser($user->id)
+            ->whereDate('date', $tomorrow->toDateString())
+            ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])
+            ->with(['task:id,title'])
+            ->orderBy('sort_order')->orderBy('id')
+            ->limit(4)
+            ->get();
+
+        return [
+            'unfinished' => $unfinished,
+            'gaps' => $gaps,
+            'sleep' => $sleep,
+            'zones' => collect($timeline['zones'] ?? [])->map(fn ($z) => [
+                'id' => $z['zone']['id'] ?? null, 'name' => $z['zone']['name'] ?? null,
+            ])->filter(fn ($z) => $z['id'] !== null)->values()->all(),
+            'reflection' => $reflection ? ['id' => (int) $reflection->id, 'note' => $reflection->note] : null,
+            'summary' => [
+                'planned' => (int) ($s['planned_minutes'] ?? 0),
+                'done' => (int) ($s['done_minutes'] ?? 0),
+                'unplanned' => (int) ($s['unplanned_minutes'] ?? 0),
+            ],
+            'tomorrow' => [
+                'date' => $tomorrow->toDateString(),
+                'total' => PlanItem::forUser($user->id)->whereDate('date', $tomorrow->toDateString())
+                    ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])->count(),
+                'first' => $tomItems->take(3)->map(fn ($i) => $i->task?->title ?? $i->title ?? ('#'.$i->id))->values()->all(),
+            ],
+        ];
+    }
+
+    /**
+     * P3: light now/next refresh (partial html only, no layout).
+     * GET /plans/day/{date}/nownext → {ok, date, html}
+     */
+    public function nownext(Request $request, string $date)
+    {
+        $user = Auth::user();
+        try {
+            $day = Carbon::parse($date)->startOfDay();
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        $timeline = $this->timelinePayload($user, $day, $request->boolean('gaps', true));
+        $nowNext = \App\Services\Plan\NowNextService::forDay($user, $day, $timeline);
+        $html = view('plans.day._nownext', ['nowNext' => $nowNext, 'day' => $day])->render();
+
+        return response()->json(['ok' => true, 'date' => $day->toDateString(), 'html' => $html])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * P3: close the day in one batch transaction (no locks, only records).
+     * POST /plans/day/{date}/close → {ok, applied}
+     * items[]: {id, action: tomorrow|today_zone|backlog|cancel, zone_id?}
+     */
+    public function close(Request $request, string $date)
+    {
+        $user = Auth::user();
+        try {
+            $day = Carbon::parse($date)->startOfDay();
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+        $dateKey = $day->toDateString();
+
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.action' => ['required', \Illuminate\Validation\Rule::in(['tomorrow', 'today_zone', 'backlog', 'cancel'])],
+            'items.*.zone_id' => ['nullable', 'integer'],
+        ]);
+
+        $ids = collect($data['items'])->pluck('id')->unique()->values()->all();
+        $items = PlanItem::forUser($user->id)->whereIn('id', $ids)
+            ->with('plan:id,user_id,week_start')
+            ->get()->keyBy('id');
+        abort_if($items->count() !== count($ids), 403);
+        foreach ($items as $item) {
+            abort_if($item->plan === null || (int) $item->plan->user_id !== (int) $user->id, 403);
+            abort_if($item->date->toDateString() !== $dateKey, 422, __('Only items of this day can be closed.'));
+        }
+        $byId = collect($data['items'])->keyBy('id');
+
+        $applied = 0;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $items, $byId, $day, &$applied) {
+            foreach ($items as $item) {
+                // Idempotent re-send: already decided items are skipped.
+                if (! $item->isPending()) {
+                    continue;
+                }
+                $action = $byId[$item->id]['action'];
+                $zoneId = $byId[$item->id]['zone_id'] ?? null;
+                if ($action === 'tomorrow') {
+                    abort_if($item->workout_day_id !== null, 422, __('Workout blocks cannot be carried.'));
+                    $this->closeCarry($item, $day->copy()->addDay()->toDateString());
+                } elseif ($action === 'today_zone') {
+                    abort_if($zoneId === null, 422, __('A zone is required.'));
+                    $zone = \App\Models\DayZone::where('id', $zoneId)->where('user_id', $user->id)->first();
+                    abort_if(! $zone, 422, __('Invalid day zone.'));
+                    $this->closeRehome($item, $item->date->toDateString(), \App\Models\PlanMove::TYPE_MOVE, [
+                        'period' => $zone->legacy_period, 'day_zone_id' => $zone->id,
+                    ]);
+                } elseif ($action === 'backlog') {
+                    $item->moves()->create([
+                        'from_date' => $item->date->toDateString(), 'to_date' => $item->date->toDateString(),
+                        'from_period' => $item->period, 'to_period' => $item->period,
+                        'move_type' => \App\Models\PlanMove::TYPE_BACKLOG, 'reason' => 'day_close',
+                    ]);
+                    $item->update(['decision_status' => \App\Models\PlanItem::DECISION_BACKLOG]);
+                } else {
+                    $item->moves()->create([
+                        'from_date' => $item->date->toDateString(), 'to_date' => $item->date->toDateString(),
+                        'from_period' => $item->period, 'to_period' => $item->period,
+                        'move_type' => \App\Models\PlanMove::TYPE_CANCEL, 'reason' => 'day_close',
+                    ]);
+                    $item->update(['decision_status' => \App\Models\PlanItem::DECISION_CANCELLED]);
+                }
+                if ($item->task_id) {
+                    $task = \App\Models\Task::where('id', $item->task_id)->where('user_id', $user->id)->first();
+                    if ($task) {
+                        \App\Services\Plan\TaskSchedulingService::syncDueDateFromItems($user, $task);
+                    }
+                }
+                $applied++;
+            }
+        });
+
+        return response()->json(['ok' => true, 'applied' => $applied]);
+    }
+
+    /**
+     * P3: carry one item to another date inside the close batch (bundles
+     * included, workouts excluded by the caller).
+     */
+    private function closeCarry(PlanItem $item, string $date): void
+    {
+        $this->closeRehome($item, $date, \App\Models\PlanMove::TYPE_CARRY);
+        $item->update(['decision_status' => PlanItem::DECISION_CARRIED]);
+        \App\Services\Plan\TaskSchedulingService::syncTaskFromItem($item->fresh());
+    }
+
+    /**
+     * P3: minimal rehome for the close batch (same-week or cross-week plan,
+     * history row with reason day_close, clock preserved).
+     */
+    private function closeRehome(PlanItem $item, string $date, string $moveType, array $extra = []): void
+    {
+        $targetPlanId = $item->weekly_plan_id;
+        $targetWeek = WeeklyPlan::weekStartFor($date)->toDateString();
+        if ($targetWeek !== $item->plan->week_start->toDateString()) {
+            $targetPlanId = WeeklyPlan::firstOrCreate(
+                ['user_id' => $item->user_id, 'week_start' => $targetWeek],
+                ['status' => WeeklyPlan::STATUS_DRAFT]
+            )->id;
+        }
+
+        $item->moves()->create([
+            'from_date' => $item->date->toDateString(),
+            'to_date' => $date,
+            'from_period' => $item->period,
+            'to_period' => $extra['period'] ?? $item->period,
+            'from_zone_id' => $item->day_zone_id,
+            'to_zone_id' => $extra['day_zone_id'] ?? $item->day_zone_id,
+            'move_type' => $moveType,
+            'reason' => 'day_close',
+        ]);
+
+        $query = PlanItem::where('weekly_plan_id', $targetPlanId)->whereDate('date', $date);
+        if (array_key_exists('period', $extra) ? $extra['period'] === null : $item->period === null) {
+            $query->whereNull('period');
+        } else {
+            $query->where('period', $extra['period'] ?? $item->period);
+        }
+
+        $item->update(array_merge([
+            'weekly_plan_id' => $targetPlanId,
+            'date' => $date,
+            'sort_order' => (int) ($query->max('sort_order') ?? -1) + 1,
+        ], $extra));
+    }
+
+    /**
+     * P1: scoped fragment for the planner "Today plan" block.
+     * Same dayData + timeline as day(), partial HTML only (no layout).
+     * GET /plans/day/{date}/fragment?gaps=0|1 → {ok, date, html}
+     */
+    public function fragment(Request $request, string $date)
+    {
+        $user = Auth::user();
+
+        try {
+            $day = Carbon::parse($date)->startOfDay();
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
+        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
+
+        $gaps = $request->boolean('gaps', true);
+        $timeline = $this->timelinePayload($user, $day, $gaps);
+
         $hm = fn ($m) => sprintf('%d:%02d', intdiv((int) $m, 60), ((int) $m) % 60);
         $html = view('plans.day._fragment', array_merge($this->dayData($user, $day), [
             'timeline' => $timeline,
             'gapsOn' => $gaps,
             'hm' => $hm,
+            'nowNext' => \App\Services\Plan\NowNextService::forDay($user, $day, $timeline),
+            'closeData' => $this->closePayload($user, $day, $timeline),
         ]))->render();
 
         return response()->json(['ok' => true, 'date' => $day->toDateString(), 'html' => $html])

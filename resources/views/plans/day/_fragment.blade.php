@@ -7,6 +7,13 @@ $tlDone = max(0, (int) ($s['done_minutes'] ?? 0));
 $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
 @endphp
 <section id="tlxRoot" class="tlx" data-date="{{ $day->toDateString() }}" aria-label="{{ __('Today plan') }}">
+    <div id="tlxHead" class="tlx-blockhead">
+        <span class="tlx-blockhead-title">{{ __('Today plan') }}</span>
+        <button type="button" id="tlxCloseDayBtn" class="tlx-btn-ghost">🌙 {{ __('Close day') }}</button>
+    </div>
+
+    @include('plans.day._nownext', ['nowNext' => ($nowNext ?? ['now' => null, 'next' => null, 'zone' => null, 'timer' => null]), 'day' => $day])
+
     <div id="tlxSummary" class="tlx-summary" role="status">
         <span class="tlx-sum">{{ __('Planned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b></span>
         <span class="tlx-dot" aria-hidden="true">·</span>
@@ -59,4 +66,81 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
         </div>
     </div>
     <div id="tlxToast" class="tlx-toast" hidden><span></span></div>
+
+    <div id="tlxCloseBar" class="tlx-closebar" hidden>
+        <span>{{ __('Day is almost over — close it?') }}</span>
+        <button type="button" id="tlxCloseBarOpen" class="tlx-btn-primary">{{ __('Close day') }}</button>
+        <button type="button" id="tlxCloseBarHide" aria-label="{{ __('Dismiss') }}">✕</button>
+    </div>
+
+    <div id="tlxClosePanel" class="tlx-sheet" hidden>
+        <div role="dialog" aria-modal="true" aria-labelledby="tlxCloseTitle">
+            <h2 id="tlxCloseTitle">{{ __('Close day') }}</h2>
+            @php $cd = $closeData ?? ['unfinished' => [], 'gaps' => [], 'sleep' => null, 'reflection' => null, 'summary' => [], 'tomorrow' => ['first' => [], 'total' => 0], 'zones' => []]; @endphp
+            <div class="tlx-close-scroll">
+                <section data-tlx-sec="unfinished">
+                    <h3>{{ __('Unfinished') }} ({{ app_num(count($cd['unfinished'])) }})</h3>
+                    @if(count($cd['unfinished']))
+                        <button type="button" id="tlxCloseAllTomorrow" class="tlx-btn-ghost">{{ __('All → tomorrow') }}</button>
+                        @foreach($cd['unfinished'] as $u)
+                            <div class="tlx-close-row" data-tlx-close-row data-id="{{ $u['id'] }}" data-kind="{{ $u['kind'] }}">
+                                <p class="tlx-close-title">{{ $u['title'] }}</p>
+                                @if($u['start'] && $u['end'])
+                                    <p class="tlx-nn-meta tlx-tnum" dir="ltr">{{ app_num($u['start']) }}–{{ app_num($u['end']) }}</p>
+                                @endif
+                                <div class="tlx-chips" role="radiogroup" aria-label="{{ $u['title'] }}">
+                                    @if($u['kind'] !== 'workout')
+                                        <label><input type="radio" name="tlx-act-{{ $u['id'] }}" value="tomorrow" checked> {{ __('Tomorrow') }}</label>
+                                    @endif
+                                    <label><input type="radio" name="tlx-act-{{ $u['id'] }}" value="today_zone" @if($u['kind'] === 'workout') checked @endif> {{ __('Today, another slot') }}</label>
+                                    <label><input type="radio" name="tlx-act-{{ $u['id'] }}" value="backlog"> {{ __('Backlog') }}</label>
+                                    <label><input type="radio" name="tlx-act-{{ $u['id'] }}" value="cancel"> {{ __('Skip') }}</label>
+                                </div>
+                                <select data-tlx-zone aria-label="{{ __('Zone') }}">
+                                    @foreach(($cd['zones'] ?? []) as $z)
+                                        <option value="{{ $z['id'] }}" @if(($u['zone_id'] ?? null) == $z['id']) selected @endif>{{ $z['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endforeach
+                    @else
+                        <p class="tlx-empty">{{ __('Nothing unfinished.') }}</p>
+                    @endif
+                </section>
+                @if(count($cd['gaps'] ?? []))
+                    <section data-tlx-sec="gaps">
+                        <h3>{{ __('Empty gaps') }}</h3>
+                        @foreach(array_slice($cd['gaps'], 0, 5) as $gi => $g)
+                            <div class="tlx-close-row">
+                                <p class="tlx-tnum" dir="ltr">{{ app_num($g['start']) }}–{{ app_num($g['end']) }} · {{ app_num($g['minutes']) }}{{ __('min') }}</p>
+                                <button type="button" data-tlx-gap-log="tlx-close-gap-{{ $gi }}">{{ __('What did you do?') }}</button>
+                                @include('plans.day._logform', ['formId' => 'tlx-close-gap-'.$gi, 'day' => $day, 'start' => $g['start'], 'end' => $g['end'], 'open' => false])
+                            </div>
+                        @endforeach
+                    </section>
+                @endif
+                <section data-tlx-sec="night">
+                    <h3>{{ __('Night') }}</h3>
+                    @if(! empty($cd['sleep']))
+                        <div class="tlx-field"><label for="tlxSleep">{{ __('Bedtime') }} ({{ $cd['sleep']['title'] }})</label>
+                            <input type="time" id="tlxSleep" data-routine="{{ $cd['sleep']['routine_id'] }}" data-logged="{{ $cd['sleep']['value'] !== null ? gmdate('H:i', (int) $cd['sleep']['value'] * 60) : '' }}" value="{{ $cd['sleep']['value'] !== null ? gmdate('H:i', (int) $cd['sleep']['value'] * 60) : ($cd['sleep']['target_time'] ? substr($cd['sleep']['target_time'], 0, 5) : '') }}">
+                        </div>
+                    @endif
+                    <div class="tlx-field"><label for="tlxReflection">{{ __('One-sentence reflection (optional)') }}</label>
+                        <textarea id="tlxReflection" rows="2" maxlength="2000" data-reflection-id="{{ $cd['reflection']['id'] ?? '' }}" data-original="{{ $cd['reflection']['note'] ?? '' }}">{{ $cd['reflection']['note'] ?? '' }}</textarea>
+                    </div>
+                </section>
+                <section data-tlx-sec="summary">
+                    <h3>{{ __('Summary') }}</h3>
+                    <p class="tlx-tnum">{{ __('Planned') }} {{ app_num($hm($cd['summary']['planned'] ?? 0)) }} · {{ __('Done') }} {{ app_num($hm($cd['summary']['done'] ?? 0)) }} · {{ __('Unplanned') }} {{ app_num($hm($cd['summary']['unplanned'] ?? 0)) }}</p>
+                    <p>{{ __('Tomorrow') }} ({{ app_num($cd['tomorrow']['total'] ?? 0) }}): {{ implode('، ', array_slice($cd['tomorrow']['first'] ?? [], 0, 3)) }}</p>
+                </section>
+            </div>
+            <div class="tlx-close-foot">
+                <button type="button" id="tlxCloseCancel" class="tlx-btn-ghost">{{ __('Later') }}</button>
+                <button type="button" id="tlxCloseSave" class="tlx-btn-primary" data-url="{{ route('plans.day.close', ['date' => $day->toDateString()]) }}">{{ __('Close day') }}</button>
+            </div>
+            <p class="tlx-form-error" id="tlxCloseError" role="alert" hidden></p>
+        </div>
+    </div>
 </section>

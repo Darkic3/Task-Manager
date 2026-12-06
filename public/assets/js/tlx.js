@@ -28,6 +28,11 @@
       .then(function (j) {
         if (!j || !j.ok || !j.html) throw new Error('bad fragment');
         body.innerHTML = j.html;
+        // P3: the Now/Next card supersedes the legacy hero; keep the hero
+        // only as a fallback while the fragment is unavailable.
+        var hero = document.getElementById('plNextUp');
+        if (hero) hero.setAttribute('hidden', '');
+        paintCloseBar();
         document.dispatchEvent(new CustomEvent('tlx:changed', { detail: { date: j.date } }));
       })
       .catch(function () {
@@ -237,7 +242,251 @@
         }).catch(function () { e.target.disabled = false; });
       }
     });
+
+    /* ══ P3: Now/Next actions + empty-state shortcuts ══ */
+    host.addEventListener('click', function (e) {
+      var root = host.querySelector('#tlxRoot');
+      if (!root) return;
+      var t = e.target.closest ? e.target.closest('[data-tlx-now-start],[data-tlx-now-done],[data-tlx-next-start],[data-tlx-timer-stop],[data-tlx-now-log],[data-tlx-now-carry],[data-tlx-goto-card],[data-tlx-empty-plan],[data-tlx-empty-log]') : null;
+      if (!t || !root.contains(t)) return;
+      var failMsg = 'Something went wrong. Please try again.';
+      if (t.hasAttribute('data-tlx-now-start') || t.hasAttribute('data-tlx-next-start')) {
+        post(t.getAttribute('data-url'), {}).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          toast(root, 'Timer started.');
+          fetchFragment(host);
+        });
+        return;
+      }
+      if (t.hasAttribute('data-tlx-timer-stop')) {
+        post(t.getAttribute('data-url'), {}).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          if (res.body.bundle_prompt && res.body.bundle_prompt.show) {
+            ensureFinishSheet(res.body.bundle_prompt.plan_item_id);
+          }
+          fetchFragment(host);
+        });
+        return;
+      }
+      if (t.hasAttribute('data-tlx-now-done')) {
+        post(t.getAttribute('data-url'), { execution_status: 'completed' }).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          fetchFragment(host);
+        });
+        return;
+      }
+      if (t.hasAttribute('data-tlx-now-log')) {
+        var modal = root.querySelector('#tlxExecModal');
+        if (modal) {
+          modal.hidden = false;
+          modal.setAttribute('data-url', t.getAttribute('data-url'));
+          var card = root.querySelector('[data-item="' + t.getAttribute('data-url').match(/(\d+)$/)[1] + '"]');
+          modal.setAttribute('data-standalone', card ? card.getAttribute('data-standalone') : '1');
+        }
+        var menu = t.closest('details.tlx-menu');
+        if (menu) menu.removeAttribute('open');
+        return;
+      }
+      if (t.hasAttribute('data-tlx-now-carry')) {
+        post(t.getAttribute('data-url'), {}).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          fetchFragment(host);
+        });
+        var menu2 = t.closest('details.tlx-menu');
+        if (menu2) menu2.removeAttribute('open');
+        return;
+      }
+      if (t.hasAttribute('data-tlx-goto-card')) {
+        var sec = root.querySelector('[data-item="' + t.getAttribute('data-item') + '"]');
+        if (sec && sec.scrollIntoView) { try { sec.scrollIntoView({ block: 'center' }); } catch (_) {} }
+        var menu3 = t.closest('details.tlx-menu');
+        if (menu3) menu3.removeAttribute('open');
+        return;
+      }
+      if (t.hasAttribute('data-tlx-empty-plan')) {
+        var add = root.querySelector('.pl-add-link');
+        if (add) { add.click(); }
+        else { var z = root.querySelector('#tlxZones'); if (z && z.scrollIntoView) z.scrollIntoView(); }
+        return;
+      }
+      if (t.hasAttribute('data-tlx-empty-log')) {
+        var gapBtn = root.querySelector('[data-tlx-gap-log], [data-toggle-form]');
+        if (gapBtn) { gapBtn.click(); }
+        return;
+      }
+    });
+
+    /* ══ P3: close-day panel ══ */
+    host.addEventListener('click', function (e) {
+      var root = host.querySelector('#tlxRoot');
+      if (!root) return;
+      var openBtn = e.target.closest ? e.target.closest('#tlxCloseDayBtn,#tlxCloseBarOpen') : null;
+      if (openBtn && root.contains(openBtn)) {
+        var p = root.querySelector('#tlxClosePanel');
+        if (p) p.hidden = false;
+        var bar = root.querySelector('#tlxCloseBar');
+        if (bar && openBtn.id === 'tlxCloseBarOpen') bar.hidden = true;
+        return;
+      }
+      if (e.target.closest && e.target.closest('#tlxCloseBarHide')) {
+        var bar2 = root.querySelector('#tlxCloseBar');
+        if (bar2) bar2.hidden = true;
+        try {
+          var d = root.getAttribute('data-date');
+          localStorage.setItem('tlx.closebar.dismiss.' + d, '1');
+        } catch (_) {}
+        return;
+      }
+      if (e.target.closest && e.target.closest('#tlxCloseCancel')) {
+        var p2 = root.querySelector('#tlxClosePanel');
+        if (p2) p2.hidden = true;
+        return;
+      }
+      if (e.target.closest && e.target.closest('#tlxCloseAllTomorrow')) {
+        root.querySelectorAll('[data-tlx-close-row]').forEach(function (row) {
+          if (row.getAttribute('data-kind') === 'workout') return;
+          var r = row.querySelector('input[value="tomorrow"]');
+          if (r) r.checked = true;
+        });
+        return;
+      }
+      var gapBtn = e.target.closest ? e.target.closest('[data-tlx-gap-log]') : null;
+      if (gapBtn && root.contains(gapBtn)) {
+        var f = document.getElementById(gapBtn.getAttribute('data-tlx-gap-log'));
+        if (f) f.hidden = !f.hidden;
+        return;
+      }
+      if (e.target.closest && e.target.closest('#tlxCloseSave')) {
+        tlxCloseSave(host, root, e.target.closest('#tlxCloseSave'));
+      }
+    });
   }
+
+  /* P3: close-day submit: reflection + sleep first, then the batch. */
+  function tlxCloseSave(host, root, btn) {
+    var failMsg = 'Something went wrong. Please try again.';
+    var err = root.querySelector('#tlxCloseError');
+    if (err) err.hidden = true;
+    btn.disabled = true;
+    var panel = root.querySelector('#tlxClosePanel');
+    var date = root.getAttribute('data-date');
+
+    function saveReflection() {
+      var ta = root.querySelector('#tlxReflection');
+      if (!ta) return Promise.resolve();
+      var note = ta.value.trim();
+      if (!note) return Promise.resolve();
+      if (note === (ta.getAttribute('data-original') || '')) return Promise.resolve();
+      var rid = ta.getAttribute('data-reflection-id');
+      if (rid) {
+        return patch('/planner/day-logs/' + rid, { note: note });
+      }
+      return post('/planner/day-logs', {
+        date: date, kind: 'journal', title: 'بازتاب روز', note: note,
+      });
+    }
+
+    function saveSleep() {
+      var inp = root.querySelector('#tlxSleep');
+      if (!inp) return Promise.resolve();
+      if (!inp.value) return Promise.resolve();
+      if (inp.value === inp.getAttribute('data-logged')) return Promise.resolve();
+      var parts = inp.value.split(':');
+      var mins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+      var rid = inp.getAttribute('data-routine');
+      return post('/planner/routines/' + rid + '/log?date=' + encodeURIComponent(date), { value: mins });
+    }
+
+    function saveBatch() {
+      var items = [];
+      root.querySelectorAll('[data-tlx-close-row]').forEach(function (row) {
+        var checked = row.querySelector('input[type="radio"]:checked');
+        if (!checked) return;
+        var payload = { id: parseInt(row.getAttribute('data-id'), 10), action: checked.value };
+        if (checked.value === 'today_zone') {
+          var sel = row.querySelector('[data-tlx-zone]');
+          payload.zone_id = sel ? parseInt(sel.value, 10) : null;
+        }
+        items.push(payload);
+      });
+      var saveBtn = panel.querySelector('#tlxCloseSave');
+      var url = saveBtn.getAttribute('data-url');
+      if (!items.length) return Promise.resolve({ body: { ok: true, applied: 0 } });
+      return post(url, { items: items });
+    }
+
+    saveReflection()
+      .then(saveSleep)
+      .then(saveBatch)
+      .then(function (res) {
+        btn.disabled = false;
+        if (!res.body.ok) {
+          if (err) { err.textContent = res.body.message || failMsg; err.hidden = false; }
+          return;
+        }
+        var p = root.querySelector('#tlxClosePanel');
+        if (p) p.hidden = true;
+        toast(root, 'روز بسته شد');
+        fetchFragment(host);
+      })
+      .catch(function () {
+        btn.disabled = false;
+        if (err) { err.textContent = failMsg; err.hidden = false; }
+      });
+  }
+
+  /* P3: evening close bar (20:00+, open items, dismissible per day). */
+  function paintCloseBar() {
+    var host = document.getElementById('tlxHost');
+    var root = host ? host.querySelector('#tlxRoot') : null;
+    if (!host || !root) return;
+    var bar = root.querySelector('#tlxCloseBar');
+    if (!bar) return;
+    var open = root.querySelectorAll('[data-tlx-close-row]').length;
+    if (!open) { bar.hidden = true; return; }
+    if (new Date().getHours() < 20) { bar.hidden = true; return; }
+    try {
+      if (localStorage.getItem('tlx.closebar.dismiss.' + root.getAttribute('data-date')) === '1') { bar.hidden = true; return; }
+    } catch (_) {}
+    var panel = root.querySelector('#tlxClosePanel');
+    bar.hidden = panel && !panel.hidden ? true : false;
+  }
+
+  /* P3: light now/next refresh every 60s + live timer tick. */
+  setInterval(function () {
+    var root = document.querySelector('#tlxRoot');
+    if (!root || document.hidden) return;
+    var host = document.getElementById('tlxHost');
+    var url = host ? host.getAttribute('data-url') : null;
+    if (!url) return;
+    var date = root.getAttribute('data-date');
+    fetch(url.replace(/\/fragment$/, '/nownext'), {
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin',
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.html) return;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = j.html;
+        var fresh = tmp.querySelector('#tlxNowNext');
+        var cur = root.querySelector('#tlxNowNext');
+        if (fresh && cur) cur.replaceWith(fresh);
+      })
+      .catch(function () {});
+  }, 60000);
+  setInterval(function () {
+    document.querySelectorAll('[data-tlx-elapsed]').forEach(function (el) {
+      var base = parseInt(el.getAttribute('data-tlx-elapsed'), 10) || 0;
+      if (!el._t0) el._t0 = Date.now();
+      var s = base + Math.floor((Date.now() - el._t0) / 1000);
+      var h = String(Math.floor(s / 3600)).padStart(2, '0');
+      var m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      var sec = String(s % 60).padStart(2, '0');
+      el.textContent = h + ':' + m + ':' + sec;
+    });
+  }, 1000);
+  document.addEventListener('visibilitychange', function () { paintCloseBar(); });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bindHost);
