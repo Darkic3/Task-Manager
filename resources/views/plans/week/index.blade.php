@@ -543,7 +543,7 @@ footer { max-width: 100%; overflow-x: clip; }
                 <a class="pe-glass-btn" href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString()]) }}">
                     <i class="bi bi-bullseye"></i> {{ __('Weekly Expectations') }}
                 </a>
-                <a class="pe-glass-btn" href="{{ route('plans.day.index') }}">
+                <a class="pe-glass-btn" href="{{ route('planner.index', ['view' => 'day']) }}">
                     <i class="bi bi-sun"></i> {{ __('Daily Execution') }}
                 </a>
                 <a class="pe-glass-btn" href="{{ route('plans.needs.index') }}">
@@ -574,7 +574,7 @@ footer { max-width: 100%; overflow-x: clip; }
                 <div class="pw-menu-list">
                     <a href="{{ route('plans.zones.index', ['date' => $week->toDateString()]) }}"><i class="bi bi-clock"></i> {{ __('Day zones') }}</a>
                     <a href="{{ route('plans.expectations.index', ['weekStart' => $week->toDateString()]) }}"><i class="bi bi-bullseye"></i> {{ __('Weekly Expectations') }}</a>
-                    <a href="{{ route('plans.day.index') }}"><i class="bi bi-sun"></i> {{ __('Daily Execution') }}</a>
+                    <a href="{{ route('planner.index', ['view' => 'day']) }}"><i class="bi bi-sun"></i> {{ __('Daily Execution') }}</a>
                     <a href="{{ route('plans.needs.index') }}"><i class="bi bi-exclamation-circle"></i> {{ __('Needs Attention') }}
                         @if($pendingPastCount > 0)<span class="pw-mini-count">{{ app_num($pendingPastCount) }}</span>@endif
                     </a>

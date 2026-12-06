@@ -112,9 +112,9 @@ class WeeklyPlanningAuditTest extends TestCase
         $this->assertSame(1, $board->viewData('pendingPastCount'));
 
         $pastDay = WeeklyPlan::weekStartFor(today())->subDays(1)->toDateString();
+        // P4: the standalone day page redirects into the planner.
         $day = $this->actingAs($user)->get(route('plans.day.index', ['date' => $pastDay]));
-        $day->assertOk();
-        $this->assertSame(1, $day->viewData('pendingPastCount'));
+        $day->assertRedirect(route('planner.index', ['view' => 'day', 'date' => $pastDay]));
     }
 
     public function test_frequency_and_completion_expectations_are_supported(): void

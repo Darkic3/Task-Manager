@@ -16,86 +16,24 @@ class PlanDayController extends Controller
     use GroupsPlanItems;
 
     /**
-     * Daily execution page for one date (today by default).
-     * A3 renders the DayTimelineService timeline; ?legacy=1 keeps the
-     * pre-A3 board until A6. All legacy view data is still passed so
-     * existing consumers/tests keep working.
+     * Daily execution now lives in the planner (P4): the old standalone
+     * page redirects to /planner?view=day&date=. Action endpoints
+     * (/plans/day/time, /daylog, /close, /fragment, /nownext) stay.
      */
     public function day(Request $request, ?string $date = null)
     {
-        $user = Auth::user();
-
-        // Users without any zone get the five default bands (idempotent):
-        // workout blocks and the timeline need a band to land in.
-        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
-
-        try {
-            $day = $date === null ? today()->startOfDay() : Carbon::parse($date)->startOfDay();
-        } catch (\Throwable $e) {
-            return redirect()->route('plans.day.index');
-        }
-
-        if ($request->boolean('legacy', false)) {
-            return $this->legacyDay($user, $day);
-        }
-
-        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
-
-        $timeline = app(\App\Services\DayTimelineService::class)->day($user, $day, [
-            'gaps' => $request->boolean('gaps', true),
-        ]);
-
-        // Enrich timeline plan rows with study part labels (no extra
-        // per-row queries: one batched stats call for the day's tasks).
-        $tlTaskIds = collect($timeline['zones'] ?? [])->flatMap(fn ($z) => $z['rows'] ?? [])
-            ->merge($timeline['unzoned'] ?? [])
-            ->pluck('ids.task_id')->filter()->unique()->map(fn ($v) => (int) $v)->values()->all();
-        $tlStats = $tlTaskIds !== [] ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $tlTaskIds) : [];
-        $partByItem = [];
-        foreach ($tlStats as $tid => $st) {
-            foreach ($st['parts'] ?? [] as $pt) {
-                $partByItem[$pt['plan_item_id']] = $pt;
+        $params = ['view' => 'day'];
+        $raw = $date ?? $request->input('date') ?? today()->toDateString();
+        if ($raw !== null && $raw !== '') {
+            try {
+                $params['date'] = Carbon::parse($raw)->toDateString();
+            } catch (\Throwable $e) {
+                // Unparseable date → today (same fallback the page had).
+                $params['date'] = today()->toDateString();
             }
         }
-        $enrich = function ($rows) use ($partByItem) {
-            foreach ($rows as &$r) {
-                if (($r['source'] ?? null) === 'plan' && isset($r['plan_item_id']) && isset($partByItem[$r['plan_item_id']])) {
-                    $r['study_part'] = $partByItem[$r['plan_item_id']];
-                }
-            }
-            unset($r);
 
-            return $rows;
-        };
-        foreach (($timeline['zones'] ?? []) as $zi => $z) {
-            $timeline['zones'][$zi]['rows'] = $enrich($z['rows'] ?? []);
-        }
-        $timeline['unzoned'] = $enrich($timeline['unzoned'] ?? []);
-
-        // Pending allocations of the next 3 days for the pull-forward drawer.
-        // Workouts are excluded: tomorrow's training can never be done today.
-        $upcoming = PlanItem::forUser($user->id)->pending()
-            ->whereNull('workout_day_id')
-            ->whereDate('date', '>', $day->toDateString())
-            ->whereDate('date', '<=', $day->copy()->addDays(3)->toDateString())
-            ->with(['task:id,title'])
-            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
-            ->limit(30)
-            ->get();
-
-        return view('plans.day.timeline', array_merge($this->dayData($user, $day), [
-            'timeline' => $timeline,
-            'gapsOn' => $request->boolean('gaps', true),
-            'upcoming' => $upcoming,
-        ]));
-    }
-
-    /**
-     * Pre-A3 board (period groups). Kept for ?legacy=1 until A6.
-     */
-    private function legacyDay($user, Carbon $day)
-    {
-        return view('plans.day.index', $this->dayData($user, $day));
+        return redirect()->route('planner.index', $params, 302);
     }
 
     /**
@@ -123,70 +61,11 @@ class PlanDayController extends Controller
         return ['is_rest' => $isRest, 'date' => $key, 'week_start' => $week->toDateString()];
     }
     /**
-     * Shared day payload: plan + items + groups + counters.
-     * View-data keys are frozen (WeeklyExecutionTest asserts them).
+     * Shared day payload for the tlx fragment (P4: trimmed to what the
+     * fragment renders — goal widgets only; rows come from the timeline).
      */
     private function dayData($user, Carbon $day): array
     {
-        $plan = WeeklyPlan::where('user_id', $user->id)
-            ->whereDate('week_start', WeeklyPlan::weekStartFor($day)->toDateString())
-            ->first();
-
-        $items = $plan
-            ? PlanItem::forUser($user->id)
-                ->where('weekly_plan_id', $plan->id)
-                ->whereDate('date', $day->toDateString())
-                ->with([
-                    'task' => fn ($q) => $q->select('id', 'user_id', 'project_id', 'title', 'status', 'priority', 'due_date', 'completed_at'),
-                    'task.project' => fn ($q) => $q->select('id', 'name'),
-                    'timeEntries' => fn ($q) => $q->orderBy('started_at'),
-                    'dayLogs' => fn ($q) => $q->orderBy('id'),
-                    'moves' => fn ($q) => $q->orderByDesc('id')->limit(1),
-                    'members.task' => fn ($q) => $q->select('id', 'title', 'project_id', 'status'),
-                    'members.task.project' => fn ($q) => $q->select('id', 'name'),
-                ])
-                ->orderBy('sort_order')->orderBy('id')
-                ->get()
-            : collect();
-
-        // User-wide unresolved count: banner must not miss allocations
-        // whose week differs from the viewed day's plan. Workouts never
-        // count here, performed or not.
-        $pendingPastCount = $plan
-            ? PlanItem::forUser($user->id)->unresolved()->withoutWorkouts(app(\App\Services\WorkoutBlockService::class)->activeDayTitles($user))->count()
-            : 0;
-
-        // Actuals already recorded against this day's allocations.
-        $actualSeconds = (int) $items->flatMap->timeEntries
-            ->where('status', \App\Models\TimeEntry::STATUS_STOPPED)
-            ->sum('duration_seconds');
-        $actualQuantity = (float) $items->flatMap->dayLogs->sum('amount');
-
-        $taskIds = $items->whereNotNull('task_id')->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
-        $planStats = $taskIds !== []
-            ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $taskIds)
-            : [];
-
-        // K2: open bundles with stopped-but-unshared entries (one query, no N+1).
-        $unrecordedBundles = [];
-        $bundleIds = $items->where('is_bundle', true)->filter(fn ($i) => $i->session_closed_at === null)->pluck('id')->values()->all();
-        if ($bundleIds !== []) {
-            $sharedIds = \App\Models\TimeEntryTaskShare::where('user_id', $user->id)
-                ->whereIn('time_entry_id', \App\Models\TimeEntry::where('user_id', $user->id)->whereIn('plan_item_id', $bundleIds)->pluck('id'))
-                ->pluck('time_entry_id')->unique()->flip();
-            $stopped = \App\Models\TimeEntry::where('user_id', $user->id)
-                ->whereIn('plan_item_id', $bundleIds)->where('status', \App\Models\TimeEntry::STATUS_STOPPED)
-                ->get(['id', 'plan_item_id'])->groupBy('plan_item_id');
-            foreach ($stopped as $pid => $rows) {
-                foreach ($rows as $r) {
-                    if (! isset($sharedIds[$r->id])) {
-                        $unrecordedBundles[(int) $pid] = true;
-                        break;
-                    }
-                }
-            }
-        }
-
         // B3: compact goal summary (cached 60s, week of the viewed day).
         $goalCard = \App\Services\Goals\GoalWeekCardService::data($user, $day);
 
@@ -216,15 +95,15 @@ class PlanDayController extends Controller
             'isPast' => $day->lt(today()->startOfDay()),
             'prevDay' => $day->copy()->subDay(),
             'nextDay' => $day->copy()->addDay(),
-            'plan' => $plan,
+            'plan' => null,
             'weekStart' => WeeklyPlan::weekStartFor($day),
-            'items' => $items,
-            'groups' => $this->groupItemsByPeriod($items),
-            'pendingPastCount' => $pendingPastCount,
-            'actualSeconds' => $actualSeconds,
-            'actualQuantity' => $actualQuantity,
-            'planStats' => $planStats,
-            'unrecordedBundles' => $unrecordedBundles,
+            'items' => collect(),
+            'groups' => [],
+            'pendingPastCount' => 0,
+            'actualSeconds' => 0,
+            'actualQuantity' => 0.0,
+            'planStats' => [],
+            'unrecordedBundles' => [],
             'goalCard' => $goalCard,
             'goalShares' => $activeGoal
                 ? \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, $day)
@@ -346,7 +225,6 @@ class PlanDayController extends Controller
             ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])
             ->with(['task:id,title'])
             ->orderBy('sort_order')->orderBy('id')
-            ->limit(4)
             ->get();
 
         return [
@@ -364,8 +242,7 @@ class PlanDayController extends Controller
             ],
             'tomorrow' => [
                 'date' => $tomorrow->toDateString(),
-                'total' => PlanItem::forUser($user->id)->whereDate('date', $tomorrow->toDateString())
-                    ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])->count(),
+                'total' => $tomItems->count(),
                 'first' => $tomItems->take(3)->map(fn ($i) => $i->task?->title ?? $i->title ?? ('#'.$i->id))->values()->all(),
             ],
         ];
@@ -537,9 +414,6 @@ class PlanDayController extends Controller
         } catch (\Throwable $e) {
             abort(404);
         }
-
-        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
-        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
 
         $gaps = $request->boolean('gaps', true);
         $timeline = $this->timelinePayload($user, $day, $gaps);

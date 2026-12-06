@@ -94,7 +94,7 @@ class GoalWeekTargetTest extends TestCase
         $this->assertStringNotContainsString('شکست', $html);
         $this->assertStringContainsString('to minimum', $html); // 30 < 100 → neutral
 
-        $dayHtml = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $dayHtml = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
         $this->assertStringContainsString('data-goal-card', $dayHtml);
     }
 

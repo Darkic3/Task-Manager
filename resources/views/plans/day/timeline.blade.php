@@ -1,3 +1,5 @@
+{{-- @deprecated P4: standalone timeline retired — /plans/day/* redirects to
+      /planner?view=day. Kept for reference; rows still render via the tlx fragment. --}}
 @extends('layouts.app')
 
 @section('title', __('Daily Timeline'))

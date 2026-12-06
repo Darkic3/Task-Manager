@@ -347,6 +347,16 @@ class PlannerController extends Controller
         $days = [];
         // S1′ union read (one extra query for the whole range, data only).
         $rangeItems = $this->planItemsForRange($user, $start->toDateString(), $end->toDateString(), false);
+        // P4: plan chips for the week columns (one extra query for the
+        // range): standalone/bundle/workout allocations with a clock.
+        // Task-linked rows already present via $dayTasks are skipped
+        // (dedupe by task_id, same rule as P2).
+        $chipItems = \App\Models\PlanItem::forUser($user->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
+            ->with(['task:id,status,title'])
+            ->orderBy('date')->orderBy('sort_order')->orderBy('id')
+            ->get();
         for ($i = 0; $i < 7; $i++) {
             $day = $start->copy()->addDays($i);
             $dayTasks = $tasks->filter(
@@ -397,6 +407,7 @@ class PlannerController extends Controller
                 'groups' => $groups,
                 'openCount' => $dayTasks->where('status', '!=', 'completed')->count(),
                 'doneCount' => $dayTasks->where('status', 'completed')->count(),
+                'planChips' => $this->planChipsForDay($dayTasks, $chipItems, $day),
                 'routines' => $todayRoutines,
                 'routineDone' => $dayRoutines['done'],
                 'routineTotal' => $dayRoutines['total'],
@@ -444,6 +455,16 @@ class PlannerController extends Controller
             ->get(['id', 'title', 'status', 'priority', 'due_date'])
             ->groupBy(fn ($t) => Carbon::parse($t->due_date)->toDateString());
 
+        // P4: standalone/bundle allocations have no task row — count them
+        // (one grouped query) so the day counters include PlanItems.
+        $extraByDate = \App\Models\PlanItem::forUser($user->id)
+            ->whereBetween('date', [$gridStart->toDateString(), $gridEnd->toDateString()])
+            ->whereNull('task_id')
+            ->whereNull('workout_day_id')
+            ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
+            ->get(['date', 'title'])
+            ->groupBy(fn ($pi) => $pi->date instanceof Carbon ? $pi->date->toDateString() : substr((string) $pi->date, 0, 10));
+
         // One routine fetch + one completions query, then pure-PHP math.
         $routines = $user->routines()->active()->get(['id', 'user_id', 'frequency', 'days', 'month_days', 'every_n_days', 'created_at']);
         $this->preloadRoutineCompletions($user->id, $routines, $gridStart, $gridEnd);
@@ -478,16 +499,20 @@ class PlannerController extends Controller
                 fn ($pi) => $pi->date && Carbon::parse($pi->date)->toDateString() === $key
             )->values());
             $open = $dayTasks->where('status', '!=', 'completed')->values();
+            // P4: standalone/bundle allocations join the counters (no task row).
+            $extra = $extraByDate->get($key, collect());
+            $openCount = $open->count() + $extra->count();
+            $titles = $open->take(2)->pluck('title')->merge($extra->take(max(0, 2 - min(2, $open->count())))->map(fn ($pi) => $pi->title ?? __('Planned')))->values()->all();
 
             $days[] = [
                 'date' => $cursor->copy(),
                 'key' => $key,
                 'inMonth' => $cursor->month === $monthStart->month,
                 'isToday' => $key === $today,
-                'tasksOpen' => $open->count(),
+                'tasksOpen' => $openCount,
                 'tasksDone' => $dayTasks->count() - $open->count(),
-                'taskTitles' => $open->take(2)->pluck('title')->all(),
-                'taskExtra' => max(0, $open->count() - 2),
+                'taskTitles' => array_slice($titles, 0, 2),
+                'taskExtra' => max(0, $openCount - 2),
                 'routinesTotal' => $occurrencesByDate[$key] ?? 0,
                 'routinesDone' => $doneByDate[$key] ?? 0,
             ];
@@ -3040,6 +3065,46 @@ class PlannerController extends Controller
         }
 
         return ['rate' => $rate, 'streak' => $streak, 'last7' => $last7];
+    }
+
+    /**
+     * P4: compact plan chips for a week column (one card per allocation).
+     * Skips task-linked rows already shown as tasks (dedupe by task_id).
+     * Standalone, bundle and workout allocations always show with a clock.
+     *
+     * @return array<int, array{kind:string, title:string, clock:?string, done:bool}>
+     */
+    private function planChipsForDay(Collection $dayTasks, Collection $chipItems, Carbon $day): array
+    {
+        $taskIds = $dayTasks->pluck('id')->map(fn ($v) => (int) $v)->flip();
+        $key = $day->toDateString();
+        $chips = [];
+        foreach ($chipItems as $pi) {
+            $piDate = $pi->date instanceof Carbon ? $pi->date->toDateString() : substr((string) $pi->date, 0, 10);
+            if ($piDate !== $key) {
+                continue;
+            }
+            if ($pi->task_id !== null && isset($taskIds[(int) $pi->task_id])) {
+                continue;
+            }
+            $clock = $pi->start_time ? substr((string) $pi->start_time, 0, 5) : null;
+            if ($pi->end_time && $clock) {
+                $clock .= '–'.substr((string) $pi->end_time, 0, 5);
+            }
+            $chips[] = [
+                'kind' => $pi->workout_day_id !== null ? 'workout' : (((bool) ($pi->is_bundle ?? false)) ? 'bundle' : 'task'),
+                'title' => $pi->task?->title ?? $pi->title ?? ('#'.$pi->id),
+                'clock' => $clock,
+                'done' => $pi->task !== null
+                    ? $pi->task->status === 'completed'
+                    : $pi->decision_status === \App\Models\PlanItem::DECISION_CARRIED,
+            ];
+            if (count($chips) >= 8) {
+                break;
+            }
+        }
+
+        return $chips;
     }
 
     private function sortByPriority($tasks, bool $byDate = false): Collection

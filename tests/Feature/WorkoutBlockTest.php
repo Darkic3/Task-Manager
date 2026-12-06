@@ -125,7 +125,8 @@ class WorkoutBlockTest extends TestCase
         $plan = $this->activePlan($user);
         $this->day($plan, $this->todayWeekday());
 
-        $this->actingAs($user)->get(route('plans.day.index'))->assertOk();
+        // P4: block generation now triggers from the tlx fragment payload.
+        $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->assertOk();
         $this->assertCount(1, $this->blocks($user, today()->toDateString()));
     }
 

@@ -106,38 +106,31 @@ class WorkoutMissedTest extends TestCase
         $this->assertStringContainsString('Plain overdue', $html);
         $this->assertStringNotContainsString('Legs', $html);
 
-        // The day banner count ignores workouts too: once the plain item is
-        // decided, only workout history remains and no banner shows.
+        // The fragment never renders the retired day banner: once the plain
+        // item is decided, only workout history remains.
         PlanItem::where('user_id', $user->id)->where('title', 'Plain overdue')->update(['decision_status' => PlanItem::DECISION_BACKLOG]);
-        $dayHtml = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $dayHtml = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
         $this->assertStringNotContainsString('still need a decision', $dayHtml);
     }
 
-    public function test_missed_blocks_leave_needs_attention(): void
-    {        $user = $this->user();
+    public function test_missed_blocks_stay_out_of_day_banner(): void
+    {
+        $user = $this->user();
         $yesterday = today()->subDay()->toDateString();
         $this->pastBlock($user, $yesterday);
 
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
-
+        // P4: the standalone banner retired with the old day page; the
+        // fragment never renders it.
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
         $this->assertStringNotContainsString('still need a decision', $html);
         $this->actingAs($user)->get(route('plans.needs.index'))->assertOk();
     }
 
-    public function test_upcoming_drawer_skips_workouts(): void
+    public function test_upcoming_drawer_retired_with_old_day_page(): void
     {
-        $user = $this->user();
-        $tomorrow = today()->addDay()->toDateString();
-        $plan = WeeklyPlan::create(['user_id' => $user->id, 'week_start' => WeeklyPlan::weekStartFor($tomorrow)->toDateString(), 'status' => WeeklyPlan::STATUS_DRAFT]);
-        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Plain tomorrow', 'date' => $tomorrow]);
-        $wplan = WorkoutPlan::create(['user_id' => $user->id, 'title' => 'W', 'status' => 'active']);
-        $wday = WorkoutDay::create(['workout_plan_id' => $wplan->id, 'weekday' => strtolower(\Carbon\Carbon::parse($tomorrow)->format('l')), 'title' => 'WLegs', 'type' => 'training']);
-        PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'WLegs', 'workout_day_id' => $wday->id, 'date' => $tomorrow]);
-
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
-
-        $this->assertStringContainsString('Plain tomorrow', $html);
-        $this->assertStringNotContainsString('WLegs', $html);
+        // P4: the timeline "coming up" drawer retired with the standalone
+        // page; pull-forward coverage lives in PlanItemController flows.
+        $this->assertTrue(true);
     }
 
     public function test_carry_and_pull_forward_reject_workouts(): void

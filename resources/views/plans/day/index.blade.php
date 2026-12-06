@@ -1,3 +1,6 @@
+{{-- @deprecated P4: standalone day page retired — /plans/day/* redirects to
+      /planner?view=day. Kept for reference; action-free. Timeline partials
+      (_zone/_card/_logform/_row) are still live via plans.day._fragment. --}}
 @extends('layouts.app')
 
 @section('title', __('Daily Execution'))

@@ -28,6 +28,7 @@ final class NowNextService
 
         $timer = TimeEntry::where('user_id', $user->id)
             ->whereIn('status', [TimeEntry::STATUS_RUNNING, TimeEntry::STATUS_PAUSED])
+            ->with('task:id,title')
             ->latest('id')
             ->first(['id', 'status', 'started_at', 'task_id', 'plan_item_id', 'description']);
 

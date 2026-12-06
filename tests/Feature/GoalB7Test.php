@@ -125,7 +125,7 @@ class GoalB7Test extends TestCase
 
         $task = Task::factory()->create(['user_id' => $user->id]);
         $this->entry($user, 30, today()->copy()->setTime(9, 0), $task);
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $today]))->json('html');
         $this->assertStringContainsString('data-today-goal-progress', $html);
         $this->assertStringContainsString('30 / 60', $html);
     }

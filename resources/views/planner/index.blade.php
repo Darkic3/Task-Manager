@@ -3085,7 +3085,7 @@ body:has(.pl-task-menu.is-open)::before {
                     <i class="bi bi-calendar-week" style="color:#059669;"></i>
                     <span class="pl-section-title">{{ __('Weekly plan for this day') }}</span>
                     <span class="pl-section-count" style="background:#d1fae5;color:#065f46;">{{ app_num($planDayCount) }}</span>
-                    <a href="{{ route('plans.day.index', ['date' => $date->toDateString()]) }}"
+                    <a href="#tlxHost"
                        style="margin-inline-start:auto;font-size:12px;font-weight:700;color:#059669;text-decoration:none;">
                         {{ __('Open Daily Execution') }} <i class="bi bi-arrow-right"></i>
                     </a>
@@ -3419,6 +3419,9 @@ body:has(.pl-task-menu.is-open)::before {
             ])->values();
         @endphp
         <div class="pw-grid" id="plWeek" data-week-days='@json($weekDaysMeta)' data-periods='@json($weekPeriodsMeta)' data-projects='@json($backlogProjects ?? [])'>
+            <div style="grid-column:1/-1;display:flex;justify-content:flex-end;">
+                <a href="{{ route('plans.week.index', ['weekStart' => $start->toDateString()]) }}" style="font-size:12px;font-weight:800;color:#059669;text-decoration:none;">{{ __('Arrange week') }} <i class="bi bi-arrow-right"></i></a>
+            </div>
             @if(isset($activeWorkoutPlan) && isset($workoutWeek))
                 <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f3ff;border:1px solid #ede9fe;border-radius:12px;padding:10px 14px;margin-bottom:4px;">
                     <span style="font-size:12px;font-weight:800;color:#5b21b6;display:inline-flex;align-items:center;gap:6px;">

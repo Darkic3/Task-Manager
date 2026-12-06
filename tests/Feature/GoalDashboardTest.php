@@ -68,7 +68,7 @@ class GoalDashboardTest extends TestCase
         \App\Models\GoalWeekTarget::create(['user_id' => $user->id, 'goal_id' => $goal->id, 'week_start' => $ws->toDateString(),
             'levels' => ['minutes' => ['floor' => 100, 'target' => 200, 'stretch' => 300]]]);
 
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
         $this->assertStringContainsString('data-goal-today-widget', $html);
         $this->assertStringContainsString('today is enough', $html);
     }

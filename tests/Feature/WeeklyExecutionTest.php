@@ -52,14 +52,14 @@ class WeeklyExecutionTest extends TestCase
         $this->item($user, $plan, ['date' => today()->toDateString(), 'period' => 'morning']);
         $this->item($user, $plan, ['title' => 'Loose', 'date' => today()->toDateString(), 'period' => null]);
 
+        // P4: the standalone day page redirects into the planner; the same
+        // rows now render inside the tlx fragment.
         $response = $this->actingAs($user)->get(route('plans.day.index'));
+        $response->assertRedirect(route('planner.index', ['view' => 'day', 'date' => today()->toDateString()]));
 
-        $response->assertOk();
-        $this->assertTrue($response->viewData('isToday'));
-        $this->assertCount(2, $response->viewData('items'));
-        $groups = $response->viewData('groups');
-        $this->assertSame('morning', $groups[0]['key']);
-        $this->assertNull($groups[count($groups) - 1]['key']); // unassigned tail
+        $frag = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
+        $this->assertStringContainsString('Study math', $frag);
+        $this->assertStringContainsString('Loose', $frag);
     }
 
     public function test_selected_date_navigation_and_invalid_date(): void
@@ -68,12 +68,10 @@ class WeeklyExecutionTest extends TestCase
         $yesterday = today()->subDay()->toDateString();
 
         $response = $this->actingAs($user)->get(route('plans.day.index', ['date' => $yesterday]));
-        $response->assertOk();
-        $this->assertSame($yesterday, $response->viewData('day')->toDateString());
-        $this->assertTrue($response->viewData('isPast'));
+        $response->assertRedirect(route('planner.index', ['view' => 'day', 'date' => $yesterday]));
 
         $this->actingAs($user)->get(route('plans.day.index', ['date' => 'junk']))
-            ->assertRedirect(route('plans.day.index'));
+            ->assertRedirect(route('planner.index', ['view' => 'day', 'date' => today()->toDateString()]));
     }
 
     // ── Task-linked execution ─────────────────────────────────────
@@ -88,8 +86,9 @@ class WeeklyExecutionTest extends TestCase
         ]);
         $item = $this->item($user, $plan, ['task_id' => $task->id, 'title' => null, 'date' => today()->toDateString()]);
 
-        $response = $this->actingAs($user)->get(route('plans.day.index', ['date' => today()->toDateString()]));
-        $response->assertOk();
+        // P4: rendering moved to the tlx fragment; task truth still derives per row.
+        $frag = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
+        $this->assertStringContainsString($task->title, $frag);
         $this->assertSame('completed', $item->fresh()->executionState()['key']);
 
         // Completing the task never changes decision_status or schedules.

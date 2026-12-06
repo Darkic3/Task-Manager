@@ -86,7 +86,7 @@
                 <p class="pe-hero-sub">{{ __('Unfinished allocations stay here until you decide — nothing moves automatically') }}</p>
             </div>
             <div class="pe-hero-nav">
-                <a class="pe-glass-btn" href="{{ route('plans.day.index') }}"><i class="bi bi-sun"></i> {{ __('Daily Execution') }}</a>
+                <a class="pe-glass-btn" href="{{ route('planner.index', ['view' => 'day']) }}"><i class="bi bi-sun"></i> {{ __('Daily Execution') }}</a>
                 <a class="pe-glass-btn" href="{{ route('plans.week.index') }}"><i class="bi bi-calendar-week"></i> {{ __('Weekly Planning') }}</a>
             </div>
         </div>

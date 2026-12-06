@@ -29,7 +29,7 @@ class DayTimelineViewTest extends TestCase
         ]);
     }
 
-    // ── Render ──
+    // ── Render (P4: the standalone day page redirects; rows render in the fragment) ──
     public function test_day_renders_zones_cards_and_summary(): void
     {
         $user = $this->user();
@@ -38,35 +38,33 @@ class DayTimelineViewTest extends TestCase
         $plan = $this->plan($user, $date);
         PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Study math', 'date' => $date, 'start_time' => '09:00', 'end_time' => '10:00', 'expected_minutes' => 60]);
 
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $this->actingAs($user)->get(route('plans.day.index'))->assertRedirect(route('planner.index', ['view' => 'day', 'date' => $date]));
 
-        $this->assertStringContainsString('Daily Timeline', $html);
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $date]))->json('html');
         $this->assertStringContainsString('Study math', $html);
         $this->assertStringContainsString('1:00', $html); // planned H:MM
-        $this->assertStringContainsString('Day zones', $html);
-        // legacy view-data keys still passed
-        $this->assertStringContainsString('Legacy view', $html);
     }
 
-    public function test_day_without_zones_links_to_setup(): void
+    public function test_day_without_zones_still_renders_defaults(): void
     {
         $user = $this->user();
 
-        $html = $this->actingAs($user)->get(route('plans.day.index'))->assertOk()->getContent();
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
 
-        $this->assertStringContainsString(route('plans.zones.index'), $html);
+        $this->assertStringContainsString('tlxZones', $html);
     }
 
-    public function test_legacy_view_stays_available(): void
+    public function test_legacy_view_redirects_to_planner(): void
     {
         $user = $this->user();
         $date = today()->toDateString();
         $plan = $this->plan($user, $date);
         PlanItem::create(['weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Legacy row', 'date' => $date, 'period' => 'morning']);
 
-        $html = $this->actingAs($user)->get(route('plans.day.index', ['legacy' => 1]))->assertOk()->getContent();
+        $this->actingAs($user)->get(route('plans.day.index', ['legacy' => 1]))
+            ->assertRedirect(route('planner.index', ['view' => 'day', 'date' => $date]));
 
-        $this->assertStringContainsString('px-group', $html);
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $date]))->json('html');
         $this->assertStringContainsString('Legacy row', $html);
     }
 
@@ -76,10 +74,10 @@ class DayTimelineViewTest extends TestCase
         app(DayZoneService::class)->ensureDefaults($user);
 
         // Gaps render by default (past date → full-span gaps).
-        $html = $this->actingAs($user)->get(route('plans.day.index', ['date' => '2020-01-04']))->assertOk()->getContent();
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => '2020-01-04']))->json('html');
         $this->assertStringContainsString('free', $html);
 
-        $html = $this->actingAs($user)->get(route('plans.day.index', ['date' => '2020-01-04', 'gaps' => 0]))->assertOk()->getContent();
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => '2020-01-04', 'gaps' => 0]))->json('html');
         $this->assertStringNotContainsString('free (', $html);
     }
 

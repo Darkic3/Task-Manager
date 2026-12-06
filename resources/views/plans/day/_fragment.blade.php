@@ -23,6 +23,7 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
     </div>
 
     <div id="tlxGoal">
+        @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
         @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null), 'dayTargets' => ($goalDayTargets ?? collect()), 'dayProjects' => ($goalDayProjects ?? collect())])
     </div>
 

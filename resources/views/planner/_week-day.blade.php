@@ -2,7 +2,7 @@
 @php
     $dayDate = $day['date'];
     $dayISO = $dayDate->toDateString();
-    $hasContent = count($day['groups']) > 0 || count($day['routines']) > 0;
+    $hasContent = count($day['groups']) > 0 || count($day['routines']) > 0 || count($day['planChips'] ?? []) > 0;
     if ($isFa) {
         $jal = \Morilog\Jalali\Jalalian::fromCarbon($dayDate);
         $wdName = $jal->format('l');
@@ -67,6 +67,19 @@
             </div>
         @endforeach
     </div>
+
+    @if(!empty($day['planChips']))
+        <div class="pw-plan" data-day-plans style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">
+            @foreach($day['planChips'] as $chip)
+                <a href="{{ route('planner.index', ['view' => 'day', 'date' => $dayISO]) }}" title="{{ $chip['title'] }}" style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#334155;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 8px;text-decoration:none;min-height:44px;overflow:hidden;">
+                    <span style="width:8px;height:8px;border-radius:50%;flex-shrink:0;background:{{ $chip['kind'] === 'workout' ? '#7c3aed' : ($chip['kind'] === 'bundle' ? '#0369a1' : '#059669') }};" aria-hidden="true"></span>
+                    @if($chip['done'])<span aria-hidden="true" style="color:#16a34a;">✓</span>@endif
+                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $chip['title'] }}</span>
+                    @if($chip['clock'])<span class="pf-num" dir="ltr" style="color:#94a3b8;flex-shrink:0;">{{ $chip['clock'] }}</span>@endif
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     <div class="pw-day-empty" data-day-empty @if($hasContent) hidden @endif>
         <i class="bi bi-cup-hot"></i>
