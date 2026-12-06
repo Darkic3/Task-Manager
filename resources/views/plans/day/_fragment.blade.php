@@ -1,0 +1,61 @@
+{{-- P1: planner "Today plan" fragment. Rendered by PlanDayController@fragment only (no layout).
+      Wrapper ids are tlx-*; timeline rows reuse plans.day._zone/_card for parity (see decision log). --}}
+@php
+$s = $timeline['summary'] ?? ['planned_minutes' => 0, 'done_minutes' => 0, 'unplanned_minutes' => 0];
+$tlPlanned = max(0, (int) ($s['planned_minutes'] ?? 0));
+$tlDone = max(0, (int) ($s['done_minutes'] ?? 0));
+$tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
+@endphp
+<section id="tlxRoot" class="tlx" data-date="{{ $day->toDateString() }}" aria-label="{{ __('Today plan') }}">
+    <div id="tlxSummary" class="tlx-summary" role="status">
+        <span class="tlx-sum">{{ __('Planned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b></span>
+        <span class="tlx-dot" aria-hidden="true">·</span>
+        <span class="tlx-sum">{{ __('Done') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlDone)) }}</b></span>
+        <span class="tlx-dot" aria-hidden="true">·</span>
+        <span class="tlx-sum">{{ __('Unplanned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlUnplanned)) }}</b></span>
+    </div>
+
+    <div id="tlxGoal">
+        @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null), 'dayTargets' => ($goalDayTargets ?? collect()), 'dayProjects' => ($goalDayProjects ?? collect())])
+    </div>
+
+    @if(! empty($goalRest) && ($goalRest['is_rest'] ?? false))
+        <div id="tlxRest" class="tlx-notice" data-goal-rest>
+            <span aria-hidden="true">🌙</span>
+            <span>{{ __('Rest day') }}</span>
+        </div>
+    @endif
+
+    <div id="tlxZones">
+        @forelse($timeline['zones'] as $zone)
+            @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm, 'scope' => 'tlx'])
+        @empty
+            <p id="tlxEmpty" class="tlx-empty">{{ __('Nothing planned yet.') }}</p>
+        @endforelse
+    </div>
+
+    @if(count($timeline['unzoned'] ?? []))
+        <div id="tlxUnzoned">
+            @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
+                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'scope' => 'tlx'])
+            @endforeach
+        </div>
+    @endif
+
+    <div id="tlxModals">
+        @include('plans.bundles._finish-modal')
+        @include('plans.bundles._picker-modal')
+    </div>
+    <div id="tlxExecModal" class="tlx-sheet" hidden>
+        <div role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">
+            <div class="tlx-field"><label for="tlxStatus">{{ __('Execution state') }}</label>
+                <select id="tlxStatus"><option value="not_started">{{ __('Not started') }}</option><option value="in_progress">{{ __('In progress') }}</option><option value="partial">{{ __('Partially done') }}</option><option value="completed">{{ __('Completed') }}</option></select>
+            </div>
+            <div class="tlx-field"><label for="tlxMinutes">{{ __('Actual minutes') }}</label><input type="number" id="tlxMinutes" min="1" max="1440" inputmode="numeric"></div>
+            <div class="tlx-field"><label for="tlxQty">{{ __('Actual quantity') }}</label><input type="number" id="tlxQty" step="0.01" min="0.01" inputmode="decimal"></div>
+            <div class="tlx-field"><label for="tlxNote">{{ __('Note') }}</label><textarea id="tlxNote" rows="2" maxlength="2000"></textarea></div>
+            <div><button type="button" id="tlxExecCancel">{{ __('Cancel') }}</button><button type="button" id="tlxExecSave">{{ __('Save') }}</button></div>
+        </div>
+    </div>
+    <div id="tlxToast" class="tlx-toast" hidden><span></span></div>
+</section>

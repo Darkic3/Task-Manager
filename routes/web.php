@@ -439,6 +439,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/plans/zones/{zone}/override', [DayZoneController::class, 'storeOverride'])->name('plans.zones.override.store');
     Route::delete('/plans/zones/{zone}/override', [DayZoneController::class, 'destroyOverride'])->name('plans.zones.override.destroy');
     Route::get('/plans/needs-attention', [PlanDayController::class, 'needsAttention'])->name('plans.needs.index');
+    Route::get('/plans/day/{date}/fragment', [PlanDayController::class, 'fragment'])->name('plans.day.fragment');
     Route::get('/plans/day/{date?}', [PlanDayController::class, 'day'])->name('plans.day.index');
     Route::post('/plans/needs-attention/{item}/backlog', [PlanDayController::class, 'backlog'])->name('plans.needs.backlog');
     Route::post('/plans/needs-attention/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.needs.cancel');
@@ -468,6 +469,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::put('/plans/bundles/{item}', [PlanBundleController::class, 'update'])->name('plans.bundles.update');
     Route::patch('/plans/bundles/{item}/members/{task}', [PlanBundleController::class, 'updateMember'])->name('plans.bundles.members.update');
     Route::post('/plans/bundles/{item}/finish', [PlanBundleController::class, 'finish'])->name('plans.bundles.finish');
+    Route::get('/plans/bundles/{item}/finish-sheet', [PlanBundleController::class, 'finishSheet'])->name('plans.bundles.finish-sheet');
     Route::get('/plans/bundles/{item}', [PlanBundleController::class, 'show'])->name('plans.bundles.show');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');

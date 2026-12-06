@@ -15,7 +15,12 @@ for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
     }
 }
 @endphp
-<section class="pl-zone" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" id="zone-{{ $zone['id'] }}" aria-label="{{ __($zone['name']) }}" style="background:linear-gradient(180deg, {{ $tint }}, var(--pl-surface) 90%);">
+@php
+$scope = $scope ?? null;
+$tlx = ($scope === 'tlx');
+$zoneSectionId = $tlx ? 'tlx-zone-'.$zone['id'] : 'zone-'.$zone['id'];
+@endphp
+<section class="pl-zone" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" id="{{ $zoneSectionId }}" aria-label="{{ __($zone['name']) }}" style="background:linear-gradient(180deg, {{ $tint }}, var(--pl-surface) 90%);">
     <div class="pl-zone-head" style="border-inline-start:4px solid {{ $bar }};">
         <div class="row1">
             <span class="zname">{{ __($zone['name']) }}</span>

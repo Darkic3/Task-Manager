@@ -2996,6 +2996,18 @@ body:has(.pl-task-menu.is-open)::before {
         </div>
         @endif
 
+        @if($view === 'day')
+        {{-- P1: Today plan (timeline fragment, additive; task grouping untouched) --}}
+        <section id="tlxHost" class="tlx-host" data-url="{{ route('plans.day.fragment', ['date' => $date->toDateString()]) }}" aria-label="{{ __('Today plan') }}">
+            <div class="tlx-head">
+                <span class="tlx-head-title">{{ __('Today plan') }}</span>
+                <span class="tlx-head-sub" style="font-size:11.5px;color:#64748b;">{{ __('Timeline') }}</span>
+                <button type="button" id="tlxToggle" class="tlx-head-toggle" aria-expanded="true" aria-controls="tlxBody" aria-label="{{ __('Collapse') }}">−</button>
+            </div>
+            <div id="tlxBody" class="tlx-body"><div class="tlx-skel">{{ __('Loading today plan…') }}</div></div>
+        </section>
+        @endif
+
         {{-- URGENT: Overdue sits directly under the hero, full-width alert --}}
         @if($overdue->count())
             <div class="pl-section pl-urgent">
@@ -6811,6 +6823,15 @@ body:has(.pl-task-menu.is-open)::before {
 </script>
 @endif
 @endpush
+{{-- P1 tlx assets: day view only, deferred so first paint is untouched --}}
+@if(($view ?? null) === 'day')
+@push('styles')
+<link rel="stylesheet" href="{{ asset('assets/css/tlx.css') }}">
+@endpush
+@push('scripts')
+<script src="{{ asset('assets/js/tlx.js') }}" defer></script>
+@endpush
+@endif
 
 @push('scripts')
 <script>

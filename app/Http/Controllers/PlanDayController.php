@@ -238,6 +238,63 @@ class PlanDayController extends Controller
     }
 
     /**
+     * P1: scoped fragment for the planner "Today plan" block.
+     * Same dayData + timeline as day(), partial HTML only (no layout).
+     * GET /plans/day/{date}/fragment?gaps=0|1 → {ok, date, html}
+     */
+    public function fragment(Request $request, string $date)
+    {
+        $user = Auth::user();
+
+        try {
+            $day = Carbon::parse($date)->startOfDay();
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        app(\App\Services\DayZoneService::class)->ensureDefaults($user);
+        app(\App\Services\WorkoutBlockService::class)->ensureBlocks($user, $day, $day);
+
+        $gaps = $request->boolean('gaps', true);
+        $timeline = app(\App\Services\DayTimelineService::class)->day($user, $day, ['gaps' => $gaps]);
+
+        $tlTaskIds = collect($timeline['zones'] ?? [])->flatMap(fn ($z) => $z['rows'] ?? [])
+            ->merge($timeline['unzoned'] ?? [])
+            ->pluck('ids.task_id')->filter()->unique()->map(fn ($v) => (int) $v)->values()->all();
+        $tlStats = $tlTaskIds !== [] ? \App\Services\Study\TaskPlanStatsService::forTasks($user, $tlTaskIds) : [];
+        $partByItem = [];
+        foreach ($tlStats as $tid => $st) {
+            foreach ($st['parts'] ?? [] as $pt) {
+                $partByItem[$pt['plan_item_id']] = $pt;
+            }
+        }
+        $enrich = function ($rows) use ($partByItem) {
+            foreach ($rows as &$r) {
+                if (($r['source'] ?? null) === 'plan' && isset($r['plan_item_id']) && isset($partByItem[$r['plan_item_id']])) {
+                    $r['study_part'] = $partByItem[$r['plan_item_id']];
+                }
+            }
+            unset($r);
+
+            return $rows;
+        };
+        foreach (($timeline['zones'] ?? []) as $zi => $z) {
+            $timeline['zones'][$zi]['rows'] = $enrich($z['rows'] ?? []);
+        }
+        $timeline['unzoned'] = $enrich($timeline['unzoned'] ?? []);
+
+        $hm = fn ($m) => sprintf('%d:%02d', intdiv((int) $m, 60), ((int) $m) % 60);
+        $html = view('plans.day._fragment', array_merge($this->dayData($user, $day), [
+            'timeline' => $timeline,
+            'gapsOn' => $gaps,
+            'hm' => $hm,
+        ]))->render();
+
+        return response()->json(['ok' => true, 'date' => $day->toDateString(), 'html' => $html])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * Persistent Needs Attention queue: pending items whose date is in the
      * past. Never auto-moved, never auto-deleted — the user decides.
      * Workout blocks never appear here, performed or not.

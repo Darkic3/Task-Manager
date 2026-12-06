@@ -152,6 +152,22 @@ class PlanBundleController extends Controller
         ]);
     }
 
+    /**
+     * P1: tiny sheet endpoint for pages without the tlx fragment.
+     * Returns the same finish-modal markup so the floating timer can open
+     * the identical sheet anywhere. No layout, user-scoped (403 otherwise).
+     */
+    public function finishSheet(PlanItem $item)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+
+        $html = view('plans.bundles._finish-modal')->render();
+
+        return response()->json(['ok' => true, 'id' => $item->id, 'html' => $html])
+            ->header('Cache-Control', 'no-store');
+    }
+
     public function updateMember(UpdateBundleMemberRequest $request, PlanItem $item, int $task)
     {
         abort_if($item->user_id !== Auth::id(), 403);
