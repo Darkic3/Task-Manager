@@ -329,6 +329,7 @@ footer { max-width: 100%; overflow-x: clip; }
 .pw-crumb { border: 1px solid #e2e8f0; background: #fff; border-radius: 16px; padding: 4px 11px; font-size: 12px; font-weight: 700; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pw-crumb:hover { border-color: #059669; color: #059669; }
 .pw-crumb.is-current { background: linear-gradient(135deg,#059669,#0d9488); border-color: #059669; color: #fff; cursor: default; box-shadow: 0 2px 8px rgba(5,150,105,.3); }
+[data-bw-prio] .pw-crumb.active { background: linear-gradient(135deg,#059669,#0d9488); border-color: #059669; color: #fff; }
 .pw-crumb-sep { color: #cbd5e1; font-size: 11px; }
 .pw-current { background: linear-gradient(135deg,#f0fdf4,#ecfeff); border: 1px solid #a7f3d0; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .pw-current-name { font-size: 14px; font-weight: 800; color: #0f172a; margin: 0 0 2px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -593,16 +594,39 @@ footer { max-width: 100%; overflow-x: clip; }
 
             <div id="pwBundlePane" hidden>
                 <div id="pwBundleStep1">
-                    <p class="cu-hint">{{ __('Step 1 of 2 — pick topics (same search and browse as the task tab).') }}</p>
+                    <p class="cu-hint">{{ __('Step 1 of 2 — pick topics') }}</p>
                     <div class="pw-sec"><i class="bi bi-check2-square"></i> {{ __('Selected topics') }} <span class="n" id="pwBundleCount">0</span></div>
                     <div id="pwBundlePickHint" class="pw-skel" style="margin-bottom:8px;">{{ __('Tick topics in the task tab or search below — they appear here.') }}</div>
-                    <div class="pw-field">
+                    <div class="pw-field" style="margin-bottom:8px;">
                         <label class="cu-label" for="pwBundleSearch">{{ __('Search topics') }}</label>
-                        <input type="text" id="pwBundleSearch" class="cu-input" autocomplete="off" placeholder="{{ __('Type to search your tasks…') }}">
+                        <div style="display:flex;gap:6px;">
+                            <input type="search" id="pwBundleSearch" class="cu-input" autocomplete="off" placeholder="{{ __('Type to search your tasks…') }}" aria-label="{{ __('Search topics') }}" style="flex:1;">
+                            <button type="button" id="pwBundleClear" class="pw-add-btn" style="flex:0;padding:0 14px;min-height:44px;" hidden aria-label="{{ __('Clear search') }}"><i class="bi bi-x-lg"></i></button>
+                        </div>
                     </div>
-                    <div class="pw-search-results" id="pwBundleResults"></div>
-                    <div style="display:flex;gap:8px;margin-top:8px;">
-                        <button type="button" id="pwBundleNext" class="cu-btn-save" style="flex:1;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;" disabled>{{ __('Next') }}</button>
+                    <div class="pw-field" style="margin-bottom:8px;position:relative;">
+                        <label class="cu-label">{{ __('Project') }}</label>
+                        <input type="hidden" id="pwBundleProject" value="">
+                        <button type="button" id="pwBundleProjectBtn" class="cu-input" style="width:100%;text-align:start;cursor:pointer;min-height:44px;" aria-haspopup="listbox" aria-expanded="false">{{ __('All projects') }}</button>
+                        <div id="pwBundleProjectMenu" hidden style="position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px -16px rgba(15,23,42,.35);padding:10px;">
+                            <input type="search" id="pwBundleProjectSearch" class="cu-input" placeholder="{{ __('Search projects…') }}" aria-label="{{ __('Search projects') }}" style="width:100%;margin-bottom:8px;">
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                                <button type="button" data-bw-proj="" style="border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;">{{ __('All projects') }}</button>
+                                <button type="button" data-bw-proj="0" style="border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;">{{ __('No project') }}</button>
+                            </div>
+                            <div id="pwBundleProjectList" role="listbox" aria-label="{{ __('Projects') }}" style="max-height:240px;overflow:auto;border-top:1px solid #f1f5f9;padding-top:6px;"></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" role="group" aria-label="{{ __('Priority') }}" data-bw-prio>
+                        <button type="button" data-prio="" class="pw-crumb active" style="min-height:36px;">{{ __('All') }}</button>
+                        <button type="button" data-prio="high" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#dc2626;"></span>{{ __('High') }}</button>
+                        <button type="button" data-prio="medium" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d97706;"></span>{{ __('Medium') }}</button>
+                        <button type="button" data-prio="low" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;"></span>{{ __('Low') }}</button>
+                    </div>
+                    <div class="pw-search-results" id="pwBundleResults" role="listbox" aria-label="{{ __('Topics') }}" aria-multiselectable="true"></div>
+                    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+                        <button type="button" id="bwSelectAll" class="pw-add-btn" style="flex:0;padding:0 14px;min-height:44px;"><i class="bi bi-check2-square"></i> <span id="bwSelectAllLabel">{{ __('Select all') }}</span></button>
+                        <button type="button" id="pwBundleNext" class="cu-btn-save" style="flex:1;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;" disabled>{{ __('Next') }} · <span id="bwNextCount">0</span></button>
                     </div>
                 </div>
                 <div id="pwBundleStep2" hidden>
@@ -1025,7 +1049,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('pwBundlePane').hidden = (m !== 'bundle');
         var foot = document.querySelector('.pw-modal-foot');
         if (foot) foot.style.display = (m === 'bundle') ? 'none' : '';
-        if (m === 'bundle') { syncBundlePick(); }
+        if (m === 'bundle') { syncBundlePick(); bwLoad(document.getElementById('pwBundleSearch') ? document.getElementById('pwBundleSearch').value.trim() : ''); }
     }
     document.querySelectorAll('#pwModeTabs .pw-mode-tab').forEach(function (t) {
         t.addEventListener('click', function () { setMode(t.dataset.mode); });
@@ -1951,39 +1975,259 @@ document.addEventListener('DOMContentLoaded', function () {
         var ids = Array.from(selectedTasks.keys());
         if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
         document.getElementById('pwBundleCount').textContent = String(ids.length);
+        var nx = document.getElementById('bwNextCount');
+        if (nx) nx.textContent = String(ids.length);
         document.getElementById('pwBundleNext').disabled = ids.length === 0;
         var hint = document.getElementById('pwBundlePickHint');
         if (hint) hint.style.display = ids.length ? 'none' : '';
+        bwSyncFoot();
     }
-    var bundleSearchTimer = null;
+    /* ── Bundle picker (planner-parity): search + project tree + priority + multi-select ── */
+    var bwTasks = [];
+    var bwProjectsLoaded = false;
+    var BW_PRIO_COLORS = { high: '#dc2626', medium: '#d97706', low: '#16a34a' };
+    function bwProjectVal() {
+        var h = document.getElementById('pwBundleProject');
+        return h ? (h.value || '') : '';
+    }
+    function bwPrioVal() {
+        var b = document.querySelector('[data-bw-prio] button.active');
+        return b ? (b.dataset.prio || '') : '';
+    }
+    function bwParams(q) {
+        var p = new URLSearchParams();
+        if (q) p.set('q', q);
+        var proj = bwProjectVal();
+        if (proj) p.set('project_id', proj);
+        var s = p.toString();
+        return s ? '?' + s : '';
+    }
+    function bwNote(text, icon) {
+        var box = document.getElementById('pwBundleResults');
+        if (!box) return;
+        box.replaceChildren();
+        var div = document.createElement('div');
+        div.className = 'pl-qadd-note';
+        var i = document.createElement('i');
+        i.className = 'bi ' + (icon || 'bi-inbox');
+        div.appendChild(i);
+        div.appendChild(document.createTextNode(text));
+        box.appendChild(div);
+    }
+    function bwVisible() {
+        var prio = bwPrioVal();
+        return prio ? bwTasks.filter(function (t) { return (t.priority || '') === prio; }) : bwTasks.slice();
+    }
+    function bwDueText(due) {
+        if (!due) return null;
+        try {
+            var today = new Date(); today.setHours(0, 0, 0, 0);
+            var d = new Date(due + 'T00:00:00');
+            var diff = Math.round((d - today) / 86400000);
+            if (diff === 0) return { text: @json(__('Today')), overdue: false };
+            if (diff === 1) return { text: @json(__('Tomorrow')), overdue: false };
+            if (diff === -1) return { text: @json(__('1d late')), overdue: true };
+            if (diff < -1) return { text: @json(__(':days d late')).replace(':days', Math.abs(diff)), overdue: true };
+            return { text: @json(__(':days d left')).replace(':days', diff), overdue: false };
+        } catch (_) { return { text: due, overdue: false }; }
+    }
+    function bwRender() {
+        var box = document.getElementById('pwBundleResults');
+        if (!box) return;
+        var search = document.getElementById('pwBundleSearch');
+        var q = search ? search.value.trim() : '';
+        var tasks = bwVisible();
+        var ids = new Set(tasks.map(function (t) { return t.id; }));
+        [...selectedTasks.keys()].forEach(function (id) { if (!ids.has(id)) selectedTasks.delete(id); });
+        if (chosenTaskId && !ids.has(chosenTaskId)) chosenTaskId = null;
+        box.replaceChildren();
+        if (!tasks.length) {
+            bwNote(q ? @json(__('No matching task in your inbox.')) : @json(__('Your inbox is empty — every task has a date.')), q ? 'bi-search' : 'bi-check2-circle');
+        } else {
+            tasks.forEach(function (t) {
+                var row = document.createElement('label');
+                row.className = 'pw-search-item' + (selectedTasks.has(t.id) ? ' is-checked' : '');
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', selectedTasks.has(t.id) ? 'true' : 'false');
+                var check = document.createElement('input');
+                check.type = 'checkbox';
+                check.className = 'pw-check';
+                check.checked = selectedTasks.has(t.id);
+                check.setAttribute('aria-label', t.title);
+                check.addEventListener('change', function () {
+                    if (check.checked) selectedTasks.set(t.id, t); else selectedTasks.delete(t.id);
+                    row.classList.toggle('is-checked', check.checked);
+                    row.setAttribute('aria-selected', check.checked ? 'true' : 'false');
+                    pwRefreshMultiBar(); syncBundlePick();
+                });
+                var dot = document.createElement('span');
+                dot.className = 'pl-qadd-dot';
+                dot.style.background = BW_PRIO_COLORS[t.priority] || '#94a3b8';
+                var meta = document.createElement('span');
+                meta.style.flex = '1'; meta.style.minWidth = '0';
+                var s1 = document.createElement('p');
+                s1.className = 't'; s1.textContent = t.title;
+                meta.appendChild(s1);
+                var sub = [];
+                if (t.project_path || t.project) sub.push(t.project_path || t.project);
+                if (t.parent_title) sub.push('↳ ' + t.parent_title);
+                var due = bwDueText(t.due_date);
+                if (due) sub.push(due.text + (t.due_date ? ' · ' + t.due_date : ''));
+                if (t.planned_pages !== null && t.planned_pages !== undefined) sub.push(t.planned_pages + ' ' + @json(__('pages')));
+                else if (t.volume !== null && t.volume !== undefined) sub.push(String(t.volume));
+                if (sub.length) {
+                    var s2 = document.createElement('div');
+                    s2.style.cssText = 'font-size:11px;color:#8b8d98;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                    if (due && due.overdue) s2.style.color = '#dc2626';
+                    s2.textContent = sub.join(' · ');
+                    meta.appendChild(s2);
+                }
+                row.appendChild(check);
+                row.appendChild(dot);
+                row.appendChild(meta);
+                box.appendChild(row);
+            });
+        }
+        bwSyncFoot();
+    }
+    function bwSyncFoot() {
+        var n = selectedTasks.size + ((chosenTaskId && !selectedTasks.has(chosenTaskId)) ? 1 : 0);
+        var next = document.getElementById('pwBundleNext');
+        if (next) next.disabled = n === 0;
+        var nx = document.getElementById('bwNextCount');
+        if (nx) nx.textContent = String(n);
+        var tasks = bwVisible();
+        var allOn = tasks.length > 0 && tasks.every(function (t) { return selectedTasks.has(t.id); });
+        var selBtn = document.getElementById('bwSelectAll');
+        var selLabel = document.getElementById('bwSelectAllLabel');
+        if (selLabel) selLabel.textContent = allOn ? @json(__('Deselect all')) : @json(__('Select all'));
+        if (selBtn) selBtn.disabled = tasks.length === 0;
+    }
+    var bwSearchTimer = null;
+    function bwLoad(q) {
+        var clear = document.getElementById('pwBundleClear');
+        if (clear) clear.hidden = !q;
+        bwNote(@json(__('Loading…')), 'bi-arrow-repeat');
+        fetch(searchUrl + bwParams(q), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (j) {
+                bwTasks = (j.tasks || []).slice(0, 100);
+                bwRender(); pwRefreshMultiBar(); syncBundlePick();
+            }).catch(function () { bwNote(@json(__('Could not load your inbox.')), 'bi-exclamation-triangle'); });
+    }
+    function bwLoadProjects() {
+        if (bwProjectsLoaded) return;
+        bwProjectsLoaded = true;
+        fetch(@json(route('plans.projects.search')), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (j) { bwRenderProjectTree(j.projects || [], ''); })
+            .catch(function () { bwProjectsLoaded = false; });
+    }
+    function bwRenderProjectTree(nodes, q) {
+        var list = document.getElementById('pwBundleProjectList');
+        if (!list) return;
+        var query = (q || '').trim().toLowerCase();
+        list.innerHTML = '';
+        (nodes || []).forEach(function (n) {
+            if (query) {
+                var hay = ((n.name || '') + ' ' + (n.path || '')).toLowerCase();
+                if (!hay.includes(query)) return;
+            }
+            var row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'pl-backlog-tree-btn';
+            row.style.cssText = 'display:flex;width:100%;text-align:start;padding-left:' + (Math.min(n.depth || 0, 4) * 14 + 4) + 'px;';
+            row.textContent = n.name + ' (' + (n.open_tasks || 0) + ')';
+            row.title = n.path || n.name;
+            row.addEventListener('click', function () { bwSelectProject(String(n.id), n.path || n.name); });
+            list.appendChild(row);
+        });
+    }
+    function bwSelectProject(id, label) {
+        var hidden = document.getElementById('pwBundleProject');
+        var btn = document.getElementById('pwBundleProjectBtn');
+        if (hidden) hidden.value = (id === null || id === undefined) ? '' : String(id);
+        try { localStorage.setItem('plans.bundle.project', hidden ? (hidden.value || '') : ''); } catch (e) {}
+        if (btn) btn.textContent = (id === '' || id === null) ? @json(__('All projects')) : (id === '0' ? @json(__('No project')) : label);
+        var menu = document.getElementById('pwBundleProjectMenu');
+        if (menu) menu.hidden = true;
+        var search = document.getElementById('pwBundleSearch');
+        bwLoad(search ? search.value.trim() : '');
+    }
     document.getElementById('pwBundleSearch').addEventListener('input', function (e) {
-        clearTimeout(bundleSearchTimer);
+        clearTimeout(bwSearchTimer);
         var q = e.target.value;
-        bundleSearchTimer = setTimeout(function () {
-            var box = document.getElementById('pwBundleResults');
-            box.innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
-            fetch(searchUrl + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); }).then(function (j) {
-                    box.innerHTML = '';
-                    (j.tasks || []).slice(0, 20).forEach(function (t) {
-                        var b = document.createElement('button');
-                        b.type = 'button';
-                        b.className = 'pw-search-item' + (selectedTasks.has(t.id) ? ' is-checked' : '');
-                        b.innerHTML = '<span class="t"></span><span class="p"></span>';
-                        b.querySelector('.t').textContent = t.title;
-                        b.querySelector('.p').textContent = t.project || '';
-                        b.addEventListener('click', function () {
-                            if (selectedTasks.has(t.id)) selectedTasks.delete(t.id);
-                            else selectedTasks.set(t.id, t);
-                            pwRefreshMultiBar(); syncBundlePick();
-                            b.classList.toggle('is-checked');
-                        });
-                        box.appendChild(b);
-                    });
-                    if (!box.children.length) box.innerHTML = '<p class="cu-hint">' + @json(__('No results.')) + '</p>';
-                }).catch(function () { box.innerHTML = '<p class="cu-hint">' + @json(__('Something went wrong. Please try again.')) + '</p>'; });
-        }, 300);
+        bwSearchTimer = setTimeout(function () { bwLoad(q.trim()); }, 250);
     });
+    document.getElementById('pwBundleClear').addEventListener('click', function () {
+        var s = document.getElementById('pwBundleSearch');
+        s.value = ''; s.focus();
+        bwLoad('');
+    });
+    document.querySelectorAll('[data-bw-prio] button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.querySelectorAll('[data-bw-prio] button').forEach(function (x) { x.classList.toggle('active', x === b); });
+            bwRender(); bwSyncFoot();
+        });
+    });
+    document.getElementById('bwSelectAll').addEventListener('click', function () {
+        var tasks = bwVisible();
+        var allOn = tasks.length > 0 && tasks.every(function (t) { return selectedTasks.has(t.id); });
+        tasks.forEach(function (t) { if (allOn) selectedTasks.delete(t.id); else selectedTasks.set(t.id, t); });
+        var onlyChosen = chosenTaskId && !selectedTasks.has(chosenTaskId);
+        if (allOn && onlyChosen) chosenTaskId = null;
+        pwRefreshMultiBar(); bwRender(); syncBundlePick();
+    });
+    (function bwWireProjectMenu() {
+        var btn = document.getElementById('pwBundleProjectBtn');
+        var menu = document.getElementById('pwBundleProjectMenu');
+        var search = document.getElementById('pwBundleProjectSearch');
+        if (!btn || !menu) return;
+        try {
+            var stored = localStorage.getItem('plans.bundle.project') || '';
+            var hidden = document.getElementById('pwBundleProject');
+            if (hidden && stored) hidden.value = stored;
+        } catch (e) {}
+        btn.addEventListener('click', function () {
+            var willOpen = menu.hidden;
+            menu.hidden = !willOpen;
+            btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) {
+                bwLoadProjects();
+                if (search) { search.value = ''; search.focus(); }
+            }
+        });
+        if (search) search.addEventListener('input', function () {
+            fetch(@json(route('plans.projects.search')), { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); }).then(function (j) { bwRenderProjectTree(j.projects || [], search.value); })
+                .catch(function () {});
+        });
+        document.querySelectorAll('[data-bw-proj]').forEach(function (b) {
+            b.addEventListener('click', function () { bwSelectProject(b.dataset.bwProj, b.textContent.trim()); });
+        });
+        document.addEventListener('click', function (e) {
+            var wrap = btn.parentElement;
+            if (wrap && menu && !wrap.contains(e.target)) menu.hidden = true;
+        });
+        // Restore stored project label once names arrive.
+        fetch(@json(route('plans.projects.search')), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); }).then(function (j) {
+                var hidden = document.getElementById('pwBundleProject');
+                var v = hidden ? hidden.value : '';
+                var b = document.getElementById('pwBundleProjectBtn');
+                if (!v || !b) return;
+                if (v === '0') { b.textContent = @json(__('No project')); return; }
+                var f = (j.projects || []).find(function (n) { return String(n.id) === String(v); });
+                if (f) b.textContent = f.path || f.name;
+            }).catch(function () {});
+    })();
+    // Initial inbox preview + stored project label, like the planner modal.
+    (function bwInitTab() {
+        var hidden = document.getElementById('pwBundleProject');
+        try {
+            var stored = localStorage.getItem('plans.bundle.project') || '';
+            if (hidden && stored) hidden.value = stored;
+        } catch (e) {}
+        bwLoad('');
+    })();
     document.getElementById('pwBundleNext').addEventListener('click', function () {
         var ids = Array.from(selectedTasks.keys());
         if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
