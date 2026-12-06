@@ -227,4 +227,39 @@ class TaskSchedulingS1Test extends TestCase
         $this->actingAs($user)->postJson(route('tasks.add-to-day', $parent), [])->assertStatus(422);
         $this->assertSame(0, PlanItem::forUser($user->id)->where('task_id', $parent->id)->count());
     }
+
+    public function test_fail_with_reschedule_writes_item_and_move(): void
+    {
+        $user = User::factory()->create();
+        $task = $this->task($user, ['due_date' => today()->toDateString(), 'status' => 'to_do']);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $task), [])->assertOk();
+        $target = today()->addDays(3)->toDateString();
+
+        $this->actingAs($user)->postJson(route('planner.tasks.fail', $task), [
+            'note' => 'Out of time', 'reschedule_date' => $target,
+        ])->assertOk()->assertJson(['ok' => true, 'rescheduled' => true, 'failed' => true]);
+
+        $task->refresh();
+        $this->assertNotNull($task->failed_at);
+        $this->assertSame($target, $task->due_date->toDateString());
+        $item = PlanItem::forUser($user->id)->where('task_id', $task->id)->whereDate('date', $target)->first();
+        $this->assertNotNull($item);
+        $this->assertSame($target, $item->date->toDateString());
+        $this->assertTrue($item->moves()->where('move_type', 'move')->exists());
+    }
+
+    public function test_reorder_period_mirrors_active_item(): void
+    {
+        $user = User::factory()->create();
+        $task = $this->task($user, ['due_date' => today()->toDateString(), 'time_period' => 'morning', 'status' => 'to_do']);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $task), ['time_period' => 'morning'])->assertOk();
+
+        $this->actingAs($user)->postJson(route('planner.tasks.reorder'), [
+            'items' => [['id' => $task->id, 'sort_order' => 0, 'time_period' => 'evening']],
+        ])->assertOk()->assertJson(['ok' => true, 'updated' => 1]);
+
+        $this->assertSame('evening', $task->fresh()->time_period);
+        $item = PlanItem::forUser($user->id)->where('task_id', $task->id)->first();
+        $this->assertSame('evening', $item->fresh()->period);
+    }
 }

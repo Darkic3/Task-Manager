@@ -219,6 +219,45 @@ final class TaskSchedulingService
     }
 
     /**
+     * Mirror a My-Day period move onto the active same-day item.
+     * S1″: reorderTasks changes time_period; the item keeps period/zone
+     * in sync. No item is created when none is active; no history rows.
+     */
+    public static function syncPeriod(User $user, Task $task, ?string $period): void
+    {
+        abort_if((int) $task->user_id !== (int) $user->id, 403);
+
+        self::$syncing = true;
+        try {
+            $task->time_period = $period;
+            $task->save();
+        } finally {
+            self::$syncing = false;
+        }
+
+        $dateKey = $task->due_date ? Carbon::parse($task->due_date)->toDateString() : null;
+        if ($dateKey === null) {
+            return;
+        }
+        $item = self::activeItemFor((int) $user->id, (int) $task->id, $dateKey);
+        if (! $item) {
+            return;
+        }
+        $zoneId = null;
+        if ($period !== null && $period !== '') {
+            $day = Carbon::parse($dateKey)->startOfDay();
+            $resolved = app(DayZoneService::class)->resolveForDate($user, $day);
+            foreach ($resolved as $row) {
+                if (($row['zone']->legacy_period ?? null) === $period) {
+                    $zoneId = $row['zone']->id;
+                    break;
+                }
+            }
+        }
+        $item->update(['period' => $period, 'day_zone_id' => $zoneId]);
+    }
+
+    /**
      * Active single-task item for (task, date?) — excludes bundles,
      * workout blocks, cancelled and backlogged decisions.
      */

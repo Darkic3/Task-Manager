@@ -1128,9 +1128,16 @@ class PlannerController extends Controller
             }
             $task->sort_order = $item['sort_order'];
             if (array_key_exists('time_period', $item)) {
-                $task->time_period = $item['time_period'];
+                // S1″: period moves flow through the single point so the
+                // active same-day item mirrors period/zone; JSON unchanged.
+                if ($task->time_period !== $item['time_period']) {
+                    \App\Services\Plan\TaskSchedulingService::syncPeriod(Auth::user(), $task, $item['time_period']);
+                } else {
+                    $task->save();
+                }
+            } else {
+                $task->save();
             }
-            $task->save();
             $updated++;
         }
 

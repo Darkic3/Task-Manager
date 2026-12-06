@@ -555,10 +555,24 @@ class Task extends Model
         if ($note !== null) {
             $this->fail_note = mb_substr(trim($note), 0, 2000) ?: null;
         }
-        if ($rescheduleDate) {
-            $this->due_date = Carbon::parse($rescheduleDate)->toDateString();
+        if (! $rescheduleDate) {
+            $this->save();
+            return;
         }
+        // S1″: fail marker persists first; the date move goes through the
+        // single scheduling point (task ⇄ item + PlanMove stay together).
         $this->save();
+        $user = $this->user ?? User::where('id', $this->user_id)->first();
+        $dateKey = Carbon::parse($rescheduleDate)->toDateString();
+        if ($user) {
+            \App\Services\Plan\TaskSchedulingService::reschedule(
+                $user, $this->fresh(), $dateKey, ['source' => 'planner.fail', 'reason' => 'fail-reschedule']
+            );
+            $this->refresh();
+        } else {
+            $this->due_date = $dateKey;
+            $this->save();
+        }
     }
 
     public function unfail(): void
