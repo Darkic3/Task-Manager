@@ -70,6 +70,38 @@ class PlanDayFragmentTest extends TestCase
         $this->assertStringNotContainsString('id="tlxHost"', $month);
     }
 
+    public function test_fragment_survives_sleep_linked_time_routine(): void
+    {
+        $user = $this->user();
+        $day = today()->toDateString();
+        $goal = \App\Models\Goal::create([
+            'user_id' => $user->id,
+            'title' => 'Sleep goal',
+            'kind' => 'general',
+            'target_date' => today()->addMonth()->toDateString(),
+            'start_date' => $day,
+            'baseline_daily_minutes' => 0,
+            'ideal_daily_minutes' => 60,
+            'ramp_curve' => 'linear',
+            'status' => 'active',
+        ]);
+        $routine = \App\Models\Routine::factory()->create([
+            'user_id' => $user->id,
+            'tracking_mode' => 'value',
+            'value_kind' => 'time',
+        ]);
+        \App\Models\GoalRoutineLink::create([
+            'user_id' => $user->id,
+            'goal_id' => $goal->id,
+            'routine_id' => $routine->id,
+            'direction' => \App\Models\GoalRoutineLink::DIRECTION_SLEEP,
+        ]);
+
+        $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $day]))
+            ->assertOk()
+            ->assertJson(['ok' => true, 'date' => $day]);
+    }
+
     public function test_fragment_contains_bundle_and_workout_cards(): void
     {
         $user = $this->user();

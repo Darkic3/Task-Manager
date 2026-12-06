@@ -99,24 +99,17 @@
   font-weight: 800;
   cursor: pointer;
 }
-@media (prefers-color-scheme: dark) {
-  .tlx {
-    --tlx-bg: #0f172a;
-    --tlx-soft: #1e293b;
-    --tlx-border: #334155;
-    --tlx-ink: #f8fafc;
-    --tlx-sub: #cbd5e1;
-    --tlx-faint: #64748b;
-  }
-  .tlx-host { background: #0f172a; border-color: #334155; }
-  .tlx-head { border-bottom-color: #1e293b; }
-  .tlx-head-toggle, .tlx-retry { background: #1e293b; border-color: #334155; color: #f8fafc; }
-}
+/* The rest of the planner page is a fixed light theme, so the timeline stays
+   light too — a dark block injected into a light page reads as broken UI. */
 .tlx-blockhead {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+/* The host section already renders its own "Today plan" head + toggle; the
+   fragment's inner blockhead would duplicate the title (its Close-day action
+   lives in the fixed close bar and the toolbar Shutdown button). */
+.tlx-host .tlx-blockhead { display: none; }
 .tlx-blockhead-title { font-size: 13.5px; font-weight: 800; }
 .tlx-blockhead .tlx-btn-ghost { margin-inline-start: auto; }
 .tlx-btn-primary {
@@ -171,20 +164,23 @@
 .tlx-closebar {
   position: fixed;
   inset-inline: 12px;
+  inset-inline-end: calc(274px + 24px);
   bottom: 12px;
   z-index: 70;
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #0f172a;
+  background: linear-gradient(135deg, #312e81 0%, #4c1d95 60%, #6d28d9 100%);
   color: #fff;
-  border-radius: 12px;
-  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 14px;
+  padding: 10px 14px;
   font-size: 12.5px;
   font-weight: 700;
-  box-shadow: 0 12px 32px rgba(2, 6, 23, .3);
+  box-shadow: 0 10px 24px -12px rgba(49, 46, 129, .4);
 }
 .tlx-closebar[hidden] { display: none; }
+@media (max-width: 900px) { .tlx-closebar { inset-inline-end: 12px; } }
 .tlx-closebar .tlx-btn-primary { min-height: 40px; }
 .tlx-closebar #tlxCloseBarHide { background: none; border: none; color: #94a3b8; font-size: 15px; cursor: pointer; min-width: 44px; min-height: 44px; }
 .tlx-sheet[hidden] { display: none; }

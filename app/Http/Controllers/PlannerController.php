@@ -69,9 +69,12 @@ class PlannerController extends Controller
         $pending = $this->sortByPriority($tasks->where('status', '!=', 'completed')->values());
         $done = $tasks->where('status', 'completed')->values();
 
-        // P2: one card per thing. Tasks with an active single-task PlanItem
-        // for the selected day live in the Today-plan block, not the old grid.
-        $legacyGrid = (bool) request()->boolean('legacy_grid', false);
+        // P2: one card per thing. The server keeps the legacy grid intact;
+        // the client hides scheduled duplicates only after the fragment has
+        // actually loaded (see tlx.js). tlx=0 disables the whole new block.
+        $tlxEnabled = (bool) request()->boolean('tlx', true);
+        $legacyGrid = ! $tlxEnabled || (bool) request()->boolean('legacy_grid', false);
+        $tlxDedupe = $tlxEnabled && ! $legacyGrid;
         $scheduledTaskIds = \App\Models\PlanItem::forUser($user->id)
             ->whereDate('date', $selected->toDateString())
             ->whereNotNull('task_id')
@@ -80,12 +83,7 @@ class PlannerController extends Controller
             ->whereNotIn('decision_status', [\App\Models\PlanItem::DECISION_CANCELLED, \App\Models\PlanItem::DECISION_BACKLOG])
             ->pluck('task_id')->unique()->map(fn ($v) => (int) $v)->values()->all();
         $scheduledFlip = array_flip($scheduledTaskIds);
-        $tlxScheduledTotal = 0;
-        if (! $legacyGrid && $scheduledTaskIds !== []) {
-            $tlxScheduledTotal = $tasks->filter(fn ($t) => isset($scheduledFlip[(int) $t->id]))->count();
-            $pending = $pending->reject(fn ($t) => isset($scheduledFlip[(int) $t->id]))->values();
-            $done = $done->reject(fn ($t) => isset($scheduledFlip[(int) $t->id]))->values();
-        }
+        $tlxScheduledTotal = $tasks->filter(fn ($t) => isset($scheduledFlip[(int) $t->id]))->count();
         $tlxHasWorkoutBlock = \App\Models\PlanItem::forUser($user->id)
             ->whereDate('date', $selected->toDateString())
             ->whereNotNull('workout_day_id')
@@ -179,6 +177,9 @@ class PlannerController extends Controller
             'periodOrder' => $periodOrder,
             'overdue' => $overdue,
             'tlxScheduledTotal' => $tlxScheduledTotal ?? 0,
+            'tlxScheduledIds' => $scheduledTaskIds ?? [],
+            'tlxEnabled' => $tlxEnabled ?? true,
+            'tlxDedupe' => $tlxDedupe ?? false,
             'legacyGrid' => $legacyGrid ?? false,
             'tlxHasWorkoutBlock' => $tlxHasWorkoutBlock ?? false,
             'routines' => $routinesData['today'],
@@ -1102,14 +1103,18 @@ class PlannerController extends Controller
 
     /**
      * P2: lightweight counts for the day header (no reload).
-     * Same filter as dayView: scheduled tasks live in the Today block.
-     * GET /planner/day-counts?date= → {ok, pending, done, overdue, scheduled}
+     * Legacy counts by default; dedupe=1 applies the P2 filter after the
+     * fragment has loaded (client asks for it post-success).
+     * GET /planner/day-counts?date=&dedupe=1 → {ok, pending, done, overdue, scheduled}
      */
     public function dayCounts(Request $request)
     {
         $user = Auth::user();
         $selected = $this->parseDate($request->input('date'))->copy()->startOfDay();
-        $legacy = (bool) $request->boolean('legacy_grid', false);
+        $dedupe = $request->boolean('dedupe', false)
+            && $request->boolean('tlx', true)
+            && ! $request->boolean('legacy_grid', false);
+        $legacy = ! $dedupe;
 
         $dayTasks = Task::where('user_id', $user->id)
             ->whereDate('due_date', $selected->toDateString())

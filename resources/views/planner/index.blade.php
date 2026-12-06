@@ -2996,9 +2996,14 @@ body:has(.pl-task-menu.is-open)::before {
         </div>
         @endif
 
-        @if($view === 'day')
+        @if($view === 'day' && ($tlxEnabled ?? true))
         {{-- P1: Today plan (timeline fragment, additive; task grouping untouched) --}}
-        <section id="tlxHost" class="tlx-host" data-url="{{ route('plans.day.fragment', ['date' => $date->toDateString()]) }}" aria-label="{{ __('Today plan') }}">
+        <section id="tlxHost" class="tlx-host"
+                 data-url="{{ route('plans.day.fragment', ['date' => $date->toDateString()]) }}"
+                 data-dedupe="{{ ($tlxDedupe ?? false) ? '1' : '0' }}"
+                 data-scheduled-ids="{{ implode(',', $tlxScheduledIds ?? []) }}"
+                 data-workout="{{ !empty($tlxHasWorkoutBlock) ? '1' : '0' }}"
+                 aria-label="{{ __('Today plan') }}">
             <div class="tlx-head">
                 <span class="tlx-head-title">{{ __('Today plan') }}</span>
                 <span class="tlx-head-sub" style="font-size:11.5px;color:#64748b;">{{ __('Timeline') }}</span>
@@ -3319,16 +3324,9 @@ body:has(.pl-task-menu.is-open)::before {
         {{-- Side rail: workout is secondary context, compact next to the day log --}}
         <div class="pl-side-stack">
             @if(isset($todayWorkoutDay))
-                @if(!empty($tlxHasWorkoutBlock))
-                    <details class="pl-section" id="plWorkoutCollapsed">
-                        <summary style="padding:10px 12px;font-size:12px;font-weight:800;color:#475569;cursor:pointer;">{{ __('Workout is in Today plan') }}</summary>
-                        <div style="padding:0 12px 12px;"><a href="#tlxHost" style="font-size:12px;font-weight:800;color:#047857;">{{ __('Open Today plan') }}</a></div>
-                    </details>
-                @else
-                <div class="pl-workout-mini-wrap">
+                <div class="pl-workout-mini-wrap" id="plWorkoutMini">
                     @include('planner._workout-card')
                 </div>
-                @endif
             @endif
         </div>
         </div>{{-- /Lower grid --}}
@@ -6840,7 +6838,7 @@ body:has(.pl-task-menu.is-open)::before {
 @endif
 @endpush
 {{-- P1 tlx assets: day view only, deferred so first paint is untouched --}}
-@if(($view ?? null) === 'day')
+@if(($view ?? null) === 'day' && ($tlxEnabled ?? true))
 @push('styles')
 <link rel="stylesheet" href="{{ asset('assets/css/tlx.css') }}">
 @endpush
@@ -6855,12 +6853,13 @@ body:has(.pl-task-menu.is-open)::before {
     if (window.__plxSyncWired) return;
     window.__plxSyncWired = true;
     var dateEl = document.getElementById('tlxHost');
-    var date = dateEl ? dateEl.getAttribute('data-url').match(/(\d{4}-\d{2}-\d{2})/) : null;
+    var dateUrl = dateEl ? (dateEl.getAttribute('data-url') || '') : '';
+    var date = dateUrl.match(/(\d{4}-\d{2}-\d{2})/);
     var day = date ? date[1] : null;
     function plNum(v) { try { return Number(v).toLocaleString(); } catch (_) { return String(v); } }
     document.addEventListener('tlx:changed', function () {
         if (!day) return;
-        var legacy = /[?&]legacy_grid=1/.test(location.search) ? '&legacy_grid=1' : '';
+        var legacy = /[?&]legacy_grid=1/.test(location.search) ? '&legacy_grid=1' : '&dedupe=1';
         fetch('/planner/day-counts?date=' + encodeURIComponent(day) + legacy, {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',

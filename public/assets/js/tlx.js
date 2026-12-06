@@ -18,6 +18,66 @@
     box._t = setTimeout(function () { box.hidden = true; }, 2400);
   }
 
+  var dupState = [];
+  var hidWorkout = false;
+
+  function restoreDupes() {
+    dupState.forEach(function (d) {
+      if (d.kind === 'done') {
+        var db = document.getElementById('plDoneBody');
+        if (db) {
+          db.insertAdjacentHTML('beforeend', d.html);
+          var ds = document.getElementById('plDoneSection');
+          if (ds) ds.hidden = false;
+        }
+      } else if (window.PlannerDay && window.PlannerDay.mounted && window.PlannerDay.addTask) {
+        window.PlannerDay.addTask({ id: d.id, group: d.group, html: d.html });
+      } else {
+        var pb = document.getElementById('plPendingBody');
+        if (pb) pb.insertAdjacentHTML('beforeend', d.html);
+      }
+    });
+    dupState = [];
+    if (hidWorkout) {
+      var mini = document.getElementById('plWorkoutMini');
+      if (mini) mini.hidden = false;
+      hidWorkout = false;
+    }
+    if (window.refreshCounters) window.refreshCounters();
+  }
+
+  function applyDupes(host, restore) {
+    if (restore) { restoreDupes(); return; }
+    if (!host || host.getAttribute('data-dedupe') !== '1') return;
+    var ids = (host.getAttribute('data-scheduled-ids') || '').split(',').filter(Boolean);
+    ids.forEach(function (id) {
+      var row = document.querySelector('#plPendingBody [data-task-item][data-id="' + id + '"]');
+      if (row) {
+        var groupEl = row.closest('[data-period-group]');
+        dupState.push({
+          kind: 'pending', id: id,
+          group: groupEl ? groupEl.getAttribute('data-period-group') : 'anytime',
+          html: row.outerHTML,
+        });
+        var removed = false;
+        if (window.PlannerDay && window.PlannerDay.mounted && window.PlannerDay.removeTask) {
+          removed = window.PlannerDay.removeTask(id);
+        }
+        if (!removed) row.remove();
+      }
+      var done = document.querySelector('#plDoneBody [data-task-item][data-id="' + id + '"]');
+      if (done) {
+        dupState.push({ kind: 'done', id: id, html: done.outerHTML });
+        done.remove();
+      }
+    });
+    if (host.getAttribute('data-workout') === '1') {
+      var mini = document.getElementById('plWorkoutMini');
+      if (mini) { mini.hidden = true; hidWorkout = true; }
+    }
+    if (window.refreshCounters) window.refreshCounters();
+  }
+
   function fetchFragment(host) {
     var url = host.getAttribute('data-url');
     var body = host.querySelector('#tlxBody');
@@ -28,6 +88,7 @@
       .then(function (j) {
         if (!j || !j.ok || !j.html) throw new Error('bad fragment');
         body.innerHTML = j.html;
+        applyDupes(host, false);
         // P3: the Now/Next card supersedes the legacy hero; keep the hero
         // only as a fallback while the fragment is unavailable.
         var hero = document.getElementById('plNextUp');
@@ -36,6 +97,7 @@
         document.dispatchEvent(new CustomEvent('tlx:changed', { detail: { date: j.date } }));
       })
       .catch(function () {
+        applyDupes(host, true);
         body.innerHTML = '<p class="tlx-error">Could not load today plan.</p><button type="button" class="tlx-retry" id="tlxRetry">Retry</button>';
         var btn = body.querySelector('#tlxRetry');
         if (btn) btn.addEventListener('click', function () { fetchFragment(host); });
@@ -227,12 +289,16 @@
         var host = document.getElementById('tlxHost');
         var root = host ? host.querySelector('#tlxRoot') : null;
         if (!modal || !modal.getAttribute('data-url')) return;
+        var minutesEl = document.getElementById('tlxMinutes');
+        var qtyEl = document.getElementById('tlxQty');
+        var noteEl = document.getElementById('tlxNote');
+        var statusEl = document.getElementById('tlxStatus');
         var payload = {
-          actual_minutes: document.getElementById('tlxMinutes').value === '' ? null : parseInt(document.getElementById('tlxMinutes').value, 10),
-          actual_quantity: document.getElementById('tlxQty').value === '' ? null : parseFloat(document.getElementById('tlxQty').value),
-          note: document.getElementById('tlxNote').value === '' ? null : document.getElementById('tlxNote').value,
+          actual_minutes: minutesEl && minutesEl.value !== '' ? parseInt(minutesEl.value, 10) : null,
+          actual_quantity: qtyEl && qtyEl.value !== '' ? parseFloat(qtyEl.value) : null,
+          note: noteEl && noteEl.value !== '' ? noteEl.value : null,
         };
-        if ((modal.getAttribute('data-standalone') || '1') === '1') payload.execution_status = document.getElementById('tlxStatus').value;
+        if ((modal.getAttribute('data-standalone') || '1') === '1') payload.execution_status = statusEl ? statusEl.value : 'not_started';
         e.target.disabled = true;
         post(modal.getAttribute('data-url'), payload).then(function (res) {
           e.target.disabled = false;
@@ -280,7 +346,9 @@
         if (modal) {
           modal.hidden = false;
           modal.setAttribute('data-url', t.getAttribute('data-url'));
-          var card = root.querySelector('[data-item="' + t.getAttribute('data-url').match(/(\d+)$/)[1] + '"]');
+          var nowUrl = t.getAttribute('data-url') || '';
+          var nowMatch = nowUrl.match(/(\d+)$/);
+          var card = nowMatch ? root.querySelector('[data-item="' + nowMatch[1] + '"]') : null;
           modal.setAttribute('data-standalone', card ? card.getAttribute('data-standalone') : '1');
         }
         var menu = t.closest('details.tlx-menu');
@@ -391,7 +459,8 @@
       if (!inp) return Promise.resolve();
       if (!inp.value) return Promise.resolve();
       if (inp.value === inp.getAttribute('data-logged')) return Promise.resolve();
-      var parts = inp.value.split(':');
+      var parts = (inp.value || '').split(':');
+      if (parts.length < 2) return Promise.resolve();
       var mins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
       var rid = inp.getAttribute('data-routine');
       return post('/planner/routines/' + rid + '/log?date=' + encodeURIComponent(date), { value: mins });
@@ -409,8 +478,9 @@
         }
         items.push(payload);
       });
-      var saveBtn = panel.querySelector('#tlxCloseSave');
-      var url = saveBtn.getAttribute('data-url');
+      var saveBtn = panel ? panel.querySelector('#tlxCloseSave') : null;
+      var url = saveBtn ? saveBtn.getAttribute('data-url') : null;
+      if (!url) return Promise.resolve({ body: { ok: false, message: failMsg } });
       if (!items.length) return Promise.resolve({ body: { ok: true, applied: 0 } });
       return post(url, { items: items });
     }

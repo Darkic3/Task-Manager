@@ -202,7 +202,7 @@ class PlanDayController extends Controller
                 $routine = \App\Models\Routine::where('id', $link->routine_id)->where('user_id', $user->id)->first();
                 if ($routine && $routine->isTimeValue()) {
                     $logged = \App\Models\RoutineLog::where('user_id', $user->id)
-                        ->where('routine_id', $routine->id)->where('occurred_date', $dateKey)
+                        ->where('routine_id', $routine->id)->where('completed_date', $dateKey)
                         ->latest('id')->first();
                     $sleep = [
                         'routine_id' => (int) $routine->id,

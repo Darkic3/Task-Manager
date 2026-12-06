@@ -138,9 +138,10 @@ class TaskSchedulingS1Test extends TestCase
 
         $lonely = $this->task($user, ['due_date' => null, 'status' => 'to_do']);
 
-        // P2: the scheduled task lives in the Today-plan block, not the old grid.
+        // The server keeps the legacy grid; the client dedupes scheduled
+        // tasks only after the fragment loads (P2 client-side rule).
         $day = $this->actingAs($user)->get(route('planner.index', ['view' => 'day']))->assertOk();
-        $this->assertSame(0, $day->viewData('pending')->where('id', $task->id)->count());
+        $this->assertSame(1, $day->viewData('pending')->where('id', $task->id)->count());
         $this->assertSame(0, $day->viewData('pending')->where('id', $lonely->id)->count());
         $legacy = $this->actingAs($user)->get(route('planner.index', ['view' => 'day', 'legacy_grid' => 1]))->assertOk();
         $this->assertSame(1, $legacy->viewData('pending')->where('id', $task->id)->count());
@@ -164,9 +165,10 @@ class TaskSchedulingS1Test extends TestCase
 
         // Plans store derives the execution day onto the task.
         $this->assertSame(today()->toDateString(), $task->fresh()->due_date->toDateString());
-        // P2: it lives in the Today-plan block; the legacy grid still shows it.
+        // It lives in the Today-plan block, but the server still renders the
+        // legacy grid until the fragment successfully hides the duplicate.
         $day = $this->actingAs($user)->get(route('planner.index', ['view' => 'day']))->assertOk();
-        $this->assertSame(0, $day->viewData('pending')->where('id', $task->id)->count());
+        $this->assertSame(1, $day->viewData('pending')->where('id', $task->id)->count());
         $legacy = $this->actingAs($user)->get(route('planner.index', ['view' => 'day', 'legacy_grid' => 1]))->assertOk();
         $this->assertSame(1, $legacy->viewData('pending')->where('id', $task->id)->count());
     }

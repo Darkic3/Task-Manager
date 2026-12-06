@@ -1,5 +1,6 @@
 {{-- P1: planner "Today plan" fragment. Rendered by PlanDayController@fragment only (no layout).
       Wrapper ids are tlx-*; timeline rows reuse plans.day._zone/_card for parity (see decision log). --}}
+@include('plans.day._inline_styles')
 @php
 $s = $timeline['summary'] ?? ['planned_minutes' => 0, 'done_minutes' => 0, 'unplanned_minutes' => 0];
 $tlPlanned = max(0, (int) ($s['planned_minutes'] ?? 0));
