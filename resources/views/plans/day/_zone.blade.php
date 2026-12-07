@@ -19,9 +19,10 @@ for ($oi = 0; $oi < count($clocked) && !$overlap; $oi++) {
 $scope = $scope ?? null;
 $tlx = ($scope === 'tlx');
 $zoneSectionId = $tlx ? 'tlx-zone-'.$zone['id'] : 'zone-'.$zone['id'];
+$zoneBodyId = $tlx ? 'tlx-zone-body-'.$zone['id'] : 'zone-body-'.$zone['id'];
 @endphp
 <section class="pl-zone" data-zone-drop="{{ $zone['id'] }}" data-date="{{ $day->toDateString() }}" id="{{ $zoneSectionId }}" aria-label="{{ __($zone['name']) }}" style="background:linear-gradient(180deg, {{ $tint }}, var(--pl-surface) 90%);">
-    <div class="pl-zone-head" style="border-inline-start:4px solid {{ $bar }};">
+    <div class="pl-zone-head" style="border-inline-start:4px solid {{ $bar }};" @if($tlx) role="button" tabindex="0" data-tlx-zone-toggle="{{ $zone['id'] }}" aria-expanded="true" aria-controls="{{ $zoneBodyId }}" title="{{ __('Collapse') }}" @endif>
         <div class="row1">
             <span class="zname">{{ __($zone['name']) }}</span>
             @if($zone['start_time'] && $zone['end_time'])
@@ -31,18 +32,19 @@ $zoneSectionId = $tlx ? 'tlx-zone-'.$zone['id'] : 'zone-'.$zone['id'];
                 <span class="pl-chip">{{ __('Fixed') }}</span>
             @endif
             <span class="zcap"><span class="pl-tnum">{{ app_num($hm($zone['planned_minutes'])) }}</span> {{ __('of') }} {{ $cap ? app_num($hm($cap)) : '–' }}</span>
+            @if($tlx)<span class="tlx-zone-chev" data-tlx-zone-chev aria-hidden="true">▾</span>@endif
         </div>
         @if($pct !== null)
             <div class="pl-zone-bar" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $pct }}%;"></i></div>
         @endif
     </div>
-    <div class="pl-zone-body">
+    <div class="pl-zone-body" @if($tlx) id="{{ $zoneBodyId }}" data-tlx-zone-body="{{ $zone['id'] }}" @endif>
         @if($overlap)
             <div class="pl-chip warn" role="note">⚠ {{ __('Two timed activities overlap — consider moving one.') }}</div>
         @endif
         <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="{{ $zone['id'] }}" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
             @forelse($rows as $row)
-                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed])
+                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed, 'scope' => $scope])
             @empty
                 <p class="pl-empty">{{ __('Nothing here yet — tap + to plan something small.') }}</p>
             @endforelse

@@ -78,6 +78,37 @@
     if (window.refreshCounters) window.refreshCounters();
   }
 
+  /* H1: zone collapse state (per zone id, localStorage). Cosmetic only. */
+  var zoneKey = function (id) { return 'tlx.zone.collapsed.' + id; };
+  function zoneCollapsed(id) {
+    try { return localStorage.getItem(zoneKey(id)) === '1'; } catch (_) { return false; }
+  }
+  function setZoneCollapsed(head, collapsed) {
+    if (!head) return;
+    var id = head.getAttribute('data-tlx-zone-toggle');
+    var section = head.closest ? head.closest('.pl-zone') : null;
+    var bodyEl = document.getElementById(head.getAttribute('aria-controls') || '')
+      || (section ? section.querySelector('[data-tlx-zone-body]') : null);
+    if (bodyEl) bodyEl.hidden = collapsed;
+    if (section) section.classList.toggle('is-collapsed', collapsed);
+    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    try {
+      if (collapsed) localStorage.setItem(zoneKey(id), '1');
+      else localStorage.removeItem(zoneKey(id));
+    } catch (_) {}
+  }
+  function applyZoneStates(scopeEl) {
+    if (!scopeEl || !scopeEl.querySelectorAll) return;
+    scopeEl.querySelectorAll('[data-tlx-zone-toggle]').forEach(function (head) {
+      var id = head.getAttribute('data-tlx-zone-toggle');
+      if (zoneCollapsed(id)) setZoneCollapsed(head, true);
+    });
+  }
+  function toggleZone(head) {
+    if (!head) return;
+    setZoneCollapsed(head, head.getAttribute('aria-expanded') !== 'false');
+  }
+
   function fetchFragment(host) {
     var url = host.getAttribute('data-url');
     var body = host.querySelector('#tlxBody');
@@ -88,6 +119,7 @@
       .then(function (j) {
         if (!j || !j.ok || !j.html) throw new Error('bad fragment');
         body.innerHTML = j.html;
+        applyZoneStates(body);
         applyDupes(host, false);
         // P3: the Now/Next card supersedes the legacy hero; keep the hero
         // only as a fallback while the fragment is unavailable.
@@ -177,6 +209,118 @@
     });
     paint();
     if (open) fetchFragment(host);
+
+    /* ══ H1: status-bar panels, zone collapse, info popovers (cosmetic) ══ */
+    host.addEventListener('click', function (e) {
+      var root = host.querySelector('#tlxRoot');
+      if (!root || !e.target.closest) return;
+      var zoneHead = e.target.closest('[data-tlx-zone-toggle]');
+      if (zoneHead && root.contains(zoneHead)) {
+        /* Interactive children inside the header keep their own behaviour. */
+        var innerEl = e.target.closest('a,button');
+        if (innerEl && innerEl !== zoneHead && zoneHead.contains(innerEl)) return;
+        toggleZone(zoneHead);
+        return;
+      }
+      var barBtn = e.target.closest('[data-tlx-bar-toggle]');
+      if (barBtn && root.contains(barBtn)) {
+        var panel = document.getElementById(barBtn.getAttribute('data-tlx-bar-toggle'));
+        if (panel) {
+          panel.hidden = !panel.hidden;
+          barBtn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        }
+        return;
+      }
+      var infoBtn = e.target.closest('[data-tlx-info]');
+      if (infoBtn && root.contains(infoBtn)) {
+        root.querySelectorAll('.tlx-info-pop').forEach(function (pop) {
+          if (pop.id !== infoBtn.getAttribute('aria-controls')) pop.hidden = true;
+        });
+        var pop2 = document.getElementById(infoBtn.getAttribute('aria-controls') || '');
+        if (pop2) {
+          pop2.hidden = !pop2.hidden;
+          infoBtn.setAttribute('aria-expanded', pop2.hidden ? 'false' : 'true');
+        }
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var head = e.target.closest ? e.target.closest('[data-tlx-zone-toggle]') : null;
+      if (!head) return;
+      e.preventDefault();
+      toggleZone(head);
+    });
+
+    /* ══ H1: drag a card to another zone (same move/reorder endpoints as the
+       standalone timeline page; the whole zone section is the drop target). ══ */
+    var draggedCard = null;
+    var draggedFromZone = null;
+    function clearDropMarks(scope) {
+      (scope || host).querySelectorAll('[data-zone-drop].tl-over').forEach(function (el) { el.classList.remove('tl-over'); });
+    }
+    host.addEventListener('dragstart', function (e) {
+      var card = e.target.closest ? e.target.closest('[data-item]') : null;
+      if (!card) return;
+      draggedCard = card;
+      var band = card.closest('[data-zone-drop]');
+      draggedFromZone = band ? band.getAttribute('data-zone-drop') : null;
+      card.style.opacity = '.45';
+      try { e.dataTransfer.setData('text/plain', card.dataset.item); e.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+    });
+    host.addEventListener('dragend', function () {
+      if (draggedCard) draggedCard.style.opacity = '';
+      draggedCard = null; draggedFromZone = null;
+      clearDropMarks(host);
+    });
+    host.addEventListener('dragover', function (e) {
+      if (!draggedCard) return;
+      var band = e.target.closest ? e.target.closest('[data-zone-drop]') : null;
+      if (!band) return;
+      e.preventDefault();
+      /* A collapsed zone expands so its body can receive the drop. */
+      var head = band.querySelector('[data-tlx-zone-toggle]');
+      if (head && head.getAttribute('aria-expanded') === 'false') setZoneCollapsed(head, false);
+      clearDropMarks(host);
+      band.classList.add('tl-over');
+    });
+    host.addEventListener('dragleave', function (e) {
+      var band = e.target.closest ? e.target.closest('[data-zone-drop]') : null;
+      if (band && e.relatedTarget && !band.contains(e.relatedTarget)) band.classList.remove('tl-over');
+    });
+    host.addEventListener('drop', function (e) {
+      var band = e.target.closest ? e.target.closest('[data-zone-drop]') : null;
+      if (!band || !draggedCard) return;
+      e.preventDefault();
+      band.classList.remove('tl-over');
+      var card = draggedCard;
+      var fromZone = draggedFromZone;
+      draggedCard = null; draggedFromZone = null;
+      card.style.opacity = '';
+      var root2 = host.querySelector('#tlxRoot');
+      var failMsg = 'Something went wrong. Please try again.';
+      var zoneId = band.getAttribute('data-zone-drop');
+      var date = band.getAttribute('data-date');
+      var box = band.querySelector('[data-reorder]');
+      if (zoneId === fromZone && box) {
+        box.appendChild(card);
+        var ids = Array.prototype.map.call(box.querySelectorAll('[data-item]'), function (el, i) {
+          return { id: parseInt(el.dataset.item, 10), sort_order: i };
+        });
+        if (!ids.length) return;
+        post('/plans/items/reorder', { items: ids }).then(function (res) {
+          if (!res.body.ok && root2) toast(root2, failMsg);
+          else fetchFragment(host);
+        });
+        return;
+      }
+      post('/plans/items/' + card.dataset.item + '/move', {
+        date: date,
+        to_zone_id: zoneId === '' || zoneId === null ? null : parseInt(zoneId, 10),
+      }).then(function (res) {
+        if (!res.body.ok) { if (root2) toast(root2, failMsg); return; }
+        fetchFragment(host);
+      });
+    });
 
     // Delegate fragment actions: same endpoints as the day page, then refetch only the fragment.
     host.addEventListener('click', function (e) {

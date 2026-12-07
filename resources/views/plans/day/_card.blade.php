@@ -23,17 +23,18 @@ $primaryStart = $isWorkout && $row['state'] !== 'completed' && $row['state'] !==
 $startHref = $wsid && $row['state'] === 'in_progress'
     ? route('workouts.sessions.show', $wsid)
     : (!empty($row['ids']['workout_day_id']) ? route('workouts.days.show', $row['ids']['workout_day_id']) : null);
+$tlxScope = (($scope ?? null) === 'tlx');
 @endphp
 
 @if($isRoutine)
-    <div data-row style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--pl-sub);background:var(--pl-soft);border:1px solid var(--pl-border);border-radius:8px;padding:8px 12px;">
+    <div class="{{ $tlxScope ? 'tlx-card tlx-routine-row' : '' }}" data-row style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--pl-sub);background:var(--pl-soft);border:1px solid var(--pl-border);border-radius:8px;padding:8px 12px;">
         <i class="bi bi-arrow-repeat" style="color:var(--pl-faint);" aria-hidden="true"></i>
         <span style="font-weight:700;">{{ $row['title'] }}</span>
         @if($row['start'] && $row['end'])<span class="pl-tnum" style="color:var(--pl-faint);">{{ $row['start'] }}–{{ $row['end'] }}</span>@endif
         @if($isDone)<span style="color:#15803d;font-weight:800;" aria-label="{{ __('Done') }}">✓</span>@endif
     </div>
 @else
-    <div class="pl-card{{ $isDone ? ' is-done' : '' }}{{ $isUnplanned ? ' is-unplanned' : '' }}{{ $isGhost ? ' is-ghost' : '' }}" data-row data-standalone="{{ $isPlan && empty($row['ids']['task_id']) ? '1' : '0' }}" @if($isPlan) draggable="true" data-item="{{ $row['plan_item_id'] }}" data-planned="{{ $row['planned_minutes'] }}" @endif>
+    <div class="pl-card{{ $isDone ? ' is-done' : '' }}{{ $isUnplanned ? ' is-unplanned' : '' }}{{ $isGhost ? ' is-ghost' : '' }}{{ !empty($row['is_bundle']) ? ' is-bundle' : '' }}{{ $tlxScope ? ' tlx-card' : '' }}" data-row data-standalone="{{ $isPlan && empty($row['ids']['task_id']) ? '1' : '0' }}" @if($isPlan) draggable="true" data-item="{{ $row['plan_item_id'] }}" data-planned="{{ $row['planned_minutes'] }}" @endif>
         <div class="pl-card-main">
             <div style="display:flex;align-items:center;gap:6px;">
                 @if($isWorkout)<span aria-hidden="true">🏋️</span>@endif
@@ -95,7 +96,14 @@ $startHref = $wsid && $row['state'] === 'in_progress'
                 @endif
             </div>
             @if($isWorkout && empty($row['start']))
-                <p class="pl-hint">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:var(--pl-accent-ink);font-weight:700;">{{ __('Workout plans') }}</a></p>
+                @if($tlxScope)
+                    <span class="tlx-note tlx-card-note">
+                        <button type="button" class="tlx-info-btn" data-tlx-info aria-controls="tlx-tip-{{ $row['plan_item_id'] ?? 'x' }}" aria-expanded="false" aria-label="{{ __('Tip: set a default time on the workout plan for a fixed slot.') }}">ⓘ</button>
+                        <span id="tlx-tip-{{ $row['plan_item_id'] ?? 'x' }}" class="tlx-info-pop" hidden role="note">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:var(--pl-accent-ink);font-weight:700;">{{ __('Workout plans') }}</a></span>
+                    </span>
+                @else
+                    <p class="pl-hint">{{ __('Tip: set a default time on the workout plan for a fixed slot.') }} <a href="{{ route('workouts.plans.index') }}" style="color:var(--pl-accent-ink);font-weight:700;">{{ __('Workout plans') }}</a></p>
+                @endif
             @endif
             @if(!empty($row['is_bundle']) && !empty($row['has_unrecorded']))
                 <p style="margin:6px 0 0;font-size:11px;font-weight:800;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 10px;">{{ __('Result not recorded') }}</p>

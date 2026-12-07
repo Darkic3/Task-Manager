@@ -6,6 +6,20 @@ $s = $timeline['summary'] ?? ['planned_minutes' => 0, 'done_minutes' => 0, 'unpl
 $tlPlanned = max(0, (int) ($s['planned_minutes'] ?? 0));
 $tlDone = max(0, (int) ($s['done_minutes'] ?? 0));
 $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
+/* H1: one-line status bar data (view-only; same $nowNext/$goalCard the cards below already use). */
+$barNN = $nowNext ?? ['now' => null, 'next' => null, 'zone' => null, 'timer' => null];
+$barNow = $barNN['now'] ?? null;
+$barNext = $barNN['next'] ?? null;
+$barTimer = $barNN['timer'] ?? null;
+$barTitle = $barNow['title'] ?? ($barTimer['title'] ?? ($barNext['title'] ?? null));
+$barInProgress = $barNow && in_array($barNow['state'] ?? null, ['in_progress', 'partial'], true);
+$barNowPlanId = $barNow['plan_item_id'] ?? null;
+$barNowIsWorkout = $barNow && ! empty($barNow['ids']['workout_day_id']);
+$barToday = $goalCard['today'] ?? [];
+$barGoalActual = (float) ($barToday['minutes'] ?? 0);
+$barGoalTargetRow = isset($goalDayTargets) ? collect($goalDayTargets)->firstWhere('project_id', null) : null;
+$barGoalTarget = $barGoalTargetRow ? ($barGoalTargetRow->minutes ?? null) : null;
+$barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (float) $barGoalTarget) * 100)) : 0;
 @endphp
 <section id="tlxRoot" class="tlx" data-date="{{ $day->toDateString() }}" aria-label="{{ __('Today plan') }}">
     <div id="tlxHead" class="tlx-blockhead">
@@ -13,7 +27,57 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
         <button type="button" id="tlxCloseDayBtn" class="tlx-btn-ghost">🌙 {{ __('Close day') }}</button>
     </div>
 
-    @include('plans.day._nownext', ['nowNext' => ($nowNext ?? ['now' => null, 'next' => null, 'zone' => null, 'timer' => null]), 'day' => $day])
+    {{-- H1: one-line status bar. Clicking the Now/Next or Goal segment opens
+         the existing full cards below as compact panels (default: collapsed). --}}
+    <div id="tlxStatusBar" class="tlx-statusbar" role="status">
+        <div class="tlx-status-seg tlx-status-now">
+            <button type="button" class="tlx-status-toggle" data-tlx-bar-toggle="tlxNowNextPanel" aria-expanded="false" aria-controls="tlxNowNextPanel">
+                @if($barNow)
+                    <span class="tlx-status-dot" aria-hidden="true"></span>
+                    <span>{{ __('Now') }}: <span class="tlx-status-title">{{ $barTitle }}</span></span>
+                @elseif($barNext)
+                    <span>{{ __('Next') }}: <span class="tlx-status-title">{{ $barNext['title'] ?? '' }}</span></span>
+                @else
+                    <span>{{ __('Nothing planned right now.') }}</span>
+                @endif
+            </button>
+            @if($barNow && $barNowPlanId && ! $barNowIsWorkout)
+                @if($barInProgress)
+                    <button type="button" class="tlx-status-play" data-tlx-now-done data-url="{{ route('plans.items.execution', $barNowPlanId) }}" aria-label="{{ __('End') }}" title="{{ __('End') }}">✓</button>
+                @else
+                    <button type="button" class="tlx-status-play" data-tlx-now-start data-url="{{ route('plans.items.timer', $barNowPlanId) }}" aria-label="{{ __('Start') }}" title="{{ __('Start') }}">▶</button>
+                @endif
+            @elseif($barNext && ! empty($barNext['plan_item_id']) && empty($barNext['ids']['workout_day_id']))
+                <button type="button" class="tlx-status-play" data-tlx-next-start data-url="{{ route('plans.items.timer', $barNext['plan_item_id']) }}" aria-label="{{ __('Start') }}" title="{{ __('Start') }}">▶</button>
+            @elseif($barTimer)
+                <button type="button" class="tlx-status-play" data-tlx-timer-stop data-url="{{ route('time.stop', $barTimer['id']) }}" aria-label="{{ __('End') }}" title="{{ __('End') }}">✓</button>
+            @endif
+        </div>
+
+        <button type="button" class="tlx-status-seg tlx-status-goal" data-tlx-bar-toggle="tlxGoal" aria-expanded="false" aria-controls="tlxGoal">
+            <span class="tlx-status-goal-label">{{ __('Today') }} · {{ __('Minutes goal') }}</span>
+            <span class="tlx-status-bar" role="progressbar" aria-valuenow="{{ $barGoalPct }}" aria-valuemin="0" aria-valuemax="100" aria-label="{{ __('Minutes goal') }}"><i style="width:{{ $barGoalPct }}%;"></i></span>
+            <span class="tlx-status-goal-text pl-tnum" dir="ltr">
+                @if($barGoalTarget !== null && $barGoalTarget !== '')
+                    {{ app_num((int) round($barGoalActual)) }}/{{ app_num((int) $barGoalTarget) }} {{ __('min') }}
+                @else
+                    {{ app_num((int) round($barGoalActual)) }} {{ __('min') }}
+                @endif
+            </span>
+        </button>
+
+        <div class="tlx-status-seg tlx-status-sum">
+            <span>{{ __('Planned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b></span>
+            <span class="tlx-dot" aria-hidden="true">·</span>
+            <span>{{ __('Done') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlDone)) }}</b></span>
+            <span class="tlx-dot" aria-hidden="true">·</span>
+            <span>{{ __('Unplanned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlUnplanned)) }}</b></span>
+        </div>
+    </div>
+
+    <div id="tlxNowNextPanel" class="tlx-panel" hidden>
+        @include('plans.day._nownext', ['nowNext' => ($nowNext ?? ['now' => null, 'next' => null, 'zone' => null, 'timer' => null]), 'day' => $day])
+    </div>
 
     <div id="tlxSummary" class="tlx-summary" role="status">
         <span class="tlx-sum">{{ __('Planned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b></span>
@@ -23,7 +87,7 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
         <span class="tlx-sum">{{ __('Unplanned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlUnplanned)) }}</b></span>
     </div>
 
-    <div id="tlxGoal">
+    <div id="tlxGoal" hidden>
         @include('plans._goal_card', ['goalCard' => $goalCard ?? null, 'compact' => true])
         @include('goals._today', ['todayData' => ($goalCard['today'] ?? []), 'weekCard' => ($goalCard ?? null), 'dayTargets' => ($goalDayTargets ?? collect()), 'dayProjects' => ($goalDayProjects ?? collect())])
     </div>
@@ -41,7 +105,10 @@ $tlUnplanned = max(0, (int) ($s['unplanned_minutes'] ?? 0));
         @empty
             <p id="tlxEmpty" class="tlx-empty">{{ __('Nothing planned yet.') }}</p>
         @endforelse
-        <p id="tlxRoutineNote" class="tlx-empty">{{ __('Timed routines stay read-only here.') }} <a href="#plRoutinesBody">{{ __('Do it in the routines section') }}</a></p>
+        <p id="tlxRoutineNote" class="tlx-note">
+            <button type="button" class="tlx-info-btn" data-tlx-info aria-controls="tlxRoutineNotePop" aria-expanded="false" aria-label="{{ __('Timed routines stay read-only here.') }}">ⓘ</button>
+            <span id="tlxRoutineNotePop" class="tlx-info-pop" hidden role="note">{{ __('Timed routines stay read-only here.') }} <a href="#plRoutinesBody">{{ __('Do it in the routines section') }}</a></span>
+        </p>
     </div>
 
     @if(count($timeline['unzoned'] ?? []))

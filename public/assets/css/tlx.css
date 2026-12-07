@@ -225,3 +225,143 @@
   .tlx { padding: 10px; }
   .tlx-body { padding: 10px; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   H1 compact day view (planner only, scoped to #tlxHost).
+   Existing tokens only (--tlx-* / --pl-*); no endpoint/logic changes.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* The one-line status bar replaces the standalone summary line below it. */
+#tlxHost .tlx .tlx-summary { display: none; }
+
+#tlxHost .tlx .tlx-statusbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 2px 8px;
+  border: 1px solid var(--tlx-border); border-radius: 10px;
+  background: var(--tlx-bg);
+  font-size: 12px; color: var(--tlx-sub); font-weight: 700;
+}
+#tlxHost .tlx .tlx-status-seg {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  font: inherit; color: inherit; background: none; border: 0; padding: 0;
+}
+#tlxHost .tlx .tlx-status-now { flex: 1 1 200px; }
+#tlxHost .tlx .tlx-status-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px;
+  background: none; border: 0; padding: 0 4px; font: inherit; font-weight: 800;
+  color: var(--tlx-ink); cursor: pointer; text-align: start;
+}
+#tlxHost .tlx .tlx-status-title {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px;
+}
+#tlxHost .tlx .tlx-status-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--tlx-accent); flex: none;
+}
+#tlxHost .tlx .tlx-status-play {
+  min-width: 44px; min-height: 44px; flex: none;
+  border-radius: 10px; border: 1px solid var(--tlx-accent);
+  background: var(--tlx-accent); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer;
+}
+#tlxHost .tlx .tlx-status-goal {
+  min-height: 44px; padding: 0 6px; cursor: pointer; border-radius: 8px;
+}
+#tlxHost .tlx .tlx-status-goal-label { color: var(--tlx-ink); font-weight: 800; white-space: nowrap; }
+#tlxHost .tlx .tlx-status-bar {
+  width: 72px; height: 6px; border-radius: 99px; overflow: hidden; flex: none;
+  background: var(--tlx-soft); display: inline-block;
+}
+#tlxHost .tlx .tlx-status-bar > i {
+  display: block; height: 100%; border-radius: 99px; background: var(--tlx-accent);
+}
+#tlxHost .tlx .tlx-status-goal-text { color: var(--tlx-sub); font-weight: 800; white-space: nowrap; }
+#tlxHost .tlx .tlx-status-sum { margin-inline-start: auto; white-space: nowrap; }
+#tlxHost .tlx .tlx-panel[hidden], #tlxHost .tlx #tlxGoal[hidden] { display: none; }
+
+/* Info notes: icon + popover instead of a full text line. */
+#tlxHost .tlx .tlx-note { display: inline-flex; align-items: center; gap: 6px; margin: 0; position: relative; }
+#tlxHost .tlx .tlx-info-btn {
+  width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: none; color: var(--tlx-faint); font-size: 15px; cursor: pointer; padding: 0;
+}
+#tlxHost .tlx .tlx-info-btn:hover, #tlxHost .tlx .tlx-info-btn:focus-visible { color: var(--tlx-accent-ink); }
+#tlxHost .tlx .tlx-info-pop[hidden] { display: none; }
+#tlxHost .tlx .tlx-info-pop {
+  font-size: 11.5px; font-weight: 600; color: var(--tlx-sub); line-height: 1.7;
+  background: var(--tlx-bg); border: 1px solid var(--tlx-border); border-radius: 8px;
+  padding: 6px 10px; max-width: 100%;
+}
+#tlxHost .tlx .tlx-info-pop a { color: var(--tlx-accent-ink); font-weight: 800; }
+#tlxHost .tlx #tlxRoutineNote { margin: 2px 0 0; }
+#tlxHost .tlx .tlx-card-note { align-self: center; flex: none; }
+
+/* Zones: no big boxes — a slim header, borderless body, ≤8px apart. */
+#tlxHost .tlx #tlxZones { display: flex; flex-direction: column; gap: 8px; }
+#tlxHost .tlx .pl-zone {
+  background: transparent !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none; margin-bottom: 0 !important;
+}
+#tlxHost .tlx .pl-zone-head {
+  height: 28px; min-height: 28px; padding: 0 2px !important;
+  display: flex; flex-direction: column; justify-content: center;
+  border-bottom: 1px solid var(--tlx-border); border-radius: 0 !important;
+  background: transparent; cursor: pointer;
+}
+#tlxHost .tlx .pl-zone-head .row1 { flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+#tlxHost .tlx .pl-zone-head .zname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tlxHost .tlx .pl-zone-head .ztime { white-space: nowrap; flex: none; }
+#tlxHost .tlx .pl-zone-head .zcap { margin-inline-start: auto; white-space: nowrap; flex: none; font-size: 11px; }
+/* The thin line under the header replaces the old progress bar. */
+#tlxHost .tlx .pl-zone-bar { display: none; }
+#tlxHost .tlx .tlx-zone-chev { color: var(--tlx-faint); font-size: 10px; flex: none; transition: transform .15s ease; }
+#tlxHost .tlx .pl-zone.is-collapsed .tlx-zone-chev { transform: rotate(-90deg); }
+#tlxHost .tlx .pl-zone-body { padding: 6px 0 2px; gap: 6px; background: transparent; }
+#tlxHost .tlx .pl-zone-body[hidden] { display: none; }
+#tlxHost .tlx .pl-zone-body [data-reorder] { gap: 6px !important; }
+#tlxHost .tlx .pl-zone-body .pl-empty {
+  padding: 8px 10px; margin: 0; font-size: 12px; text-align: start;
+  border: 1px dashed var(--tlx-border); border-radius: 8px; background: transparent; color: var(--tlx-faint);
+}
+#tlxHost .tlx .pl-add-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; }
+/* Whole zone (header + body) is the drop target; soft accent highlight only. */
+#tlxHost .tlx [data-zone-drop].tl-over {
+  outline: 2px dashed var(--tlx-accent); outline-offset: -2px;
+  background: var(--tlx-soft); border-radius: 10px;
+}
+
+/* Cards: compact single rows (~44px on desktop, 44px+ touch targets on mobile). */
+#tlxHost .tlx .pl-card {
+  min-height: 44px; padding: 4px 8px; gap: 8px; align-items: center; border-radius: 8px;
+}
+#tlxHost .tlx .pl-card-main {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0;
+}
+#tlxHost .tlx .pl-card-main > div:first-child { flex: 1 1 160px; min-width: 0; }
+#tlxHost .tlx .pl-title { flex: 1; min-width: 0; }
+#tlxHost .tlx .pl-sub {
+  margin-top: 0; flex: 0 1 auto; max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tlxHost .tlx .pl-meta { margin-top: 0; flex-wrap: nowrap; overflow: hidden; flex: 0 1 auto; }
+#tlxHost .tlx .pl-meta .pl-chip { flex: none; }
+#tlxHost .tlx .pl-actions { align-items: center; flex: none; }
+#tlxHost .tlx .pl-ibtn { width: 36px; height: 36px; min-width: 36px; min-height: 36px; }
+#tlxHost .tlx .pl-card .pl-hint { margin: 0; flex-basis: 100%; }
+#tlxHost .tlx .pl-card .pl-goalchips { flex-basis: 100%; margin-top: 2px; }
+#tlxHost .tlx .pl-card.is-bundle .pl-card-main > div:nth-child(3) { flex-basis: 100%; }
+#tlxHost .tlx [data-reorder] > div[data-row]:not(.pl-card),
+#tlxHost .tlx #tlxUnzoned > div[data-row]:not(.pl-card) {
+  min-height: 44px; padding: 4px 10px !important; border-radius: 8px;
+}
+#tlxHost .tlx .tlx-routine-row > span:nth-child(2) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+
+/* Mobile 375px: full-width rows and ≥44px targets. */
+@media (max-width: 640px) {
+  #tlxHost .tlx .tlx-statusbar { padding: 2px; }
+  #tlxHost .tlx .tlx-status-sum { margin-inline-start: 0; }
+  #tlxHost .tlx .pl-zone-head { height: auto; min-height: 44px; }
+  #tlxHost .tlx .pl-card { width: 100%; padding: 6px 8px; }
+  #tlxHost .tlx .pl-ibtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+  #tlxHost .tlx .pl-sub { max-width: 120px; }
+}
