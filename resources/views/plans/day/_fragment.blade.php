@@ -112,16 +112,59 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
     </div>
 
     @if(count($timeline['unzoned'] ?? []))
-        <div id="tlxUnzoned">
-            @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
-                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'scope' => 'tlx'])
-            @endforeach
+        <div id="tlxUnzoned" class="tlx-unzoned pl-zone" data-zone-drop="" data-date="{{ $day->toDateString() }}">
+            <div class="pl-zone-head tlx-unzoned-head">
+                <div class="row1">
+                    <span class="tlx-zone-dot" aria-hidden="true"></span>
+                    <span class="zname">{{ __('No time slot') }}</span>
+                    <span class="zcap">{{ app_num(count($timeline['unzoned'])) }}</span>
+                </div>
+            </div>
+            <div class="pl-zone-body">
+                <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
+                    @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
+                        @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'scope' => 'tlx'])
+                    @endforeach
+                </div>
+            </div>
         </div>
     @endif
 
     <div id="tlxModals">
         @include('plans.bundles._finish-modal')
         @include('plans.bundles._picker-modal')
+        {{-- H1b: one shared add sheet for every zone (JS fills date/zone/start/end on open). --}}
+        <div id="tlxAddSheet" class="pl-sheet" hidden>
+            <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Add') }}">
+                <div style="display:flex;gap:8px;margin-bottom:12px;" role="tablist">
+                    <button type="button" class="pl-btn-primary" data-tlx-add-tab="log" style="flex:1;">{{ __('Log what I did') }}</button>
+                    <button type="button" class="pl-btn-ghost" data-tlx-add-tab="plan" style="flex:1;">{{ __('Plan') }}</button>
+                </div>
+                <div id="tlxAddLogPane">
+                    @include('plans.day._logform', ['formId' => 'tlx-add-log', 'day' => $day, 'start' => '', 'end' => '', 'open' => true, 'bare' => true])
+                </div>
+                <div id="tlxAddPlanPane" hidden>
+                    <form data-json method="POST" action="{{ route('plans.items.store') }}">
+                        @csrf
+                        <input type="hidden" name="week_start" value="{{ \App\Models\WeeklyPlan::weekStartFor($day)->toDateString() }}">
+                        <input type="hidden" name="date" id="tlxAddDate" value="{{ $day->toDateString() }}">
+                        <input type="hidden" name="day_zone_id" id="tlxAddZone" value="">
+                        <div class="pl-field"><label>{{ __('Activity') }}</label><input name="title" class="pl-input" maxlength="255" required placeholder="{{ __('Activity title') }}"></div>
+                        <div class="pl-field"><label>{{ __('Start / End') }}</label>
+                            <div style="display:flex;gap:8px;">
+                                <input type="time" class="pl-input" name="start_time" id="tlxAddStart">
+                                <input type="time" class="pl-input" name="end_time" id="tlxAddEnd">
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pl-btn-ghost" data-tlx-add-close>{{ __('Cancel') }}</button><button type="submit" class="pl-btn-primary">{{ __('Add') }}</button></div>
+                    </form>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+                    <button type="button" class="pl-btn-ghost" data-bundle-pick id="tlxAddBundleBtn" data-date="{{ $day->toDateString() }}" data-zone-id="" style="flex:1;">📦 {{ __('Study bundle') }}</button>
+                    <button type="button" class="pl-btn-ghost" data-tlx-add-close>{{ __('Close') }}</button>
+                </div>
+            </div>
+        </div>
     </div>
     <div id="tlxExecModal" class="tlx-sheet" hidden>
         <div role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">
@@ -151,7 +194,16 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
                     <h3>{{ __('Unfinished') }} ({{ app_num(count($cd['unfinished'])) }})</h3>
                     @if(count($cd['unfinished']))
                         <button type="button" id="tlxCloseAllTomorrow" class="tlx-btn-ghost">{{ __('All → tomorrow') }}</button>
-                        @foreach($cd['unfinished'] as $u)
+                        {{-- H1b: display-only grouping by zone (the parent container present in the payload). --}}
+                        @php $tlxCloseGroups = collect($cd['unfinished'])->groupBy(fn ($u) => (string) ($u['zone_id'] ?? '')); @endphp
+                        @foreach($tlxCloseGroups as $gZoneId => $gRows)
+                        @php $gFirst = $gRows->first(); @endphp
+                        <div class="tlx-close-group" data-tlx-close-group data-zone-id="{{ $gZoneId }}">
+                            <div class="tlx-close-group-head">
+                                <h4>{{ $gFirst['zone'] ?? __('No zone') }}</h4>
+                                <button type="button" class="tlx-btn-ghost" data-tlx-group-tomorrow>{{ __('All → tomorrow') }}</button>
+                            </div>
+                        @foreach($gRows as $u)
                             <div class="tlx-close-row" data-tlx-close-row data-id="{{ $u['id'] }}" data-kind="{{ $u['kind'] }}">
                                 <p class="tlx-close-title">{{ $u['title'] }}</p>
                                 @if($u['start'] && $u['end'])
@@ -171,6 +223,8 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
                                     @endforeach
                                 </select>
                             </div>
+                        @endforeach
+                        </div>
                         @endforeach
                     @else
                         <p class="tlx-empty">{{ __('Nothing unfinished.') }}</p>
@@ -192,7 +246,7 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
                     <h3>{{ __('Night') }}</h3>
                     @if(! empty($cd['sleep']))
                         <div class="tlx-field"><label for="tlxSleep">{{ __('Bedtime') }} ({{ $cd['sleep']['title'] }})</label>
-                            <input type="time" id="tlxSleep" data-routine="{{ $cd['sleep']['routine_id'] }}" data-logged="{{ $cd['sleep']['value'] !== null ? gmdate('H:i', (int) $cd['sleep']['value'] * 60) : '' }}" value="{{ $cd['sleep']['value'] !== null ? gmdate('H:i', (int) $cd['sleep']['value'] * 60) : ($cd['sleep']['target_time'] ? substr($cd['sleep']['target_time'], 0, 5) : '') }}">
+                            <input type="time" id="tlxSleep" data-routine="{{ $cd['sleep']['routine_id'] }}" data-logged="{{ $cd['sleep']['value'] !== null ? gmdate('H:i', (int) $cd['sleep']['value'] * 60) : '' }}" @if($cd['sleep']['target_time']) placeholder="{{ substr($cd['sleep']['target_time'], 0, 5) }}" @endif>
                         </div>
                     @endif
                     <div class="tlx-field"><label for="tlxReflection">{{ __('One-sentence reflection (optional)') }}</label>

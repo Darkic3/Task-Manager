@@ -55,6 +55,7 @@
     if (window.__bundleFinishWired) return;
     window.__bundleFinishWired = true;
     var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    var L = { min: @json(__('min')), left: @json(__('left')), saved: @json(__('Saved')), error: @json(__('Error')) };
     var backdrop = document.getElementById('bundleFinishBackdrop');
     if (!backdrop) return;
     var state = { itemId: null, members: [], duration: 0, key: null, activity: localStorage.getItem('bundle-act') || 'reading' };
@@ -72,7 +73,7 @@
             state.members = (j.members || []).map(function (m) { return { task_id: m.task_id, title: m.title, planned: m.planned_quantity, unit: m.unit, state: (m.status === 'done' ? 'done' : 'pending'), qty: null }; });
             state.duration = Math.max(1, Math.round((j.stopped_seconds || 0) / 60));
             document.getElementById('bundleDuration').value = state.duration;
-            document.getElementById('bundleFinishMeta').textContent = j.item.title + ' · ' + state.duration + ' min';
+            document.getElementById('bundleFinishMeta').textContent = j.item.title + ' · ' + state.duration + ' ' + L.min;
             paintActivity();
             renderMembers();
         });
@@ -131,7 +132,7 @@
             }
             box.appendChild(row);
         });
-        document.getElementById('bundleRemainderSummary').textContent = left ? (left + ' left') : '';
+        document.getElementById('bundleRemainderSummary').textContent = left ? (left + ' ' + L.left) : '';
         document.getElementById('bundleRemainderWrap').style.display = left ? '' : 'none';
     }
     document.getElementById('bundleFinishSave').addEventListener('click', function () {
@@ -150,7 +151,7 @@
         }).then(function (res) {
             btn.disabled = false;
             if (!res.body.ok) {
-                document.getElementById('bundleFinishErrorText').textContent = res.body.message || 'Error';
+                document.getElementById('bundleFinishErrorText').textContent = res.body.message || L.error;
                 err.hidden = false;
                 return;
             }
@@ -161,10 +162,10 @@
                 tmp.innerHTML = res.body.item_html;
                 if (tmp.firstElementChild) card.replaceWith(tmp.firstElementChild);
             }
-            if (window.pwToast) pwToast('Saved');
+            if (window.pwToast) pwToast(L.saved);
         }).catch(function () {
             btn.disabled = false;
-            document.getElementById('bundleFinishErrorText').textContent = 'Error';
+            document.getElementById('bundleFinishErrorText').textContent = L.error;
             err.hidden = false;
         });
     });

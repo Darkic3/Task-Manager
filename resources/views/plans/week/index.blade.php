@@ -2537,6 +2537,7 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function () { pwToast(failMsg); });
     }
+    window.refreshDayColumn = refreshDayColumn;
 
     /* ══ U1: collapsible goal card (persisted) ══ */
     (function pwGoalCollapse() {

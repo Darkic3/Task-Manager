@@ -3025,5 +3025,16 @@
     ":n min free": ":n دقیقه آزاد",
     "Nothing planned right now.": "الان چیزی برنامه‌ریزی نشده.",
     "Bundle": "پکیج",
-    "Removed.": "حذف شد."
+    "Removed.": "حذف شد.",
+    "Finish session": "پایان جلسه",
+    "Did all of it": "همه را انجام دادم",
+    "Did part of it": "بخشی از آن را انجام دادم",
+    "Duration (minutes)": "مدت (دقیقه)",
+    "Total pages read": "مجموع صفحات خوانده‌شده",
+    "Details per member": "جزئیات هر عضو",
+    "Leftovers": "مانده‌ها",
+    "Tomorrow, same slot": "فردا، همان بازه",
+    "Later (no plan)": "بعداً (بدون برنامه)",
+    "left": "مانده",
+    "No time slot": "بدون ساعت"
 }

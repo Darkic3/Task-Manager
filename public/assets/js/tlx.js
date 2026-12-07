@@ -80,8 +80,13 @@
 
   /* H1: zone collapse state (per zone id, localStorage). Cosmetic only. */
   var zoneKey = function (id) { return 'tlx.zone.collapsed.' + id; };
-  function zoneCollapsed(id) {
-    try { return localStorage.getItem(zoneKey(id)) === '1'; } catch (_) { return false; }
+  function zoneCollapsed(id, isEmpty) {
+    try {
+      var stored = localStorage.getItem(zoneKey(id));
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch (_) {}
+    return !!isEmpty;
   }
   function setZoneCollapsed(head, collapsed) {
     if (!head) return;
@@ -92,16 +97,15 @@
     if (bodyEl) bodyEl.hidden = collapsed;
     if (section) section.classList.toggle('is-collapsed', collapsed);
     head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    try {
-      if (collapsed) localStorage.setItem(zoneKey(id), '1');
-      else localStorage.removeItem(zoneKey(id));
-    } catch (_) {}
+    try { localStorage.setItem(zoneKey(id), collapsed ? '1' : '0'); } catch (_) {}
   }
   function applyZoneStates(scopeEl) {
     if (!scopeEl || !scopeEl.querySelectorAll) return;
     scopeEl.querySelectorAll('[data-tlx-zone-toggle]').forEach(function (head) {
       var id = head.getAttribute('data-tlx-zone-toggle');
-      if (zoneCollapsed(id)) setZoneCollapsed(head, true);
+      var section = head.closest ? head.closest('.pl-zone') : null;
+      var isEmpty = section && section.getAttribute('data-tlx-empty') === '1';
+      setZoneCollapsed(head, zoneCollapsed(id, isEmpty));
     });
   }
   function toggleZone(head) {
@@ -214,6 +218,58 @@
     host.addEventListener('click', function (e) {
       var root = host.querySelector('#tlxRoot');
       if (!root || !e.target.closest) return;
+      /* H1b: shared add sheet — every "+" carries date/zone/start/end here. */
+      var addBtn = e.target.closest ? e.target.closest('[data-tlx-add-zone]') : null;
+      if (addBtn && root.contains(addBtn)) {
+        var sheet = root.querySelector('#tlxAddSheet');
+        if (sheet) {
+          var zId = addBtn.getAttribute('data-tlx-add-zone') || '';
+          var zStart = addBtn.getAttribute('data-zone-start') || '';
+          var zEnd = addBtn.getAttribute('data-zone-end') || '';
+          var zoneInput = sheet.querySelector('#tlxAddZone');
+          if (zoneInput) zoneInput.value = zId;
+          var dateInput = sheet.querySelector('#tlxAddDate');
+          if (dateInput) dateInput.value = addBtn.getAttribute('data-date') || dateInput.value;
+          var startInput = sheet.querySelector('#tlxAddStart');
+          if (startInput) startInput.value = zStart;
+          var endInput = sheet.querySelector('#tlxAddEnd');
+          if (endInput) endInput.value = zEnd;
+          var logStart = sheet.querySelector('#tlxAddLogPane input[name="start_time"]');
+          if (logStart) logStart.value = zStart;
+          var logEnd = sheet.querySelector('#tlxAddLogPane input[name="end_time"]');
+          if (logEnd) logEnd.value = zEnd;
+          var bundleBtn = sheet.querySelector('#tlxAddBundleBtn');
+          if (bundleBtn) {
+            bundleBtn.setAttribute('data-zone-id', zId);
+            bundleBtn.setAttribute('data-date', addBtn.getAttribute('data-date') || '');
+          }
+          sheet.hidden = false;
+        }
+        return;
+      }
+      var addClose = e.target.closest ? e.target.closest('[data-tlx-add-close]') : null;
+      if (addClose && root.contains(addClose)) {
+        var sheet2 = root.querySelector('#tlxAddSheet');
+        if (sheet2) sheet2.hidden = true;
+        return;
+      }
+      var addTab = e.target.closest ? e.target.closest('[data-tlx-add-tab]') : null;
+      if (addTab && root.contains(addTab)) {
+        var sheet3 = root.querySelector('#tlxAddSheet');
+        if (sheet3) {
+          var isLog = addTab.getAttribute('data-tlx-add-tab') === 'log';
+          var logPane = sheet3.querySelector('#tlxAddLogPane');
+          var planPane = sheet3.querySelector('#tlxAddPlanPane');
+          if (logPane) logPane.hidden = !isLog;
+          if (planPane) planPane.hidden = isLog;
+          sheet3.querySelectorAll('[data-tlx-add-tab]').forEach(function (b) {
+            var active = b === addTab;
+            b.classList.toggle('pl-btn-primary', active);
+            b.classList.toggle('pl-btn-ghost', !active);
+          });
+        }
+        return;
+      }
       var zoneHead = e.target.closest('[data-tlx-zone-toggle]');
       if (zoneHead && root.contains(zoneHead)) {
         /* Interactive children inside the header keep their own behaviour. */
@@ -566,6 +622,18 @@
       if (gapBtn && root.contains(gapBtn)) {
         var f = document.getElementById(gapBtn.getAttribute('data-tlx-gap-log'));
         if (f) f.hidden = !f.hidden;
+        return;
+      }
+      var grpBtn = e.target.closest ? e.target.closest('[data-tlx-group-tomorrow]') : null;
+      if (grpBtn && root.contains(grpBtn)) {
+        var grp = grpBtn.closest('[data-tlx-close-group]');
+        if (grp) {
+          grp.querySelectorAll('[data-tlx-close-row]').forEach(function (row) {
+            if (row.getAttribute('data-kind') === 'workout') return;
+            var r = row.querySelector('input[value="tomorrow"]');
+            if (r) r.checked = true;
+          });
+        }
         return;
       }
       if (e.target.closest && e.target.closest('#tlxCloseSave')) {

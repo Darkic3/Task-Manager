@@ -190,7 +190,14 @@
             if (!res.body.ok) { showErr(res.body.message || @json(__('Something went wrong. Please try again.'))); return; }
             backdrop.hidden = true;
             picked.clear(); members = [];
-            location.reload();
+            if (window.TLX && typeof window.TLX.refresh === 'function') {
+                window.TLX.refresh();
+                document.dispatchEvent(new CustomEvent('tlx:changed', { detail: { date: document.getElementById('bundlePickDate').value } }));
+            } else if (typeof window.refreshDayColumn === 'function') {
+                window.refreshDayColumn(document.getElementById('bundlePickDate').value);
+            } else {
+                location.reload();
+            }
         }).catch(function () { btn.disabled = false; showErr(@json(__('Something went wrong. Please try again.'))); });
     });
     document.getElementById('bundlePickRetry').addEventListener('click', function () {

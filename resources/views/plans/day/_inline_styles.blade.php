@@ -172,19 +172,7 @@
 }
 @keyframes plToastIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* ── zone band ── */
-#tlxHost .pl-zone { background: var(--pl-surface); border: 1px solid var(--pl-border); border-radius: var(--pl-radius); margin-bottom: 12px; }
-#tlxHost [data-zone-drop].tl-over { outline: 2px dashed var(--pl-accent); outline-offset: -2px; background: var(--pl-accent-soft); }
-#tlxHost .pl-zone-head { padding: 10px 14px; border-bottom: 1px solid var(--pl-border); border-radius: var(--pl-radius) var(--pl-radius) 0 0; }
-#tlxHost .pl-zone-head .row1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-#tlxHost .pl-zone-head .zname { font-size: 13.5px; font-weight: 800; color: var(--pl-ink); }
-#tlxHost .pl-zone-head .ztime { font-size: var(--pl-fs-micro); color: var(--pl-sub); font-weight: 700; }
-#tlxHost .pl-zone-head .zcap { margin-inline-start: auto; font-size: var(--pl-fs-micro); color: var(--pl-sub); font-weight: 600; }
-#tlxHost .pl-zone-bar { height: 4px; background: rgba(15,23,42,.08); border-radius: 4px; margin-top: 8px; overflow: hidden; }
-#tlxHost .pl-zone-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--pl-accent); }
-#tlxHost .pl-zone-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-#tlxHost .pl-add-link { background: none; border: none; color: var(--pl-accent-ink); font-size: var(--pl-fs-meta); font-weight: 700; cursor: pointer; padding: 10px 2px; text-align: start; }
-#tlxHost .pl-empty { font-size: var(--pl-fs-meta); color: var(--pl-faint); padding: 2px 2px 4px; border: 0; border-radius: 0; background: transparent; text-align: start; }
+/* H1b: zone band + tl-hero rules intentionally omitted here; compact zone styling lives in public/assets/css/tlx.css scoped to #tlxHost. */
 
 /* goal dots + chips */
 #tlxHost .pl-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
@@ -192,28 +180,6 @@
 #tlxHost .pl-goal { font-size: var(--pl-fs-micro); font-weight: 700; border-radius: 12px; padding: 6px 12px; cursor: pointer; background: var(--pl-surface); border: 1px solid var(--pl-border); color: var(--pl-sub); min-height: 36px; }
 #tlxHost .pl-goal.is-on { border-color: var(--pl-accent); background: var(--pl-accent-soft); color: var(--pl-accent-ink); }
 
-/* ── day hero (timeline) ── */
-#tlxHost .tl-hero { background: radial-gradient(220px 160px at 100% 0%, rgba(255,255,255,.16), transparent 70%), radial-gradient(200px 150px at 0% 115%, rgba(255,255,255,.10), transparent 70%), linear-gradient(135deg, #059669 0%, #0d9488 55%, #0891b2 100%); border-radius: 18px; padding: 18px 18px 14px; margin-bottom: 14px; color: #fff; position: relative; box-shadow: 0 10px 24px rgba(5,150,105,.28); }
-#tlxHost .tl-hero-top { display: flex; align-items: flex-start; gap: 12px; position: relative; z-index: 1; }
-#tlxHost .tl-hero-ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 22px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.28); border-radius: 14px; }
-#tlxHost .tl-hero-txt { min-width: 0; flex: 1; }
-#tlxHost .tl-hero-eyebrow { margin: 0; font-size: 11px; font-weight: 800; opacity: .85; }
-#tlxHost .tl-hero-title { margin: 2px 0 0; font-size: 19px; font-weight: 800; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html[dir="rtl"] #tlxHost .tl-hero-title { line-height: 1.9; }
-#tlxHost .tl-hero-sub { margin: 4px 0 0; font-size: 12.5px; opacity: .92; font-weight: 500; }
-#tlxHost .tl-hero-sub b { font-variant-numeric: tabular-nums; }
-#tlxHost .tl-hero-jalali { margin: 2px 0 0; font-size: 11.5px; opacity: .8; font-weight: 600; }
-#tlxHost .tl-today-badge { flex: none; font-size: 10.5px; font-weight: 800; background: #fef08a; color: #713f12; border-radius: 20px; padding: 4px 12px; }
-#tlxHost .tl-progress { position: relative; z-index: 1; height: 8px; background: rgba(255,255,255,.22); border-radius: 99px; margin-top: 12px; overflow: hidden; }
-#tlxHost .tl-progress > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fef08a, #fde68a); transition: width .4s ease; }
-#tlxHost .tl-hero-nav { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-#tlxHost .tl-nav-group { display: flex; gap: 6px; flex-wrap: wrap; }
-#tlxHost .tl-nav-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: #fff; text-decoration: none; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.3); cursor: pointer; white-space: nowrap; }
-#tlxHost .tl-nav-btn:hover { background: rgba(255,255,255,.28); color: #fff; }
-#tlxHost .tl-nav-btn.solid { background: #fff; color: #047857; border-color: #fff; }
-#tlxHost .tl-hero-nav .pl-menu { margin-inline-start: auto; }
-#tlxHost .tl-hero-nav .pl-menu > summary { list-style: none; }
-@media (max-width: 560px) { #tlxHost .tl-nav-btn span { display: none; } #tlxHost .tl-nav-btn { padding: 8px 12px; font-size: 15px; } }
 
 /* ── notices + empty state ── */
 #tlxHost .tl-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 14px; padding: 11px 14px; margin-bottom: 12px; font-size: 12.5px; font-weight: 600; line-height: 1.8; }

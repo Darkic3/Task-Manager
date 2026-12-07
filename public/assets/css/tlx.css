@@ -307,21 +307,48 @@
   background: transparent; cursor: pointer;
 }
 #tlxHost .tlx .pl-zone-head .row1 { flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; min-width: 0; }
-#tlxHost .tlx .pl-zone-head .zname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tlxHost .tlx .pl-zone-head .ztime { white-space: nowrap; flex: none; }
-#tlxHost .tlx .pl-zone-head .zcap { margin-inline-start: auto; white-space: nowrap; flex: none; font-size: 11px; }
+#tlxHost .tlx .pl-zone-head .zname {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 13px; font-weight: 800; color: var(--pl-ink, var(--tlx-ink));
+}
+#tlxHost .tlx .tlx-zone-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block;
+  background: var(--tlx-accent);
+}
+#tlxHost .tlx .tlx-zone-add {
+  width: 32px; height: 32px; min-width: 32px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--tlx-border); border-radius: 8px; background: var(--tlx-bg);
+  color: var(--tlx-accent-ink); font-size: 16px; font-weight: 800; cursor: pointer; padding: 0;
+}
+#tlxHost .tlx .pl-zone-head .ztime { white-space: nowrap; flex: none; font-size: 11px; color: var(--tlx-sub); font-weight: 700; }
+#tlxHost .tlx .pl-zone-head .zcap { margin-inline-start: auto; white-space: nowrap; flex: none; font-size: 11px; color: var(--tlx-sub); font-weight: 600; }
 /* The thin line under the header replaces the old progress bar. */
 #tlxHost .tlx .pl-zone-bar { display: none; }
 #tlxHost .tlx .tlx-zone-chev { color: var(--tlx-faint); font-size: 10px; flex: none; transition: transform .15s ease; }
 #tlxHost .tlx .pl-zone.is-collapsed .tlx-zone-chev { transform: rotate(-90deg); }
-#tlxHost .tlx .pl-zone-body { padding: 6px 0 2px; gap: 6px; background: transparent; }
+#tlxHost .tlx .pl-zone-body {
+  display: flex; flex-direction: column;
+  padding: 6px 0 2px; gap: 6px; background: transparent;
+}
 #tlxHost .tlx .pl-zone-body[hidden] { display: none; }
 #tlxHost .tlx .pl-zone-body [data-reorder] { gap: 6px !important; }
 #tlxHost .tlx .pl-zone-body .pl-empty {
   padding: 8px 10px; margin: 0; font-size: 12px; text-align: start;
   border: 1px dashed var(--tlx-border); border-radius: 8px; background: transparent; color: var(--tlx-faint);
 }
-#tlxHost .tlx .pl-add-link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; }
+#tlxHost .tlx .pl-add-link {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px;
+  background: none; border: 0; color: var(--tlx-accent-ink);
+  font-size: 12px; font-weight: 700; cursor: pointer; text-align: start; font-family: inherit;
+}
+/* H1b: close-day groups + unzoned head share the slim zone header look. */
+#tlxHost .tlx .tlx-close-group-head {
+  display: flex; align-items: center; gap: 8px; margin: 12px 0 6px;
+}
+#tlxHost .tlx .tlx-close-group-head h4 { margin: 0; font-size: 12.5px; font-weight: 800; color: var(--tlx-ink); }
+#tlxHost .tlx .tlx-close-group-head .tlx-btn-ghost { margin-inline-start: auto; min-height: 36px; }
+#tlxHost .tlx .tlx-unzoned { margin-top: 4px; }
 /* Whole zone (header + body) is the drop target; soft accent highlight only. */
 #tlxHost .tlx [data-zone-drop].tl-over {
   outline: 2px dashed var(--tlx-accent); outline-offset: -2px;
@@ -361,6 +388,7 @@
   #tlxHost .tlx .tlx-statusbar { padding: 2px; }
   #tlxHost .tlx .tlx-status-sum { margin-inline-start: 0; }
   #tlxHost .tlx .pl-zone-head { height: auto; min-height: 44px; }
+  #tlxHost .tlx .tlx-zone-add { width: 44px; height: 44px; min-width: 44px; }
   #tlxHost .tlx .pl-card { width: 100%; padding: 6px 8px; }
   #tlxHost .tlx .pl-ibtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   #tlxHost .tlx .pl-sub { max-width: 120px; }
