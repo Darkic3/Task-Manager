@@ -83,7 +83,7 @@ if ($tlx && $gapsOn) {
         @endif
         <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="{{ $zone['id'] }}" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
             @forelse($rows as $row)
-                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed, 'scope' => $scope])
+                @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed, 'scope' => $scope, 'allZones' => ($allZones ?? [])])
             @empty
                 @if(! $tlx)<p class="pl-empty">{{ __('Nothing here yet — tap + to plan something small.') }}</p>@endif
             @endforelse

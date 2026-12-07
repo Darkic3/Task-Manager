@@ -37,7 +37,9 @@ class PlannerTlxDedupeTest extends TestCase
         $this->assertStringContainsString('Scheduled Alpha', $html);
         $this->assertStringContainsString('data-dedupe="1"', $html);
         $this->assertStringContainsString('data-scheduled-ids="'.$task->id.'"', $html);
-        $this->assertStringContainsString('tlxScheduledNote', $html);
+        // H2: the scheduled-count note was removed; scheduled tasks live in
+        // the fragment list only (counters stay exact via day-counts).
+        $this->assertStringNotContainsString('tlxScheduledNote', $html);
 
         $frag = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => today()->toDateString()]))->json('html');
         $this->assertStringContainsString('Scheduled Alpha', $frag);

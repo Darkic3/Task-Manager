@@ -30,6 +30,143 @@
     clearTimeout(box._t);
     box._t = setTimeout(function () { box.hidden = true; }, 6000);
   }
+  /* H2: routines summary segment in the fragment status bar. */
+  var daylogGoalClass = null;
+  function fillStatusRoutines() {
+    var host = document.getElementById('tlxHost');
+    var el = document.querySelector('#tlxStatusRoutines');
+    if (host && el) {
+      var txt = host.getAttribute('data-routines-text');
+      if (txt) el.textContent = txt;
+    }
+  }
+  function loadDayLogRecent() {
+    var wrap = document.getElementById('plDayLogRecent');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    fetch('/planner/day-logs/candidates', { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var names = [];
+        ((j && j.habit) || []).concat((j && j.quit) || []).forEach(function (c) {
+          if (c && c.name && names.indexOf(c.name) < 0) names.push(c.name);
+        });
+        names = names.slice(0, 5);
+        names.forEach(function (name) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'lg-recent-chip';
+          b.textContent = name;
+          b.addEventListener('click', function () {
+            var inp = document.getElementById('lgInput');
+            if (inp) {
+              inp.value = name;
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+              setTimeout(function () {
+                var s = document.getElementById('lgSave');
+                if (s) s.click();
+              }, 60);
+            }
+          });
+          wrap.appendChild(b);
+        });
+        wrap.hidden = !names.length;
+      })
+      .catch(function () { wrap.hidden = true; });
+  }
+  function enhanceDayLogSheet() {
+    var capture = document.querySelector('#lgSection .lg-capture');
+    var sheet = document.getElementById('plDayLogSheet');
+    if (!capture || capture.dataset.plEnhanced) return;
+    capture.dataset.plEnhanced = '1';
+    var labels = {
+      recent: (sheet && sheet.getAttribute('data-i-recent')) || 'Recent',
+      aligned: (sheet && sheet.getAttribute('data-i-goal-aligned')) || 'On track',
+      neutral: (sheet && sheet.getAttribute('data-i-goal-neutral')) || 'Neutral',
+      leak: (sheet && sheet.getAttribute('data-i-goal-leak')) || 'Off track',
+    };
+    /* Recent one-tap chips (existing candidates endpoint). */
+    var recent = document.createElement('div');
+    recent.id = 'plDayLogRecent';
+    recent.className = 'lg-recent-row';
+    recent.hidden = true;
+    var recentLabel = document.createElement('span');
+    recentLabel.className = 'lg-recent-label';
+    recentLabel.textContent = labels.recent;
+    recent.appendChild(recentLabel);
+    /* Goal three-state segment (applied to the just-saved entry). */
+    var seg = document.createElement('div');
+    seg.className = 'lg-goal-seg';
+    seg.setAttribute('role', 'group');
+    [['aligned', labels.aligned], ['neutral', labels.neutral], ['leak', labels.leak]].forEach(function (pair) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lg-goal-btn';
+      b.dataset.goalClass = pair[0];
+      b.textContent = pair[1];
+      b.addEventListener('click', function () {
+        var wasActive = daylogGoalClass === pair[0];
+        daylogGoalClass = wasActive ? null : pair[0];
+        seg.querySelectorAll('.lg-goal-btn').forEach(function (x) {
+          x.classList.toggle('is-on', !wasActive && x.dataset.goalClass === daylogGoalClass);
+        });
+      });
+      seg.appendChild(b);
+    });
+    /* Mood emoji one-tap row (maps onto the existing mood kind + select). */
+    var moodRow = document.createElement('div');
+    moodRow.className = 'lg-mood-row';
+    moodRow.setAttribute('role', 'group');
+    [[String.fromCodePoint(0x1F61E), '2'], [String.fromCodePoint(0x1F610), '5'], [String.fromCodePoint(0x1F642), '7'], [String.fromCodePoint(0x1F604), '9'], [String.fromCodePoint(0x1F929), '10']].forEach(function (pair) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lg-mood-btn';
+      b.textContent = pair[0];
+      b.dataset.moodValue = pair[1];
+      b.addEventListener('click', function () {
+        var kindBtn = document.querySelector('#lgSection [data-lg-kind="mood"]');
+        if (kindBtn) kindBtn.click();
+        var sel = document.getElementById('lgMood');
+        if (sel) sel.value = pair[1];
+        var inp = document.getElementById('lgInput');
+        if (inp) inp.focus();
+      });
+      moodRow.appendChild(b);
+    });
+    capture.insertBefore(moodRow, capture.firstChild);
+    capture.insertBefore(seg, moodRow);
+    capture.insertBefore(recent, seg);
+
+    /* After the composer saves, apply the chosen goal class to the new entry. */
+    var saveBtn = document.getElementById('lgSave');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        if (!daylogGoalClass) return;
+        var cls = daylogGoalClass;
+        var section = document.getElementById('lgSection');
+        var date = section && section.getAttribute('data-date') ? section.getAttribute('data-date') : todayISO();
+        setTimeout(function () {
+          fetch('/planner/day-logs?date=' + encodeURIComponent(date), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              var entries = (j && j.entries) || [];
+              if (!entries.length) return null;
+              var latest = entries.reduce(function (a, e) { return e.id > a.id ? e : a; }, entries[0]);
+              return patch('/plans/daylogs/' + latest.id + '/goal-class', { goal_class: cls });
+            })
+            .then(function () {
+              if (window.TLX && window.TLX.refresh) window.TLX.refresh();
+            })
+            .catch(function () {});
+        }, 900);
+      });
+    }
+  }
+  function todayISO() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
   document.addEventListener('tlx:entry', function (e) {
     if (e.detail) showEntryToast(e.detail);
   });
@@ -140,6 +277,7 @@
         if (!j || !j.ok || !j.html) throw new Error('bad fragment');
         body.innerHTML = j.html;
         applyZoneStates(body);
+        fillStatusRoutines();
         applyDupes(host, false);
         // P3: the Now/Next card supersedes the legacy hero; keep the hero
         // only as a fallback while the fragment is unavailable.
@@ -211,6 +349,94 @@
   function bindHost() {
     var host = document.getElementById('tlxHost');
     if (!host) return;
+
+    /* ══ H2 day layout: fragment + side rail (routines/workout) on desktop;
+       legacy tasks section hidden behind the localStorage toggle; overdue
+       collapsed; day-log section relocated into its sheet. DOM moves only —
+       ids and the Vue island stay exactly where they were. ══ */
+    (function relocateDayLayout() {
+      if (document.querySelector('.pl-day-layout')) return;
+      var layout = document.createElement('div');
+      layout.className = 'pl-day-layout';
+      host.parentElement.insertBefore(layout, host);
+      layout.appendChild(host);
+      var aside = document.createElement('aside');
+      aside.className = 'pl-day-side';
+      layout.appendChild(aside);
+      var routines = document.querySelector('.pl-section-habit');
+      if (routines) aside.appendChild(routines);
+      var workout = document.getElementById('plWorkoutMini');
+      if (workout) aside.appendChild(workout);
+
+      var legacy = document.querySelector('.pl-section-primary');
+      if (legacy) {
+        legacy.classList.add('pl-legacy-section');
+        var showLegacy = legacy.getAttribute('data-legacy-visible') === '1'
+          || new URLSearchParams(location.search).get('legacy_grid') === '1';
+        try { if (localStorage.getItem('pl.legacy') === '1') showLegacy = true; } catch (_) {}
+        legacy.hidden = !showLegacy;
+        var tog = document.getElementById('plLegacyToggle');
+        if (tog) {
+          tog.setAttribute('aria-pressed', showLegacy ? 'true' : 'false');
+          tog.addEventListener('click', function () {
+            var nowHidden = legacy.hidden;
+            legacy.hidden = !nowHidden;
+            tog.setAttribute('aria-pressed', nowHidden ? 'true' : 'false');
+            try { localStorage.setItem('pl.legacy', nowHidden ? '1' : '0'); } catch (_) {}
+          });
+        }
+      }
+
+      var urgent = document.querySelector('.pl-urgent');
+      if (urgent) {
+        var ub = urgent.querySelector('#plOverdueBody');
+        var uh = urgent.querySelector('.pl-section-head');
+        if (ub && uh) {
+          ub.hidden = true;
+          uh.style.cursor = 'pointer';
+          uh.addEventListener('click', function (e) {
+            if (e.target.closest('button, a')) return;
+            ub.hidden = !ub.hidden;
+          });
+        }
+      }
+
+      if (window.innerWidth < 640 && routines) {
+        var rb = document.getElementById('plRoutinesBody');
+        var rh = routines.querySelector('.pl-section-head');
+        if (rb && rh) {
+          rb.hidden = true;
+          rh.style.cursor = 'pointer';
+          rh.addEventListener('click', function (e) {
+            if (e.target.closest('a, button')) return;
+            rb.hidden = !rb.hidden;
+          });
+        }
+      }
+
+      var lgSection = document.getElementById('lgSection');
+      var lgBody = document.getElementById('plDayLogSheetBody');
+      if (lgSection && lgBody) lgBody.appendChild(lgSection);
+      var lgSheet = document.getElementById('plDayLogSheet');
+      if (lgSheet) {
+        document.querySelectorAll('[data-pl-daylog-open]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            lgSheet.hidden = false;
+            loadDayLogRecent();
+            var inp = document.getElementById('lgInput');
+            if (inp) inp.focus();
+          });
+        });
+        lgSheet.querySelectorAll('[data-pl-daylog-close]').forEach(function (b) {
+          b.addEventListener('click', function () { lgSheet.hidden = true; });
+        });
+        lgSheet.addEventListener('click', function (e) { if (e.target === lgSheet) lgSheet.hidden = true; });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !lgSheet.hidden) lgSheet.hidden = true;
+        });
+        enhanceDayLogSheet();
+      }
+    })();
     var toggle = host.querySelector('#tlxToggle');
     var body = host.querySelector('#tlxBody');
     var open = true;
@@ -356,10 +582,20 @@
        standalone timeline page; the whole zone section is the drop target). ══ */
     var draggedCard = null;
     var draggedFromZone = null;
+    var draggedTaskId = null;
+    var draggedTaskEl = null;
     function clearDropMarks(scope) {
       (scope || host).querySelectorAll('[data-zone-drop].tl-over').forEach(function (el) { el.classList.remove('tl-over'); });
     }
     host.addEventListener('dragstart', function (e) {
+      var taskRow = e.target.closest ? e.target.closest('[data-task-row]') : null;
+      if (taskRow) {
+        draggedTaskId = parseInt(taskRow.getAttribute('data-task-row'), 10);
+        draggedTaskEl = taskRow;
+        taskRow.style.opacity = '.45';
+        try { e.dataTransfer.setData('text/plain', String(draggedTaskId)); e.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+        return;
+      }
       var card = e.target.closest ? e.target.closest('[data-item]') : null;
       if (!card) return;
       draggedCard = card;
@@ -370,11 +606,12 @@
     });
     host.addEventListener('dragend', function () {
       if (draggedCard) draggedCard.style.opacity = '';
-      draggedCard = null; draggedFromZone = null;
+      if (draggedTaskEl) draggedTaskEl.style.opacity = '';
+      draggedCard = null; draggedFromZone = null; draggedTaskId = null; draggedTaskEl = null;
       clearDropMarks(host);
     });
     host.addEventListener('dragover', function (e) {
-      if (!draggedCard) return;
+      if (!draggedCard && !draggedTaskId) return;
       var band = e.target.closest ? e.target.closest('[data-zone-drop]') : null;
       if (!band) return;
       e.preventDefault();
@@ -390,9 +627,26 @@
     });
     host.addEventListener('drop', function (e) {
       var band = e.target.closest ? e.target.closest('[data-zone-drop]') : null;
-      if (!band || !draggedCard) return;
+      if (!band || (!draggedCard && !draggedTaskId)) return;
       e.preventDefault();
       band.classList.remove('tl-over');
+      if (draggedTaskId) {
+        /* H2: drop an unscheduled due task onto a zone schedules it there. */
+        var tid = draggedTaskId;
+        if (draggedTaskEl) draggedTaskEl.style.opacity = '';
+        draggedTaskId = null; draggedTaskEl = null;
+        var zoneIdRaw = band.getAttribute('data-zone-drop');
+        post('/plans/add', {
+          task_ids: [tid],
+          date: band.getAttribute('data-date'),
+          day_zone_id: zoneIdRaw === '' || zoneIdRaw === null ? null : parseInt(zoneIdRaw, 10),
+        }).then(function (res) {
+          var root3 = host.querySelector('#tlxRoot');
+          if (!res.body.ok) { if (root3) toast(root3, 'Something went wrong. Please try again.'); return; }
+          fetchFragment(host);
+        });
+        return;
+      }
       var card = draggedCard;
       var fromZone = draggedFromZone;
       draggedCard = null; draggedFromZone = null;
@@ -426,7 +680,7 @@
     // Delegate fragment actions: same endpoints as the day page, then refetch only the fragment.
     host.addEventListener('click', function (e) {
       var root = host.querySelector('#tlxRoot');
-      var btn = e.target.closest ? e.target.closest('[data-action],[data-goal],[data-toggle-time],[data-bundle-finish],[data-bundle-check]') : null;
+      var btn = e.target.closest ? e.target.closest('[data-action],[data-goal],[data-toggle-time],[data-bundle-finish],[data-bundle-check],[data-tlx-assign-zone]') : null;
       if (!btn || !root || !root.contains(btn)) return;
       var card = btn.closest('[data-row]');
       var failMsg = 'Something went wrong. Please try again.';
@@ -445,8 +699,31 @@
         return;
       }
       if (btn.hasAttribute('data-bundle-check')) return; // handled by bundle script
+      if (btn.hasAttribute('data-tlx-assign-zone')) {
+        /* H2: schedule an unscheduled due task into the dropped/chosen zone. */
+        var assignMenu = btn.closest('details.pl-menu');
+        if (assignMenu) assignMenu.removeAttribute('open');
+        post('/plans/add', {
+          task_ids: [parseInt(btn.getAttribute('data-task-id'), 10)],
+          date: btn.getAttribute('data-date'),
+          day_zone_id: parseInt(btn.getAttribute('data-zone-id'), 10) || null,
+        }).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          var assignMsg = res.body.message || 'Saved.';
+          fetchFragment(host).then(function () { toast(root, assignMsg); });
+        });
+        return;
+      }
       var action = btn.getAttribute('data-action');
       if (!action || !btn.getAttribute('data-url')) return;
+      if (action === 'task-toggle') {
+        post(btn.getAttribute('data-url'), {}).then(function (res) {
+          if (!res.body.ok) { toast(root, failMsg); return; }
+          var toggleEntry = res.body.entry || null;
+          fetchFragment(host).then(function () { showEntryToast(toggleEntry); });
+        });
+        return;
+      }
       if (action === 'done') {
         post(btn.getAttribute('data-url'), { execution_status: 'completed' }).then(function (res) {
           if (!res.body.ok) { toast(root, failMsg); return; }

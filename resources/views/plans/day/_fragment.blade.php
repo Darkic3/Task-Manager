@@ -66,6 +66,8 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
             </span>
         </button>
 
+        <span class="tlx-status-seg tlx-status-routines" id="tlxStatusRoutines"></span>
+
         <div class="tlx-status-seg tlx-status-sum">
             <span>{{ __('Planned') }} <b class="tlx-tnum" dir="ltr">{{ app_num($hm($tlPlanned)) }}</b></span>
             <span class="tlx-dot" aria-hidden="true">·</span>
@@ -101,7 +103,7 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
 
     <div id="tlxZones">
         @forelse($timeline['zones'] as $zone)
-            @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm, 'scope' => 'tlx'])
+            @include('plans.day._zone', ['zone' => $zone, 'day' => $day, 'gapsOn' => $gapsOn, 'hm' => $hm, 'scope' => 'tlx', 'allZones' => ($timeline['zones'] ?? [])])
         @empty
             <p id="tlxEmpty" class="tlx-empty">{{ __('Nothing planned yet.') }}</p>
         @endforelse
@@ -123,7 +125,7 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
             <div class="pl-zone-body">
                 <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
                     @foreach(collect($timeline['unzoned'])->sortBy(fn($r) => $r['start'] ?? '99:99')->values() as $row)
-                        @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'scope' => 'tlx'])
+                        @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'scope' => 'tlx', 'allZones' => ($timeline['zones'] ?? [])])
                     @endforeach
                 </div>
             </div>

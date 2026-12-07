@@ -7,11 +7,13 @@ use App\Models\DayZone;
 use App\Models\DayZoneOverride;
 use App\Models\PlanItem;
 use App\Models\Routine;
+use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Models\WorkoutExerciseLog;
 use App\Models\WorkoutSession;
 use App\Models\WorkoutSetLog;
+use App\Services\Measure\TaskEstimator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -122,7 +124,16 @@ class DayTimelineService
 
         $pending = PlanItem::forUser($user->id)->unresolved()->withoutWorkouts(app(WorkoutBlockService::class)->activeDayTitles($user))->count();
 
-        return compact('items', 'entries', 'logs', 'sessions', 'routines', 'zones', 'overrides', 'pending');
+        // H2: due tasks without a PlanItem join the day list (unzoned or by
+        // their due_time clock) so today has exactly one list.
+        $dueTasks = Task::where('user_id', $user->id)
+            ->whereBetween('due_date', [$fromKey, $toKey])
+            ->where('status', '!=', 'completed')
+            ->where(fn ($w) => $w->whereNull('project_id')->orWhereIn('project_id', \App\Models\Project::activeIdsForUser($user->id)))
+            ->with(['project:id,name', 'parent:id,title'])
+            ->get(['id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'due_time', 'estimated_hours', 'volume', 'planned_pages', 'weight', 'parent_id']);
+
+        return compact('items', 'entries', 'logs', 'sessions', 'routines', 'zones', 'overrides', 'pending', 'dueTasks');
     }
 
     // ── Build one day from the prefetched bundle ─────────────────────
@@ -165,6 +176,21 @@ class DayTimelineService
                 continue;
             }
             $rows[] = $this->standaloneWorkoutRow($session, $tz, $resolved);
+        }
+
+        // H2: due tasks with no PlanItem on this day join the same list.
+        $scheduledTaskIds = $items
+            ->filter(fn ($i) => empty($i->is_bundle) && $i->task_id)
+            ->pluck('task_id')->map(fn ($v) => (int) $v)->flip();
+        $entriesByTask = $freeEntries->groupBy(fn ($e) => $e->task_id !== null ? (int) $e->task_id : '__none');
+        foreach (($bundle['dueTasks'] ?? collect()) as $dueTask) {
+            if (! $dueTask->due_date || $dueTask->due_date->toDateString() !== $dayKey) {
+                continue;
+            }
+            if (isset($scheduledTaskIds[(int) $dueTask->id])) {
+                continue;
+            }
+            $rows[] = $this->taskDueRow($user, $dueTask, $entriesByTask->get((int) $dueTask->id, collect()), $resolved, $tz);
         }
         foreach ($this->timedRoutineRows($bundle['routines'], $day, $resolved) as $row) {
             $rows[] = $row;
@@ -310,6 +336,82 @@ class DayTimelineService
             'moves_count' => (int) ($item->moves_count ?? 0),
             'is_ghost' => $this->isGhost($start, $end, $actualStart?->format('H:i'), $actualEnd?->format('H:i')),
             'workout' => $workout,
+        ];
+    }
+
+    /**
+     * H2: a due task without a PlanItem, as one compact timeline row.
+     * Assigning it a zone (drag or ⋯ menu) goes through POST /plans/add.
+     */
+    private function taskDueRow(User $user, Task $task, Collection $entries, array $resolved, string $tz): array
+    {
+        $actualSeconds = 0;
+        $pages = 0.0;
+        $actualStart = null;
+        $actualEnd = null;
+        foreach ($entries as $entry) {
+            $seconds = $entry->status === TimeEntry::STATUS_STOPPED
+                ? (int) ($entry->duration_seconds ?? 0)
+                : $entry->elapsedSeconds();
+            $actualSeconds += $seconds;
+            $pages += max(0.0, (float) ($entry->pages_read ?? 0));
+            $s = $this->inAppTz($entry->started_at, $tz);
+            $e = $entry->ended_at;
+            if ($actualStart === null || $s->lt($actualStart)) {
+                $actualStart = $s->copy();
+            }
+            if ($e !== null) {
+                $e = $this->inAppTz($e, $tz);
+                if ($actualEnd === null || $e->gt($actualEnd)) {
+                    $actualEnd = $e->copy();
+                }
+            }
+        }
+
+        $plannedMinutes = 0;
+        try {
+            $plannedMinutes = (int) (TaskEstimator::estimate($user, $task, null)['minutes'] ?? 0);
+        } catch (\Throwable $e) {
+        }
+        if ($plannedMinutes <= 0 && $task->estimated_hours) {
+            $plannedMinutes = (int) round((float) $task->estimated_hours * 60);
+        }
+
+        $start = $task->due_time ? substr((string) $task->due_time, 0, 5) : null;
+
+        return [
+            'key' => "task:{$task->id}",
+            'source' => 'task',
+            'origin' => 'planned',
+            'state' => in_array($task->status, ['in_progress', 'in_review'], true) ? 'in_progress' : 'pending',
+            'title' => $task->title,
+            'subtitle' => $task->project?->name,
+            'parent_id' => $task->parent_id ? (int) $task->parent_id : null,
+            'parent_title' => $task->parent?->title,
+            'is_bundle' => false,
+            'members' => [],
+            'members_done' => 0,
+            'members_total' => 0,
+            'has_unrecorded' => false,
+            'start' => $start,
+            'end' => null,
+            'planned_minutes' => $plannedMinutes,
+            'is_assumed' => $entries->contains(fn ($e) => ($e->source ?? null) === TimeEntry::SOURCE_ASSUMED),
+            'actual_minutes' => (int) floor($actualSeconds / 60),
+            'actual_start' => $actualStart?->format('H:i'),
+            'actual_end' => $actualEnd?->format('H:i'),
+            'pages' => round($pages, 1),
+            'quantity' => null,
+            'quantity_unit' => null,
+            'zone_id' => $start ? $this->clockZoneId($start, $resolved) : null,
+            'goal_class' => null,
+            'plan_item_id' => null,
+            'ids' => ['task_id' => $task->id, 'workout_day_id' => null, 'session_id' => null, 'time_entry_id' => null, 'daylog_id' => null],
+            'time_entry_ids' => $entries->pluck('id')->map(fn ($v) => (int) $v)->values()->all(),
+            'single_entry' => null,
+            'moves_count' => 0,
+            'is_ghost' => false,
+            'workout' => null,
         ];
     }
 

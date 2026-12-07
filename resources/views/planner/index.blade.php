@@ -2849,11 +2849,26 @@ body:has(.pl-task-menu.is-open)::before {
     background: rgba(15, 23, 42, 0.16);
     z-index: 199;
 }
+/* ── H2 compact day header ── */
+.pl-day-view .pl-header{padding:8px 16px;margin-bottom:8px;border-radius:12px;}
+.pl-day-view .pl-header-title{font-size:16px;display:inline;}
+.pl-day-view .pl-header-sub{display:inline-flex;margin-inline-start:10px;vertical-align:middle;}
+.pl-day-view .pl-stats{flex-wrap:nowrap;overflow-x:auto;margin-bottom:8px;scrollbar-width:none;}
+.pl-day-view .pl-stats::-webkit-scrollbar{display:none;}
+.pl-day-view .pl-stat{flex:none;white-space:nowrap;}
+.pl-day-view .pl-toolbar{margin-bottom:8px;padding:8px 12px;}
+.pl-more-menu{position:relative;}
+.pl-more-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#334155;font-weight:800;cursor:pointer;list-style:none;}
+.pl-more-btn::-webkit-details-marker{display:none;}
+.pl-more-pop{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:120;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 36px rgba(15,23,42,.16);padding:6px;display:flex;flex-direction:column;gap:4px;min-width:190px;}
+.pl-more-pop .btn{justify-content:flex-start;min-height:44px;width:100%;}
+.pl-daylog-sheet{background:rgba(15,23,42,.42);}
+.pl-daylog-sheet .pl-modal-dialog{width:min(640px,100%);}
 </style>
 @endpush
 
 @section('content')
-<div class="main-content">
+<div class="main-content{{ $view === 'day' ? ' pl-day-view' : '' }}">
 
     @php
         $isFa = app()->getLocale() === 'fa';
@@ -2914,18 +2929,6 @@ body:has(.pl-task-menu.is-open)::before {
         </div>
         <div class="pl-toolbar-right">
             @if($view === 'day')
-                <div class="d-flex align-items-center gap-2 pl-toolbar-actions">
-                    <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" onclick="openMorningKickoff()" title="{{ __('Morning kickoff ritual') }}">
-                        <i class="bi bi-sunrise-fill text-warning"></i> {{ __('Kickoff') }}
-                    </button>
-                    <button type="button" class="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center gap-1 shadow-sm" onclick="openFocusWorkstation()" title="{{ __('Enter full-screen focus mode') }}">
-                        <i class="bi bi-bullseye"></i> {{ __('Focus') }}
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" onclick="openEveningShutdown()" title="{{ __('Evening shutdown ritual') }}">
-                        <i class="bi bi-moon-stars-fill text-primary"></i> {{ __('Shutdown') }}
-                    </button>
-                </div>
-            @endif
             {{-- Navigation: arrows adapt to RTL/LTR naturally --}}
             <div class="pl-nav">
                 <a href="{{ route('planner.index', ['view' => $view, 'date' => $prevDate->toDateString()]) }}"
@@ -2942,15 +2945,53 @@ body:has(.pl-task-menu.is-open)::before {
                     <i class="bi {{ $isFa ? 'bi-chevron-left' : 'bi-chevron-right' }}"></i>
                 </a>
             </div>
-            @if($view === 'day')
+                <button type="button" class="pl-add-btn" data-pl-daylog-open>
+                    <i class="bi bi-journal-plus"></i> {{ __('Log work') }}
+                </button>
                 <button type="button" class="pl-add-btn" onclick="openTaskAddModal('new')">
                     <i class="bi bi-plus-lg"></i> {{ __('Add') }}
                 </button>
-            @endif
+                <details class="pl-more-menu">
+                    <summary class="pl-more-btn" aria-label="⋯">⋯</summary>
+                    <div class="pl-more-pop">
+                        <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold d-inline-flex align-items-center gap-1" onclick="openMorningKickoff()" title="{{ __('Morning kickoff ritual') }}">
+                            <i class="bi bi-sunrise-fill text-warning"></i> {{ __('Kickoff') }}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary fw-semibold d-inline-flex align-items-center gap-1 shadow-sm" onclick="openFocusWorkstation()" title="{{ __('Enter full-screen focus mode') }}">
+                            <i class="bi bi-bullseye"></i> {{ __('Focus') }}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" onclick="openEveningShutdown()" title="{{ __('Evening shutdown ritual') }}">
+                            <i class="bi bi-moon-stars-fill text-primary"></i> {{ __('Shutdown') }}
+                        </button>
+                        @if (app(\App\Support\FeatureAvailability::class)->isEnabled('ai', auth()->user()))
+                            <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" onclick="openLinaScheduleModal()">
+                                <i class="bi bi-stars"></i> {{ __('Lina AI') }}
+                            </button>
+                        @endif
+                    </div>
+                </details>
+            @else
+            {{-- Navigation: arrows adapt to RTL/LTR naturally --}}
+            <div class="pl-nav">
+                <a href="{{ route('planner.index', ['view' => $view, 'date' => $prevDate->toDateString()]) }}"
+                   class="pl-nav-btn" title="{{ __('Previous') }}">
+                    <i class="bi {{ $isFa ? 'bi-chevron-right' : 'bi-chevron-left' }}"></i>
+                </a>
+                <a href="{{ route('planner.index', ['view' => $view]) }}"
+                   class="pl-today-btn {{ $date->isToday() ? 'is-today' : '' }}"
+                   title="{{ __('Go to Today') }}">
+                    {{ $navDateLabel }}
+                </a>
+                <a href="{{ route('planner.index', ['view' => $view, 'date' => $nextDate->toDateString()]) }}"
+                   class="pl-nav-btn" title="{{ __('Next') }}">
+                    <i class="bi {{ $isFa ? 'bi-chevron-left' : 'bi-chevron-right' }}"></i>
+                </a>
+            </div>
             @if (app(\App\Support\FeatureAvailability::class)->isEnabled('ai', auth()->user()))
                 <button type="button" class="btn btn-sm btn-outline-primary" onclick="openLinaScheduleModal()">
                     <i class="bi bi-stars"></i> {{ __('Lina AI') }}
                 </button>
+            @endif
             @endif
         </div>
     </div>
@@ -2989,8 +3030,8 @@ body:has(.pl-task-menu.is-open)::before {
             <span class="pl-daybar-label" id="plDayProgressLabel"></span>
         </div>
 
-        {{-- HERO: Next Up owns the full width — single most important box on the page --}}
-        @if(! empty($nextUp ?? null))
+        {{-- H2: the legacy NextUp hero is gone while the Today-plan fragment is on. --}}
+        @if(! empty($nextUp ?? null) && empty($tlxEnabled))
         <div class="pl-hero">
             @include('planner._next-up', ['nextUp' => $nextUp ?? null, 'date' => $date])
         </div>
@@ -2999,6 +3040,7 @@ body:has(.pl-task-menu.is-open)::before {
         @if($view === 'day' && ($tlxEnabled ?? true))
         {{-- P1: Today plan (timeline fragment, additive; task grouping untouched) --}}
         <section id="tlxHost" class="tlx-host"
+                 data-routines-text="{{ __('Routines') }} {{ app_num($routineDone ?? 0) }}/{{ app_num($routineTotal ?? 0) }}"
                  data-url="{{ route('plans.day.fragment', ['date' => $date->toDateString()]) }}"
                  data-dedupe="{{ ($tlxDedupe ?? false) ? '1' : '0' }}"
                  data-scheduled-ids="{{ implode(',', $tlxScheduledIds ?? []) }}"
@@ -3008,6 +3050,7 @@ body:has(.pl-task-menu.is-open)::before {
                 <span class="tlx-head-title">{{ __('Today plan') }}</span>
                 <span class="tlx-head-sub" style="font-size:11.5px;color:#64748b;">{{ __('Timeline') }}</span>
                 <button type="button" class="tlx-head-add" data-plans-add data-date="{{ $date->toDateString() }}" aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}">+</button>
+                <button type="button" id="plLegacyToggle" class="tlx-head-toggle pl-legacy-toggle" aria-pressed="false" title="{{ __('Legacy view') }}" aria-label="{{ __('Legacy view') }}">🗂</button>
                 <button type="button" id="tlxToggle" class="tlx-head-toggle" aria-expanded="true" aria-controls="tlxBody" aria-label="{{ __('Collapse') }}">−</button>
             </div>
             <div id="tlxBody" class="tlx-body"><div class="tlx-skel">{{ __('Loading today plan…') }}</div></div>
@@ -3036,15 +3079,9 @@ body:has(.pl-task-menu.is-open)::before {
         @endif
 
         {{-- MAIN WORK: Today's Tasks (primary) + Routines (habits) side by side --}}
-        @if(($view ?? null) === 'day' && empty($legacyGrid) && (($tlxScheduledTotal ?? 0) > 0))
-        <p id="tlxScheduledNote" style="font-size:12px;color:#64748b;margin:8px 2px;">
-            {{ __(':n scheduled tasks are in Today plan.', ['n' => app_num($tlxScheduledTotal)]) }}
-            <a href="#tlxHost" style="color:#047857;font-weight:800;">{{ __('View') }}</a>
-        </p>
-        @endif
         <div class="pl-duo pl-main-grid">
         {{-- Today's tasks first: the day's real workload --}}
-        <div class="pl-section pl-section-primary">
+        <div class="pl-section pl-section-primary" @if(!empty($legacyGrid)) data-legacy-visible="1" @endif>
             <div class="pl-section-head">
                 <i class="bi bi-check2-square" style="color:#4f46e5;"></i>
                 <span class="pl-section-title">{{ $isToday ? __("Today's Tasks") : __('Tasks') }}</span>
@@ -3332,6 +3369,25 @@ body:has(.pl-task-menu.is-open)::before {
                 @endforeach
             </div>
         </details>
+
+        {{-- H2: Day Log lives in a bottom-sheet (section moved in by tlx.js). --}}
+        <div id="plDayLogSheet" class="pl-modal pl-daylog-sheet" hidden
+             data-i-recent="{{ __('Recent') }}"
+             data-i-goal-aligned="{{ __('On track') }}"
+             data-i-goal-neutral="{{ __('Neutral') }}"
+             data-i-goal-leak="{{ __('Off track') }}">
+            <div class="pl-modal-backdrop" data-pl-daylog-close></div>
+            <div class="pl-modal-dialog" role="dialog" aria-modal="true" aria-label="{{ __('Log work') }}">
+                <div class="pl-modal-head">
+                    <div>
+                        <div class="pl-modal-title">{{ __('Log work') }}</div>
+                        <div class="pl-modal-sub">{{ __('What did you do?') }}</div>
+                    </div>
+                    <button type="button" class="pl-modal-x" data-pl-daylog-close aria-label="{{ __('Close') }}">×</button>
+                </div>
+                <div class="pl-modal-body" id="plDayLogSheetBody"></div>
+            </div>
+        </div>
     @elseif($view === 'month')
         {{-- Month view: compact calendar overview, cells link to the day view --}}
         @php

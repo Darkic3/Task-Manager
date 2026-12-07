@@ -26,7 +26,44 @@ $startHref = $wsid && $row['state'] === 'in_progress'
 $tlxScope = (($scope ?? null) === 'tlx');
 @endphp
 
-@if($isRoutine)
+@if(($row['source'] ?? null) === 'task')
+    {{-- H2: due task without a PlanItem — same compact row; assign a zone to schedule it. --}}
+    <div class="pl-card tlx-card" data-row draggable="true" data-task-row="{{ $row['ids']['task_id'] }}" data-standalone="0">
+        <div class="pl-card-main">
+            <div style="display:flex;align-items:center;gap:6px;">
+                <p class="pl-title">{{ $row['title'] }}</p>
+            </div>
+            @if($row['subtitle'])<div class="pl-sub">{{ $row['subtitle'] }}</div>@endif
+            <div class="pl-meta">
+                @if($row['start'])
+                    <span class="pl-chip pl-tnum" dir="ltr">{{ app_num($row['start']) }}</span>
+                @endif
+                @if($row['planned_minutes'] > 0)
+                    <span class="pl-chip">{{ __('Plan') }} <span class="pl-tnum" dir="ltr">{{ app_num($hm($row['planned_minutes'])) }}</span></span>
+                @endif
+                @if($row['actual_minutes'] > 0)
+                    <span class="pl-chip info"><span class="pl-tnum" dir="ltr">{{ app_num($hm($row['actual_minutes'])) }}</span></span>
+                @endif
+                @if(!empty($row['is_assumed']))
+                    <span class="pl-chip warn" title="{{ __('Approximate') }}">{{ __('Approximate') }}</span>
+                @endif
+            </div>
+        </div>
+        <div class="pl-actions">
+            <button type="button" class="pl-ibtn" data-action="task-toggle" data-url="{{ route('planner.tasks.toggle', $row['ids']['task_id']) }}" aria-label="{{ __('Done') }}" style="color:var(--pl-accent);">✓</button>
+            @if(!empty($allZones ?? []))
+                <details class="pl-menu">
+                    <summary class="pl-ibtn" aria-label="{{ __('More actions') }}"><span aria-hidden="true">⋯</span></summary>
+                    <div class="pl-menu-list">
+                        @foreach(($allZones ?? []) as $zoneItem)
+                            <button type="button" data-tlx-assign-zone data-task-id="{{ $row['ids']['task_id'] }}" data-zone-id="{{ $zoneItem['id'] ?? '' }}" data-date="{{ $day->toDateString() }}">→ {{ $zoneItem['name'] ?? '' }}</button>
+                        @endforeach
+                    </div>
+                </details>
+            @endif
+        </div>
+    </div>
+@elseif($isRoutine)
     <div class="{{ $tlxScope ? 'tlx-card tlx-routine-row' : '' }}" data-row style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--pl-sub);background:var(--pl-soft);border:1px solid var(--pl-border);border-radius:8px;padding:8px 12px;">
         <i class="bi bi-arrow-repeat" style="color:var(--pl-faint);" aria-hidden="true"></i>
         <span style="font-weight:700;">{{ $row['title'] }}</span>

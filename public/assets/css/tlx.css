@@ -69,7 +69,25 @@
   padding: 10px 12px;
   border-bottom: 1px solid #f1f5f9;
 }
-.tlx-head-title { font-size: 13.5px; font-weight: 800; }
+/* H2 day layout: fragment main column + side rail (desktop). */
+.pl-day-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;margin-top:12px;}
+.pl-day-layout .tlx-host{margin-top:0;}
+.pl-day-side{display:flex;flex-direction:column;gap:16px;min-width:0;}
+.pl-day-side .pl-section{margin-bottom:0;}
+@media (max-width:991px){.pl-day-layout{grid-template-columns:minmax(0,1fr);}}
+.pl-legacy-section[hidden]{display:none !important;}
+.pl-legacy-toggle[aria-pressed="true"]{background:#eef2ff;border-color:#c7d2fe;color:#4338ca;}
+/* Day-log sheet enhancements (recent chips / goal segment / mood row). */
+.lg-recent-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.lg-recent-label{font-size:11px;font-weight:800;color:#8a8f98;}
+.lg-recent-chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+.lg-recent-chip:hover{border-color:#c7d2fe;background:#f8faff;}
+.lg-goal-seg{display:flex;gap:6px;margin-bottom:8px;}
+.lg-goal-btn{flex:1;min-height:44px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#64748b;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+.lg-goal-btn.is-on{background:#ecfdf5;border-color:#059669;color:#047857;}
+.lg-mood-row{display:flex;gap:6px;margin-bottom:8px;}
+.lg-mood-btn{flex:1;min-height:44px;font-size:20px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;}
+.lg-mood-btn:hover{background:#fffbeb;border-color:#fde68a;}
 .tlx-head-add {
   min-width: 44px; min-height: 44px; border: 1px solid var(--tlx-border, #e2e8f0);
   background: #fff; border-radius: 10px; cursor: pointer; font-weight: 800; font-size: 16px;
