@@ -245,6 +245,7 @@ final class StudySpeedService
         $uid = (int) $user->id;
         $direct = TimeEntry::where('user_id', $uid)
             ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
             ->where('is_study', true)
             ->whereNotNull('pages_read')
             ->where('pages_read', '>', 0)
@@ -265,6 +266,7 @@ final class StudySpeedService
         }
         $shares = \App\Models\TimeEntryTaskShare::where('user_id', $uid)
             ->whereHas('entry', fn ($q) => $q->where('status', TimeEntry::STATUS_STOPPED)
+                ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
                 ->where('is_study', true)->where('started_at', '>=', $since))
             ->with(['entry:id,started_at,activity_type,duration_seconds'])
             ->get(['id', 'task_id', 'seconds', 'pages', 'time_entry_id']);

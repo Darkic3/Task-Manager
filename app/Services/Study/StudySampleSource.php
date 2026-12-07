@@ -32,6 +32,7 @@ final class StudySampleSource
 
         $direct = TimeEntry::where('user_id', $uid)
             ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
             ->whereIn('task_id', $taskIds)
             ->when($from !== null, fn ($q) => $q->where('started_at', '>=', $from))
             ->when($to !== null, fn ($q) => $q->where('started_at', '<=', $to))
@@ -51,6 +52,7 @@ final class StudySampleSource
         $shareRows = TimeEntryTaskShare::where('user_id', $uid)
             ->whereIn('task_id', $taskIds)
             ->whereHas('entry', fn ($q) => $q->where('status', TimeEntry::STATUS_STOPPED)
+                ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
                 ->when($from !== null, fn ($w) => $w->where('started_at', '>=', $from))
                 ->when($to !== null, fn ($w) => $w->where('started_at', '<=', $to)))
             ->with(['entry:id,started_at,activity_type,is_study'])

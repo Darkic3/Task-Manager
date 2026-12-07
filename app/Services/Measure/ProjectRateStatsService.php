@@ -81,11 +81,13 @@ final class ProjectRateStatsService
         $agg = TimeEntry::where('user_id', $task->user_id)
             ->where('task_id', $task->id)
             ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(duration_seconds),0) as s, COALESCE(SUM(pages_read),0) as p')
             ->first();
         // K2: bundle shares (entries carry plan_item_id, task_id null).
         $shareAgg = \App\Models\TimeEntryTaskShare::where('user_id', $task->user_id)
             ->where('task_id', $task->id)
+            ->whereHas('entry', fn ($q) => $q->where('status', TimeEntry::STATUS_STOPPED)->where('source', '!=', TimeEntry::SOURCE_ASSUMED))
             ->selectRaw('COALESCE(SUM(seconds),0) as s, COALESCE(SUM(pages),0) as p')
             ->first();
         $totalSeconds = (int) ($agg->s ?? 0) + (int) ($shareAgg->s ?? 0);
@@ -178,6 +180,7 @@ final class ProjectRateStatsService
         $rows = TimeEntry::where('user_id', $root->user_id)
             ->whereIn('task_id', $leaves->pluck('id')->all())
             ->where('status', TimeEntry::STATUS_STOPPED)
+            ->where('source', '!=', TimeEntry::SOURCE_ASSUMED)
             ->selectRaw('task_id, COUNT(*) as c, COALESCE(SUM(duration_seconds),0) as s, COALESCE(SUM(pages_read),0) as p')
             ->groupBy('task_id')
             ->get()
@@ -186,6 +189,7 @@ final class ProjectRateStatsService
         // K3: bundle shares merged per task (bundle entries carry task_id=null).
         $shareRows = \App\Models\TimeEntryTaskShare::where('user_id', $root->user_id)
             ->whereIn('task_id', $leaves->pluck('id')->all())
+            ->whereHas('entry', fn ($q) => $q->where('status', TimeEntry::STATUS_STOPPED)->where('source', '!=', TimeEntry::SOURCE_ASSUMED))
             ->selectRaw('task_id, COALESCE(SUM(seconds),0) as s, COALESCE(SUM(pages),0) as p')
             ->groupBy('task_id')
             ->get()

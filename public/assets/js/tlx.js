@@ -18,6 +18,22 @@
     box._t = setTimeout(function () { box.hidden = true; }, 2400);
   }
 
+  /* H3: neutral 6s toast after a completion record, with an Edit button. */
+  function showEntryToast(entry) {
+    if (!entry) return;
+    var root = document.querySelector('#tlxRoot');
+    var box = root ? root.querySelector('#tlxEntryToast') : null;
+    if (!box) return;
+    box.querySelector('span').textContent = entry.summary || '';
+    box._entry = entry;
+    box.hidden = false;
+    clearTimeout(box._t);
+    box._t = setTimeout(function () { box.hidden = true; }, 6000);
+  }
+  document.addEventListener('tlx:entry', function (e) {
+    if (e.detail) showEntryToast(e.detail);
+  });
+
   var dupState = [];
   var hidWorkout = false;
 
@@ -268,6 +284,74 @@
       toggleZone(head);
     });
 
+    /* ══ H3: entry toast actions + edit sheet (duration/quantity → manual) ══ */
+    host.addEventListener('click', function (e) {
+      var root = host.querySelector('#tlxRoot');
+      if (!root || !e.target.closest) return;
+      var failMsg = 'Something went wrong. Please try again.';
+      if (e.target.closest('[data-tlx-entry-hide]')) {
+        var box0 = root.querySelector('#tlxEntryToast');
+        if (box0) box0.hidden = true;
+        return;
+      }
+      if (e.target.closest('[data-tlx-entry-edit]')) {
+        var box = root.querySelector('#tlxEntryToast');
+        var entry = box && box._entry;
+        var sheet = root.querySelector('#tlxEditEntrySheet');
+        if (!entry || !sheet) return;
+        sheet._entryId = entry.id;
+        var minsInput = sheet.querySelector('#tlxEditEntryMinutes');
+        var qtyInput = sheet.querySelector('#tlxEditEntryQty');
+        if (minsInput) minsInput.value = entry.duration_minutes != null ? entry.duration_minutes : '';
+        if (qtyInput) qtyInput.value = entry.pages != null ? entry.pages : '';
+        var err0 = sheet.querySelector('#tlxEditEntryError');
+        if (err0) err0.hidden = true;
+        sheet.hidden = false;
+        return;
+      }
+      if (e.target.closest('#tlxEditEntryCancel')) {
+        var sheetC = root.querySelector('#tlxEditEntrySheet');
+        if (sheetC) sheetC.hidden = true;
+        return;
+      }
+      var saveBtn = e.target.closest('#tlxEditEntrySave');
+      if (saveBtn) {
+        var sheetS = root.querySelector('#tlxEditEntrySheet');
+        var id = sheetS && sheetS._entryId;
+        if (!id) return;
+        var mins = parseInt((sheetS.querySelector('#tlxEditEntryMinutes') || {}).value, 10);
+        var qtyRaw = (sheetS.querySelector('#tlxEditEntryQty') || {}).value;
+        if (!mins || mins <= 0) {
+          var err1 = sheetS.querySelector('#tlxEditEntryError');
+          if (err1) { err1.textContent = failMsg; err1.hidden = false; }
+          return;
+        }
+        saveBtn.disabled = true;
+        patch('/time/entries/' + id + '/duration', {
+          minutes: mins,
+          quantity: qtyRaw === '' || qtyRaw == null ? null : parseFloat(qtyRaw),
+        }).then(function (res) {
+          saveBtn.disabled = false;
+          if (!res.body.ok) {
+            var err2 = sheetS.querySelector('#tlxEditEntryError');
+            if (err2) { err2.textContent = (res.body.message || failMsg); err2.hidden = false; }
+            return;
+          }
+          sheetS.hidden = true;
+          var box2 = root.querySelector('#tlxEntryToast');
+          if (box2) box2.hidden = true;
+          var savedEntry = res.body.entry || null;
+          fetchFragment(host).then(function () {
+            if (savedEntry && savedEntry.summary) toast(root, savedEntry.summary);
+          });
+        }).catch(function () {
+          saveBtn.disabled = false;
+          var err3 = sheetS.querySelector('#tlxEditEntryError');
+          if (err3) { err3.textContent = failMsg; err3.hidden = false; }
+        });
+      }
+    });
+
     /* ══ H1: drag a card to another zone (same move/reorder endpoints as the
        standalone timeline page; the whole zone section is the drop target). ══ */
     var draggedCard = null;
@@ -366,7 +450,8 @@
       if (action === 'done') {
         post(btn.getAttribute('data-url'), { execution_status: 'completed' }).then(function (res) {
           if (!res.body.ok) { toast(root, failMsg); return; }
-          fetchFragment(host);
+          var doneEntry = res.body.entry || null;
+          fetchFragment(host).then(function () { showEntryToast(doneEntry); });
         });
         return;
       }
@@ -465,7 +550,9 @@
           e.target.disabled = false;
           if (!res.body.ok) { if (root) toast(root, 'Something went wrong. Please try again.'); return; }
           modal.hidden = true;
-          NS.refresh();
+          var execEntry = res.body.entry || null;
+          var refreshed = NS.refresh();
+          if (refreshed && refreshed.then) refreshed.then(function () { showEntryToast(execEntry); });
         }).catch(function () { e.target.disabled = false; });
       }
     });
@@ -498,7 +585,8 @@
       if (t.hasAttribute('data-tlx-now-done')) {
         post(t.getAttribute('data-url'), { execution_status: 'completed' }).then(function (res) {
           if (!res.body.ok) { toast(root, failMsg); return; }
-          fetchFragment(host);
+          var nowEntry = res.body.entry || null;
+          fetchFragment(host).then(function () { showEntryToast(nowEntry); });
         });
         return;
       }

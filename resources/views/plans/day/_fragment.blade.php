@@ -149,6 +149,21 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
     </div>
     <div id="tlxToast" class="tlx-toast" hidden><span></span></div>
 
+    {{-- H3: neutral post-completion toast + edit sheet (duration/quantity). --}}
+    <div id="tlxEntryToast" class="tlx-entry-toast" hidden>
+        <span></span>
+        <button type="button" class="tlx-entry-edit" data-tlx-entry-edit>{{ __('Edit') }}</button>
+        <button type="button" data-tlx-entry-hide aria-label="{{ __('Dismiss') }}">✕</button>
+    </div>
+    <div id="tlxEditEntrySheet" class="tlx-sheet" hidden>
+        <div role="dialog" aria-modal="true" aria-label="{{ __('Edit time/quantity') }}">
+            <div class="tlx-field"><label for="tlxEditEntryMinutes">{{ __('Duration (minutes)') }}</label><input type="number" id="tlxEditEntryMinutes" min="1" max="1440" inputmode="numeric"></div>
+            <div class="tlx-field"><label for="tlxEditEntryQty">{{ __('Quantity') }}</label><input type="number" id="tlxEditEntryQty" step="0.1" min="0" inputmode="decimal"></div>
+            <p class="tlx-form-error" id="tlxEditEntryError" role="alert" hidden></p>
+            <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="tlx-btn-ghost" id="tlxEditEntryCancel">{{ __('Cancel') }}</button><button type="button" class="tlx-btn-primary" id="tlxEditEntrySave">{{ __('Save') }}</button></div>
+        </div>
+    </div>
+
     <div id="tlxCloseBar" class="tlx-closebar" hidden>
         <span>{{ __('Day is almost over — close it?') }}</span>
         <button type="button" id="tlxCloseBarOpen" class="tlx-btn-primary">{{ __('Close day') }}</button>

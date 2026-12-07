@@ -241,6 +241,24 @@
   .tlx-body { padding: 10px; }
 }
 
+/* H3: entry toast (6s, neutral) + edit sheet trigger. */
+#tlxHost .tlx .tlx-entry-toast {
+  position: fixed; inset-inline: 12px; inset-inline-end: calc(274px + 24px); bottom: 88px; z-index: 85;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--tlx-ink); color: #fff; border-radius: 12px; padding: 10px 14px;
+  font-size: 12.5px; font-weight: 700; box-shadow: 0 12px 28px -12px rgba(15, 23, 42, .5);
+}
+#tlxHost .tlx .tlx-entry-toast[hidden] { display: none; }
+@media (max-width: 900px) { #tlxHost .tlx .tlx-entry-toast { inset-inline-end: 12px; } }
+#tlxHost .tlx .tlx-entry-toast .tlx-entry-edit {
+  min-height: 44px; padding: 0 14px; border-radius: 9px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.4); background: none; color: #fff; font-weight: 800; font-family: inherit;
+}
+#tlxHost .tlx .tlx-entry-toast [data-tlx-entry-hide] {
+  margin-inline-start: auto; min-width: 44px; min-height: 44px;
+  background: none; border: 0; color: #cbd5e1; font-size: 14px; cursor: pointer;
+}
+
 /* ══════════════════════════════════════════════════════════════════
    H1 compact day view (planner only, scoped to #tlxHost).
    Existing tokens only (--tlx-* / --pl-*); no endpoint/logic changes.

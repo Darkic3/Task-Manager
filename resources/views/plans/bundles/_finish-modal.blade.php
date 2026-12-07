@@ -162,7 +162,10 @@
                 tmp.innerHTML = res.body.item_html;
                 if (tmp.firstElementChild) card.replaceWith(tmp.firstElementChild);
             }
-            if (window.pwToast) pwToast(L.saved);
+            if (res.body.entry) {
+                document.dispatchEvent(new CustomEvent('tlx:entry', { detail: res.body.entry }));
+            }
+            if (window.pwToast && !document.getElementById('tlxEntryToast')) pwToast(L.saved);
         }).catch(function () {
             btn.disabled = false;
             document.getElementById('bundleFinishErrorText').textContent = L.error;

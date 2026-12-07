@@ -597,12 +597,23 @@ class PlannerController extends Controller
             $task->reopenCompletedAncestors();
         }
 
+        // H3: ticking a task that has a plan item for its day always records
+        // work (timer data when measured, otherwise the planned duration).
+        $entry = null;
+        if ($completed && $task->due_date) {
+            $planItem = \App\Services\Plan\TaskSchedulingService::activeItemFor((int) Auth::id(), (int) $task->id, $task->due_date->toDateString());
+            if ($planItem) {
+                $entry = \App\Services\Plan\ExecutionRecorder::recordCompletion(Auth::user(), $planItem, $task);
+            }
+        }
+
         app(LawEventService::class)->syncTaskTree($task);
 
         return response()->json([
             'ok' => true,
             'status' => $task->status,
             'completed' => $completed,
+            'entry' => \App\Services\Plan\ExecutionRecorder::payload($entry),
             'completed_at' => $task->completed_at?->toIso8601String(),
         ]);
     }

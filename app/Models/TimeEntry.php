@@ -29,6 +29,7 @@ class TimeEntry extends Model
         'pages_read',
         'activity_type',
         'block_override',
+        'source',
     ];
 
     protected $casts = [
@@ -50,6 +51,11 @@ class TimeEntry extends Model
 
     /** Minimum seconds for a session to count as a reading-speed sample. */
     public const SPEED_MIN_SECONDS = 60;
+
+    /** How the record was created: measured timer, manual entry, or planned assumption. */
+    public const SOURCE_TIMER = 'timer';
+    public const SOURCE_MANUAL = 'manual';
+    public const SOURCE_ASSUMED = 'assumed';
 
     public function user(): BelongsTo
     {
@@ -94,6 +100,12 @@ class TimeEntry extends Model
     /** Whether this entry is a valid speed sample (positive pages + enough duration). */
     public function isSpeedSample(): bool
     {
+        // Assumed records use planned durations, so they must never pollute
+        // measured reading-speed rates (null source = legacy timer rows).
+        if (($this->source ?? self::SOURCE_TIMER) === self::SOURCE_ASSUMED) {
+            return false;
+        }
+
         return $this->status === self::STATUS_STOPPED
             && (bool) $this->is_study
             && $this->pages_read !== null

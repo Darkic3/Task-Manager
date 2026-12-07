@@ -344,6 +344,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::post('/time/entries/{entry}/resume', [TimeTrackingController::class, 'resume'])->name('time.resume');
     Route::post('/time/entries/{entry}/stop', [TimeTrackingController::class, 'stop'])->name('time.stop');
     Route::patch('/time/entries/{entry}/block', [TimeTrackingController::class, 'block'])->name('time.entries.block');
+Route::patch('/time/entries/{entry}/duration', [TimeTrackingController::class, 'updateDuration'])->name('time.entries.duration');
     Route::post('/time/entries/{entry}/outcome', [TimeTrackingController::class, 'outcome'])->name('time.outcome');
     Route::get('/time/reports', [TimeTrackingController::class, 'reports'])->name('time.reports');
     Route::post('/time/entries', [TimeTrackingController::class, 'store'])->name('time.entries.store');

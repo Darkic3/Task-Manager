@@ -210,6 +210,7 @@ class PlanBundleController extends Controller
         return response()->json([
             'ok' => true,
             'summary' => $result['summary'],
+            'entry' => $result['entry'] ?? null,
             'item_html' => $html,
             'remainder_item_html' => $remainderHtml,
             'remainder_item_id' => $result['remainder_item_id'],

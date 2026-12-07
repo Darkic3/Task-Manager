@@ -226,6 +226,34 @@ class TimeTrackingController extends Controller
         ]);
     }
 
+    /**
+     * H3: edit duration/quantity of a recorded entry (toast edit sheet).
+     * Editing marks the record manual — it was user-confirmed, not assumed.
+     */
+    public function updateDuration(Request $request, TimeEntry $entry)
+    {
+        $this->authorizeEntry($entry);
+        $data = $request->validate([
+            'minutes' => 'required|integer|min:1|max:1440',
+            'quantity' => 'nullable|numeric|min:0|max:99999999.99',
+        ]);
+
+        $entry->duration_seconds = (int) $data['minutes'] * 60;
+        if ($entry->started_at) {
+            $entry->ended_at = $entry->started_at->copy()->addSeconds($entry->duration_seconds);
+        }
+        if (array_key_exists('quantity', $data) && $data['quantity'] !== null) {
+            $entry->pages_read = round((float) $data['quantity'], 1);
+        }
+        $entry->source = TimeEntry::SOURCE_MANUAL;
+        $entry->save();
+
+        return response()->json([
+            'ok' => true,
+            'entry' => \App\Services\Plan\ExecutionRecorder::payload($entry->fresh()),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -255,6 +283,7 @@ class TimeTrackingController extends Controller
             'description' => $data['description'] ?? null,
             'category' => $data['category'] ?? null,
             'status' => TimeEntry::STATUS_STOPPED,
+            'source' => TimeEntry::SOURCE_MANUAL,
             'started_at' => $start,
             'ended_at' => $end,
             'duration_seconds' => (int) max(0, $end->diffInSeconds($start, true)),

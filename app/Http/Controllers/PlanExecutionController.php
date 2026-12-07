@@ -51,7 +51,9 @@ class PlanExecutionController extends Controller
             __('Actual work cannot be recorded for a future date.')
         );
 
-        DB::transaction(function () use ($item, $data) {
+        $entry = null;
+
+        DB::transaction(function () use ($item, $data, &$entry) {
             if ($item->task_id === null && isset($data['execution_status'])) {
                 $item->execution_status = $data['execution_status'];
                 $item->save();
@@ -60,7 +62,7 @@ class PlanExecutionController extends Controller
             if (! empty($data['actual_minutes'])) {
                 $seconds = (int) $data['actual_minutes'] * 60;
                 $end = now();
-                $item->timeEntries()->create([
+                $entry = $item->timeEntries()->create([
                     'user_id' => $item->user_id,
                     'project_id' => $item->task?->project_id,
                     'task_id' => $item->task_id,
@@ -69,6 +71,7 @@ class PlanExecutionController extends Controller
                     'duration_seconds' => $seconds,
                     'status' => TimeEntry::STATUS_STOPPED,
                     'description' => $item->task ? null : $item->title,
+                    'source' => TimeEntry::SOURCE_MANUAL,
                     // B7.9: work on a task inside an active goal's study
                     // project counts as a flagged study session.
                     'is_study' => $this->isStudyProjectTask($item->task),
@@ -99,6 +102,13 @@ class PlanExecutionController extends Controller
                     'logged_at' => now()->format('H:i'),
                 ]);
             }
+
+            // H3: ✓ (completed without typed actuals) always records — timer
+            // data when a timer ran, otherwise the planned duration as an
+            // assumed record. Never twice for the same item.
+            if (empty($data['actual_minutes']) && ($data['execution_status'] ?? null) === PlanItem::EXEC_COMPLETED) {
+                $entry ??= \App\Services\Plan\ExecutionRecorder::recordCompletion(Auth::user(), $item->fresh(), $item->task);
+            }
         });
 
         $item->refresh()->load(['task:id,title,status,completed_at', 'timeEntries', 'dayLogs']);
@@ -106,6 +116,7 @@ class PlanExecutionController extends Controller
         return response()->json([
             'ok' => true,
             'execution' => $item->executionState(),
+            'entry' => \App\Services\Plan\ExecutionRecorder::payload($entry),
             'actual_seconds' => (int) $item->timeEntries
                 ->where('status', TimeEntry::STATUS_STOPPED)->sum('duration_seconds'),
             'actual_quantity' => (float) $item->dayLogs->sum('amount'),
@@ -186,6 +197,7 @@ class PlanExecutionController extends Controller
             'task_id' => $task?->id,
             'description' => $data['description'] ?? null,
             'status' => TimeEntry::STATUS_STOPPED,
+            'source' => TimeEntry::SOURCE_MANUAL,
             'started_at' => $start,
             'ended_at' => $end,
             'duration_seconds' => (int) max(0, $end->diffInSeconds($start, true)),

@@ -73,6 +73,9 @@ $tlxScope = (($scope ?? null) === 'tlx');
                 @if($row['actual_minutes'] > 0)
                     <span class="pl-chip info"><span class="pl-tnum" dir="ltr">{{ app_num($hm($row['actual_minutes'])) }}</span></span>
                 @endif
+                @if(!empty($row['is_assumed']))
+                    <span class="pl-chip warn" title="{{ __('Approximate') }}">{{ __('Approximate') }}</span>
+                @endif
                 @if($row['pages'] > 0)
                     <span class="pl-chip">{{ app_num($row['pages']) }} {{ __('pages') }}</span>
                 @endif
@@ -182,6 +185,9 @@ $tlxScope = (($scope ?? null) === 'tlx');
             @if($blockEntry)
                 <button type="button" class="pl-ibtn" data-action="block" data-url="{{ route('time.entries.block', $blockEntry['id']) }}" data-next="{{ $blockNext }}" aria-label="{{ __('Count as block') }}" title="{{ __('Block override') }}: {{ $blockEntry['override'] ?? 'auto' }}">{{ $blockLabel }}</button>
             @endif
+            @if($isPlan && !$isWorkout && in_array($row['state'] ?? null, ['pending', 'in_progress', 'partial'], true))
+                <button type="button" class="pl-ibtn" data-action="timer" data-url="{{ route('plans.items.timer', $row['plan_item_id']) }}" aria-label="{{ __('Start timer') }}" title="{{ __('Start timer') }}">▶</button>
+            @endif
             @if($primaryDone)
                 <button type="button" class="pl-ibtn" data-action="done" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" aria-label="{{ __('Done') }}" style="color:var(--pl-accent);">✓</button>
             @elseif($primaryStart && $startHref)
@@ -191,8 +197,7 @@ $tlxScope = (($scope ?? null) === 'tlx');
                 <details class="pl-menu">
                     <summary class="pl-ibtn" aria-label="{{ __('More actions') }}"><span aria-hidden="true">⋯</span></summary>
                     <div class="pl-menu-list">
-                        @if($isPlan && !$isWorkout)<button type="button" data-action="timer" data-url="{{ route('plans.items.timer', $row['plan_item_id']) }}">▶ {{ __('Start timer') }}</button>@endif
-                        <button type="button" data-action="log" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}">✎ {{ __('Log actuals') }}</button>
+                        <button type="button" data-action="log" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}">✎ {{ __('Edit time/quantity') }}</button>
                         @if($canDecide)
                             <button type="button" data-toggle-time>{{ __('Set time') }}</button>
                             <button type="button" data-action="carry" data-url="{{ route('plans.items.carry', $row['plan_item_id']) }}">{{ __('Tomorrow') }}</button>
@@ -201,7 +206,7 @@ $tlxScope = (($scope ?? null) === 'tlx');
                     </div>
                 </details>
             @elseif($isPlan)
-                <button type="button" class="pl-ibtn" data-action="log" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" aria-label="{{ __('Log actuals') }}">✎</button>
+                <button type="button" class="pl-ibtn" data-action="log" data-url="{{ route('plans.items.execution', $row['plan_item_id']) }}" aria-label="{{ __('Edit time/quantity') }}">✎</button>
             @endif
         </div>
     </div>

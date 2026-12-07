@@ -91,6 +91,7 @@ final class BundleSessionService
                 ->where('status', TimeEntry::STATUS_STOPPED)->orderBy('started_at')->orderBy('id')->get();
             $sharedIds = TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $entries->pluck('id'))->pluck('time_entry_id')->unique()->flip();
             $fresh = $entries->reject(fn ($e) => isset($sharedIds[$e->id]))->values();
+            $entrySource = null;
             if ($fresh->isEmpty() && isset($payload['duration_minutes']) && $payload['duration_minutes'] !== null) {
                 $mins = (int) $payload['duration_minutes'];
                 abort_if($mins <= 0, 422, __('Enter a valid duration.'));
@@ -104,11 +105,42 @@ final class BundleSessionService
                     'ended_at' => $end,
                     'duration_seconds' => $mins * 60,
                     'status' => TimeEntry::STATUS_STOPPED,
+                    'source' => TimeEntry::SOURCE_MANUAL,
                     'is_study' => true,
                 ])]);
                 $entries = $entries->concat($fresh)->values();
+                $entrySource = TimeEntry::SOURCE_MANUAL;
+            } elseif ($fresh->isEmpty()) {
+                // H3: no timer ran and no typed duration — record the planned
+                // duration as assumed instead of failing the finish.
+                class_exists(BundleService::class);
+                $plannedMins = (int) ($locked->expected_minutes ?? 0) ?: (int) $members->sum('planned_minutes');
+                if ($plannedMins <= 0) {
+                    $memberTasks = $members->map(fn ($m) => $m->task)->filter()->values();
+                    if ($memberTasks->isNotEmpty()) {
+                        $plannedMins = (int) collect(TaskEstimatorMany::estimateMany($user, $memberTasks))->sum('minutes');
+                    }
+                }
+                if ($plannedMins > 0) {
+                    $end = now();
+                    $fresh = collect([TimeEntry::create([
+                        'user_id' => $user->id,
+                        'project_id' => null,
+                        'task_id' => null,
+                        'plan_item_id' => $locked->id,
+                        'started_at' => (clone $end)->subMinutes($plannedMins),
+                        'ended_at' => $end,
+                        'duration_seconds' => $plannedMins * 60,
+                        'status' => TimeEntry::STATUS_STOPPED,
+                        'source' => TimeEntry::SOURCE_ASSUMED,
+                        'is_study' => true,
+                    ])]);
+                    $entries = $entries->concat($fresh)->values();
+                    $entrySource = TimeEntry::SOURCE_ASSUMED;
+                }
             }
             abort_if($fresh->isEmpty(), 422, __('No recorded time for this session.'));
+            $entrySource ??= (($fresh->first()->source ?? null) ?: TimeEntry::SOURCE_TIMER);
 
             // Total pages distribution.
             $activeIds = array_keys(array_filter($states, fn ($s) => $s !== 'skipped'));
@@ -289,6 +321,14 @@ final class BundleSessionService
                 'pages' => $totalPages,
             ];
             $result = ['summary' => $summary, 'remainder_item_id' => $remainderId];
+            $entryMinutes = (int) round(((int) $fresh->sum('duration_seconds')) / 60);
+            $result['entry'] = [
+                'id' => (int) $fresh->first()->id,
+                'source' => $entrySource,
+                'duration_minutes' => $entryMinutes,
+                'pages' => $totalPages,
+                'summary' => ExecutionRecorder::summaryText($entryMinutes, $totalPages),
+            ];
             if ($cacheKey) {
                 Cache::put($cacheKey, $result, now()->addMinutes(10));
             }

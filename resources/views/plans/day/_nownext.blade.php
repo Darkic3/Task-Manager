@@ -54,7 +54,7 @@ $nowTitle = $now['title'] ?? ($timer['title'] ?? null);
                     <details class="tlx-menu">
                         <summary aria-label="{{ __('More actions') }}">⋯</summary>
                         <div class="tlx-menu-list">
-                            <button type="button" data-tlx-now-log data-url="{{ route('plans.items.execution', $nowPlanId) }}">✎ {{ __('Log actuals') }}</button>
+                            <button type="button" data-tlx-now-log data-url="{{ route('plans.items.execution', $nowPlanId) }}">✎ {{ __('Edit time/quantity') }}</button>
                             <button type="button" data-tlx-now-carry data-url="{{ route('plans.items.carry', $nowPlanId) }}">{{ __('Tomorrow') }}</button>
                             <button type="button" data-tlx-goto-card data-item="{{ $nowPlanId }}">{{ __('Details') }}</button>
                         </div>

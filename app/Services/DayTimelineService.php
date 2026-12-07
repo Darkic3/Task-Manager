@@ -294,6 +294,7 @@ class DayTimelineService
             'start' => $start,
             'end' => $end,
             'planned_minutes' => (int) ($item->expected_minutes ?? 0),
+            'is_assumed' => $entries->contains(fn ($e) => ($e->source ?? null) === TimeEntry::SOURCE_ASSUMED),
             'actual_minutes' => $actualMinutes,
             'actual_start' => $actualStart?->format('H:i'),
             'actual_end' => $actualEnd?->format('H:i'),
