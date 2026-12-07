@@ -37,7 +37,24 @@ final class TaskSchedulingService
     public static function schedule(User $user, Task $task, Carbon|string $date, array $opts = []): PlanItem
     {
         abort_if((int) $task->user_id !== (int) $user->id, 403);
-        abort_if(Task::where('parent_id', $task->id)->exists(), 422, __('Only tasks without subtasks can be scheduled for a day.'));
+        // G1: parents are no longer rejected — they become bundles (or the
+        // single remaining leaf) via the unified add service. Leaves keep
+        // the original single-write behaviour below.
+        if (Task::where('parent_id', $task->id)->exists()) {
+            $items = AddToPlanService::add(
+                $user,
+                [(int) $task->id],
+                $date instanceof Carbon ? $date->toDateString() : (string) $date,
+                $opts['zoneId'] ?? null,
+                $opts['start'] ?? null,
+                $opts['end'] ?? null,
+                'auto',
+                $opts['period'] ?? null
+            );
+            abort_if($items === [], 422, __('No open topics to bundle.'));
+
+            return $items[0];
+        }
 
         $day = $date instanceof Carbon ? $date->copy()->startOfDay() : Carbon::parse($date)->startOfDay();
         $dateKey = $day->toDateString();

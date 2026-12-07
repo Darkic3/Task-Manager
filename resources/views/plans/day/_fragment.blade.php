@@ -133,38 +133,8 @@ $barGoalPct = $barGoalTarget ? min(100, (int) round($barGoalActual / max(1, (flo
     <div id="tlxModals">
         @include('plans.bundles._finish-modal')
         @include('plans.bundles._picker-modal')
-        {{-- H1b: one shared add sheet for every zone (JS fills date/zone/start/end on open). --}}
-        <div id="tlxAddSheet" class="pl-sheet" hidden>
-            <div class="pl-sheet-body" role="dialog" aria-modal="true" aria-label="{{ __('Add') }}">
-                <div style="display:flex;gap:8px;margin-bottom:12px;" role="tablist">
-                    <button type="button" class="pl-btn-primary" data-tlx-add-tab="log" style="flex:1;">{{ __('Log what I did') }}</button>
-                    <button type="button" class="pl-btn-ghost" data-tlx-add-tab="plan" style="flex:1;">{{ __('Plan') }}</button>
-                </div>
-                <div id="tlxAddLogPane">
-                    @include('plans.day._logform', ['formId' => 'tlx-add-log', 'day' => $day, 'start' => '', 'end' => '', 'open' => true, 'bare' => true])
-                </div>
-                <div id="tlxAddPlanPane" hidden>
-                    <form data-json method="POST" action="{{ route('plans.items.store') }}">
-                        @csrf
-                        <input type="hidden" name="week_start" value="{{ \App\Models\WeeklyPlan::weekStartFor($day)->toDateString() }}">
-                        <input type="hidden" name="date" id="tlxAddDate" value="{{ $day->toDateString() }}">
-                        <input type="hidden" name="day_zone_id" id="tlxAddZone" value="">
-                        <div class="pl-field"><label>{{ __('Activity') }}</label><input name="title" class="pl-input" maxlength="255" required placeholder="{{ __('Activity title') }}"></div>
-                        <div class="pl-field"><label>{{ __('Start / End') }}</label>
-                            <div style="display:flex;gap:8px;">
-                                <input type="time" class="pl-input" name="start_time" id="tlxAddStart">
-                                <input type="time" class="pl-input" name="end_time" id="tlxAddEnd">
-                            </div>
-                        </div>
-                        <div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button" class="pl-btn-ghost" data-tlx-add-close>{{ __('Cancel') }}</button><button type="submit" class="pl-btn-primary">{{ __('Add') }}</button></div>
-                    </form>
-                </div>
-                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
-                    <button type="button" class="pl-btn-ghost" data-bundle-pick id="tlxAddBundleBtn" data-date="{{ $day->toDateString() }}" data-zone-id="" style="flex:1;">📦 {{ __('Study bundle') }}</button>
-                    <button type="button" class="pl-btn-ghost" data-tlx-add-close>{{ __('Close') }}</button>
-                </div>
-            </div>
-        </div>
+        {{-- G1: shared add sheet (plans/_add-sheet) opened by zone "+" buttons and the host head "+". --}}
+        @include('plans._add-sheet', ['addSheetDay' => $day])
     </div>
     <div id="tlxExecModal" class="tlx-sheet" hidden>
         <div role="dialog" aria-modal="true" aria-label="{{ __('Log actual work') }}">

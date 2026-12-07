@@ -93,7 +93,9 @@ class PlannerWeekMonthP4Test extends TestCase
 
         $week = $this->actingAs($user)->get(route('plans.week.index'))->assertOk()->getContent();
         $this->assertStringContainsString(route('planner.index', ['view' => 'day']), $week);
-        $this->assertStringNotContainsString(route('plans.day.index'), $week);
+        // G1: the shared add sheet's log form posts to plans.day.daylog, whose
+        // URL shares the /plans/day prefix — assert on the dated day page URL.
+        $this->assertStringNotContainsString(route('plans.day.index', ['date' => today()->toDateString()]), $week);
 
         $needs = $this->actingAs($user)->get(route('plans.needs.index'))->assertOk()->getContent();
         $this->assertStringContainsString(route('planner.index', ['view' => 'day']), $needs);

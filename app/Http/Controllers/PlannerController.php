@@ -857,6 +857,37 @@ class PlannerController extends Controller
             'time_period' => 'nullable|in:'.implode(',', $periodKeys),
         ]);
 
+        // G1: parents auto-bundle via the unified service (no 422). The
+        // parent's own due_date stays untouched; bundle html is empty and
+        // callers refresh the day/fragment when `bundle` is true.
+        if (\App\Models\Task::where('parent_id', $task->id)->exists()) {
+            $items = \App\Services\Plan\AddToPlanService::add(
+                Auth::user(),
+                [(int) $task->id],
+                Carbon::parse($data['due_date'])->toDateString(),
+                null,
+                null,
+                null,
+                'auto',
+                $opts['period'] ?? null
+            );
+            abort_if($items === [], 422, __('No open topics to bundle.'));
+            $created = $items[0];
+            $task->refresh()->load('project:id,name');
+
+            return response()->json([
+                'ok' => true,
+                'id' => $task->id,
+                'task' => ['id' => $task->id, 'title' => $task->title],
+                'group' => $task->time_period ?: 'anytime',
+                'due_date' => $created->date->toDateString(),
+                'bundle' => (bool) $created->is_bundle,
+                'item_id' => $created->id,
+                'items' => collect($items)->map(fn ($i) => ['id' => $i->id, 'is_bundle' => (bool) $i->is_bundle, 'date' => $i->date->toDateString()])->values(),
+                'html' => '',
+            ]);
+        }
+
         // S1′: schedule via the single point (writes task + item together).
         $opts = ['source' => 'planner.schedule'];
         if (array_key_exists('time_period', $request->all())) {

@@ -30,6 +30,21 @@
         @endif
     @endif
     <div class="pw-day-body">
+        @php
+            $mergeHintGroups = $day['items']
+                ->filter(fn ($i) => empty($i->is_bundle) && $i->task_id && $i->task?->parent_id
+                    && in_array($i->execution_status, [null, \App\Models\PlanItem::EXEC_NOT_STARTED], true)
+                    && ($i->decision_status ?? \App\Models\PlanItem::DECISION_PENDING) === \App\Models\PlanItem::DECISION_PENDING
+                    && ($i->timeEntries?->isEmpty() ?? true))
+                ->groupBy(fn ($i) => (int) $i->task->parent_id)
+                ->filter(fn ($g) => $g->count() >= 2);
+        @endphp
+        @foreach($mergeHintGroups as $mergeGroup)
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:#475569;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 10px;margin-bottom:8px;">
+                <span>{{ app_num($mergeGroup->count()) }} {{ __('topics') }} · «{{ $mergeGroup->first()->task?->parent?->title ?? '' }}»</span>
+                <button type="button" class="pw-add-btn" style="min-height:36px;" data-plans-merge-bundle data-date="{{ $day['date']->toDateString() }}" data-item-ids="{{ $mergeGroup->pluck('id')->implode(',') }}">{{ __('Merge into one bundle') }}</button>
+            </div>
+        @endforeach
         {{-- Fixed group order: every period band always renders in
              config position (empty ones stay as drop targets),
              so assigning an item never moves a section. --}}
@@ -73,7 +88,7 @@
         </form>
         <div class="pw-quickadd-results" hidden></div>
         <div style="display:flex;gap:6px;margin-top:6px;">
-            <button type="button" class="pw-add-btn" data-add="task" data-date="{{ $day['date']->toDateString() }}">
+            <button type="button" class="pw-add-btn" data-add="task" data-plans-add data-date="{{ $day['date']->toDateString() }}">
                 <i class="bi bi-check2-square"></i> {{ __('Task') }}
             </button>
             <button type="button" class="pw-add-btn" data-add="personal" data-date="{{ $day['date']->toDateString() }}">

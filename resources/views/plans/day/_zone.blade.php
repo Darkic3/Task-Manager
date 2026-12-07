@@ -67,6 +67,20 @@ if ($tlx && $gapsOn) {
         @if($overlap)
             <div class="pl-chip warn" role="note">⚠ {{ __('Two timed activities overlap — consider moving one.') }}</div>
         @endif
+        @if($tlx)
+            @php
+                $mergeHintGroups = $rows
+                    ->filter(fn ($r) => ($r['source'] ?? null) === 'plan' && empty($r['is_bundle']) && ! empty($r['parent_id']) && (int) ($r['actual_minutes'] ?? 0) === 0)
+                    ->groupBy('parent_id')
+                    ->filter(fn ($g) => $g->count() >= 2);
+            @endphp
+            @foreach($mergeHintGroups as $mergeGroup)
+                <div class="tlx-merge-hint">
+                    <span>{{ app_num($mergeGroup->count()) }} {{ __('topics') }} · «{{ $mergeGroup->first()['parent_title'] ?? '' }}»</span>
+                    <button type="button" class="tlx-merge-btn" data-plans-merge-bundle data-date="{{ $day->toDateString() }}" data-item-ids="{{ $mergeGroup->pluck('plan_item_id')->implode(',') }}">{{ __('Merge into one bundle') }}</button>
+                </div>
+            @endforeach
+        @endif
         <div data-reorder data-date="{{ $day->toDateString() }}" data-zone="{{ $zone['id'] }}" style="display:flex;flex-direction:column;gap:8px;min-height:8px;">
             @forelse($rows as $row)
                 @include('plans.day._card', ['row' => $row, 'day' => $day, 'hm' => $hm, 'compact' => $isFixed, 'scope' => $scope])

@@ -871,6 +871,8 @@ footer { max-width: 100%; overflow-x: clip; }
     </div>
 
 {{-- ── History modal ── --}}
+@include('plans._add-sheet')
+<script src="{{ asset('assets/js/plans-add-sheet.js') }}" defer></script>
 <div class="pw-modal-backdrop" id="pwHistoryModal" hidden>
     <div class="pw-modal" role="dialog" aria-modal="true">
         <div class="pw-modal-head">

@@ -910,7 +910,9 @@ class TaskController extends Controller
         return response()->json([
             'ok' => true,
             'task_id' => $task->id,
-            'due_date' => $task->due_date->toDateString(),
+            'due_date' => $task->due_date?->toDateString() ?? $item->date->toDateString(),
+            'bundle' => (bool) $item->is_bundle,
+            'item_id' => $item->id,
             'time_period' => $period,
             'period_label' => $period
                 ? ($periodLabel ? __($periodLabel) : ucfirst($period))

@@ -176,10 +176,11 @@ final class BundleService
 
         $taskIds = array_map(fn ($m) => (int) $m['task_id'], $members);
         $tasks = Task::where('user_id', $user->id)->whereIn('id', $taskIds)->get()->keyBy('id');
+        // One batched parent check (was one query per member).
+        abort_if(Task::whereIn('parent_id', $taskIds)->exists(), 422, __('Only leaf topics can join a bundle.'));
         foreach ($taskIds as $tid) {
             $t = $tasks->get($tid);
             abort_if(! $t, 403);
-            abort_if(Task::where('parent_id', $tid)->exists(), 422, __('Only leaf topics can join a bundle.'));
         }
 
         return DB::transaction(function () use ($user, $date, $period, $start, $end, $zoneId, $title, $members, $tasks, $totalMinutes, $weekStart) {

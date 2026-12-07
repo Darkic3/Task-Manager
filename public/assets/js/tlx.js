@@ -218,55 +218,16 @@
     host.addEventListener('click', function (e) {
       var root = host.querySelector('#tlxRoot');
       if (!root || !e.target.closest) return;
-      /* H1b: shared add sheet — every "+" carries date/zone/start/end here. */
+      /* G1: zone "+" opens the shared add sheet on its Task tab. */
       var addBtn = e.target.closest ? e.target.closest('[data-tlx-add-zone]') : null;
       if (addBtn && root.contains(addBtn)) {
-        var sheet = root.querySelector('#tlxAddSheet');
-        if (sheet) {
-          var zId = addBtn.getAttribute('data-tlx-add-zone') || '';
-          var zStart = addBtn.getAttribute('data-zone-start') || '';
-          var zEnd = addBtn.getAttribute('data-zone-end') || '';
-          var zoneInput = sheet.querySelector('#tlxAddZone');
-          if (zoneInput) zoneInput.value = zId;
-          var dateInput = sheet.querySelector('#tlxAddDate');
-          if (dateInput) dateInput.value = addBtn.getAttribute('data-date') || dateInput.value;
-          var startInput = sheet.querySelector('#tlxAddStart');
-          if (startInput) startInput.value = zStart;
-          var endInput = sheet.querySelector('#tlxAddEnd');
-          if (endInput) endInput.value = zEnd;
-          var logStart = sheet.querySelector('#tlxAddLogPane input[name="start_time"]');
-          if (logStart) logStart.value = zStart;
-          var logEnd = sheet.querySelector('#tlxAddLogPane input[name="end_time"]');
-          if (logEnd) logEnd.value = zEnd;
-          var bundleBtn = sheet.querySelector('#tlxAddBundleBtn');
-          if (bundleBtn) {
-            bundleBtn.setAttribute('data-zone-id', zId);
-            bundleBtn.setAttribute('data-date', addBtn.getAttribute('data-date') || '');
-          }
-          sheet.hidden = false;
-        }
-        return;
-      }
-      var addClose = e.target.closest ? e.target.closest('[data-tlx-add-close]') : null;
-      if (addClose && root.contains(addClose)) {
-        var sheet2 = root.querySelector('#tlxAddSheet');
-        if (sheet2) sheet2.hidden = true;
-        return;
-      }
-      var addTab = e.target.closest ? e.target.closest('[data-tlx-add-tab]') : null;
-      if (addTab && root.contains(addTab)) {
-        var sheet3 = root.querySelector('#tlxAddSheet');
-        if (sheet3) {
-          var isLog = addTab.getAttribute('data-tlx-add-tab') === 'log';
-          var logPane = sheet3.querySelector('#tlxAddLogPane');
-          var planPane = sheet3.querySelector('#tlxAddPlanPane');
-          if (logPane) logPane.hidden = !isLog;
-          if (planPane) planPane.hidden = isLog;
-          sheet3.querySelectorAll('[data-tlx-add-tab]').forEach(function (b) {
-            var active = b === addTab;
-            b.classList.toggle('pl-btn-primary', active);
-            b.classList.toggle('pl-btn-ghost', !active);
-          });
+        if (window.openPlansAddSheet) {
+          window.openPlansAddSheet({
+            date: addBtn.getAttribute('data-date') || undefined,
+            zoneId: addBtn.getAttribute('data-tlx-add-zone') || '',
+            start: addBtn.getAttribute('data-zone-start') || '',
+            end: addBtn.getAttribute('data-zone-end') || '',
+          }, 'task');
         }
         return;
       }

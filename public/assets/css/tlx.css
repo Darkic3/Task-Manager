@@ -70,6 +70,21 @@
   border-bottom: 1px solid #f1f5f9;
 }
 .tlx-head-title { font-size: 13.5px; font-weight: 800; }
+.tlx-head-add {
+  min-width: 44px; min-height: 44px; border: 1px solid var(--tlx-border, #e2e8f0);
+  background: #fff; border-radius: 10px; cursor: pointer; font-weight: 800; font-size: 16px;
+  color: var(--tlx-accent-ink, #047857); display: inline-flex; align-items: center; justify-content: center;
+}
+#tlxHost .tlx .tlx-merge-hint {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 11.5px; font-weight: 700; color: var(--tlx-sub);
+  border: 1px dashed var(--tlx-border); border-radius: 8px; padding: 6px 10px;
+}
+#tlxHost .tlx .tlx-merge-btn {
+  min-height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--tlx-accent); background: var(--tlx-bg); color: var(--tlx-accent-ink);
+  font-size: 11.5px; font-weight: 800; font-family: inherit;
+}
 .tlx-head-toggle {
   margin-inline-start: auto;
   min-height: 44px;

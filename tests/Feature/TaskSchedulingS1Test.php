@@ -226,14 +226,29 @@ class TaskSchedulingS1Test extends TestCase
         $this->assertSame(2, PlanItem::forUser($user->id)->count());
     }
 
-    public function test_parent_task_cannot_be_scheduled(): void
+    public function test_parent_task_adds_as_bundle_instead_of_422(): void
     {
+        // G1 behavior change (previously asserted HTTP 422): a parent now
+        // schedules as one bundle of its open leaves; due_date untouched.
         $user = User::factory()->create();
         $parent = $this->task($user);
-        $this->task($user, ['parent_id' => $parent->id]);
+        $childA = $this->task($user, ['parent_id' => $parent->id]);
+        $childB = $this->task($user, ['parent_id' => $parent->id]);
 
-        $this->actingAs($user)->postJson(route('tasks.add-to-day', $parent), [])->assertStatus(422);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $parent), [])
+            ->assertOk()
+            ->assertJsonPath('bundle', true);
+
+        $parent->refresh();
+        $this->assertNull($parent->due_date);
         $this->assertSame(0, PlanItem::forUser($user->id)->where('task_id', $parent->id)->count());
+
+        $bundle = PlanItem::forUser($user->id)->where('is_bundle', true)->first();
+        $this->assertNotNull($bundle);
+        $this->assertEqualsCanonicalizing(
+            [$childA->id, $childB->id],
+            $bundle->members()->pluck('task_id')->all()
+        );
     }
 
     public function test_fail_with_reschedule_writes_item_and_move(): void

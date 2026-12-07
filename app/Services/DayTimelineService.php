@@ -72,7 +72,7 @@ class DayTimelineService
 
         $items = PlanItem::forUser($user->id)
             ->whereBetween('plan_items.date', [$fromKey, $toKey])
-            ->with(['task:id,user_id,project_id,title,status', 'task.project:id,name', 'timeEntries', 'dayLogs', 'zone:id,name', 'workoutDay:id,title', 'members.task:id,title,project_id,status', 'members.task.project:id,name'])
+            ->with(['task:id,user_id,project_id,title,status,parent_id', 'task.parent:id,title', 'task.project:id,name', 'timeEntries', 'dayLogs', 'zone:id,name', 'workoutDay:id,title', 'members.task:id,title,project_id,status', 'members.task.project:id,name'])
             ->withCount('moves')
             ->orderBy('date')->orderBy('sort_order')->orderBy('id')
             ->get();
@@ -284,6 +284,8 @@ class DayTimelineService
             'subtitle' => $isBundle
                 ? (count($members).' '.__('topics').(isset($topProject) && $topProject ? ' · '.$topProject : ''))
                 : $item->task?->project?->name,
+            'parent_id' => $item->task?->parent_id ? (int) $item->task->parent_id : null,
+            'parent_title' => $item->task?->parent?->title,
             'is_bundle' => $isBundle,
             'members' => $members,
             'members_done' => $membersDone,

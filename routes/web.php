@@ -443,6 +443,8 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/plans/day/{date}/fragment', [PlanDayController::class, 'fragment'])->name('plans.day.fragment');
     Route::get('/plans/day/{date}/nownext', [PlanDayController::class, 'nownext'])->name('plans.day.nownext');
     Route::post('/plans/day/{date}/close', [PlanDayController::class, 'close'])->name('plans.day.close');
+    Route::post('/plans/day/{date}/merge-bundle', [PlanDayController::class, 'mergeBundle'])->name('plans.day.merge-bundle');
+    Route::post('/plans/add', [PlanItemController::class, 'add'])->name('plans.add');
     Route::get('/plans/day/{date?}', [PlanDayController::class, 'day'])->name('plans.day.index');
     Route::post('/plans/needs-attention/{item}/backlog', [PlanDayController::class, 'backlog'])->name('plans.needs.backlog');
     Route::post('/plans/needs-attention/{item}/cancel', [PlanDayController::class, 'cancel'])->name('plans.needs.cancel');

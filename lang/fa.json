@@ -3036,5 +3036,8 @@
     "Tomorrow, same slot": "فردا، همان بازه",
     "Later (no plan)": "بعداً (بدون برنامه)",
     "left": "مانده",
-    "No time slot": "بدون ساعت"
+    "No time slot": "بدون ساعت",
+    "Add as bundle": "افزودن به‌صورت بسته",
+    "Merge into one bundle": "ادغام در یک بسته",
+    "Bundle added": "بسته اضافه شد"
 }

@@ -78,6 +78,24 @@ class PlanItemController extends Controller
             ?: ((int) $a->id <=> (int) $b->id)
         ))->values()->take($projectId !== null || $q !== '' ? 100 : 20);
 
+        // G1 picker fields: parent rows need an open-leaf count (one light
+        // tree load, then pure-PHP counting; completed subtrees skipped).
+        $lightKids = [];
+        foreach (Task::where('user_id', $user->id)->get(['id', 'parent_id', 'status']) as $lt) {
+            $lightKids[$lt->parent_id === null ? '__root' : (int) $lt->parent_id][] = $lt;
+        }
+        $openLeafCount = function (int $id) use (&$openLeafCount, $lightKids): int {
+            $n = 0;
+            foreach (($lightKids[$id] ?? []) as $kid) {
+                if (($kid->status ?? null) === 'completed') {
+                    continue;
+                }
+                $n += (($lightKids[(int) $kid->id] ?? []) === []) ? 1 : $openLeafCount((int) $kid->id);
+            }
+
+            return $n;
+        };
+
         $pathMap = Project::pathMap($user->id);
 
         return response()->json([
@@ -90,6 +108,8 @@ class PlanItemController extends Controller
                 'project_path' => $t->project_id ? ($pathMap[(int) $t->project_id] ?? $t->project?->name) : null,
                 'parent_id' => $t->parent_id,
                 'parent_title' => $t->parent?->title,
+                'is_parent' => (($lightKids[(int) $t->id] ?? []) !== []) && $openLeafCount((int) $t->id) > 0,
+                'open_subtask_count' => $openLeafCount((int) $t->id),
                 'priority' => $t->priority,
                 'status' => $t->status,
                 'due_date' => $t->due_date?->toDateString(),
@@ -401,6 +421,60 @@ class PlanItemController extends Controller
         ]);
     }
 
+    /**
+     * G1: unified add-to-plan endpoint. Parents auto-bundle, same-parent
+     * leaves group into one bundle, unrelated leaves stay single items.
+     */
+    public function add(Request $request)
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'task_ids' => 'required|array|min:1|max:200',
+            'task_ids.*' => ['integer'],
+            'date' => 'required|date',
+            'day_zone_id' => ['nullable', 'integer'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'end_time' => ['nullable', 'date_format:H:i', 'after:start_time'],
+            'period' => ['nullable', \Illuminate\Validation\Rule::in(StorePlanItemRequest::periodKeys())],
+            'mode' => ['nullable', \Illuminate\Validation\Rule::in(['auto', 'single', 'bundle'])],
+        ]);
+
+        $items = \App\Services\Plan\AddToPlanService::add(
+            $user,
+            $data['task_ids'],
+            Carbon::parse($data['date'])->toDateString(),
+            $data['day_zone_id'] ?? null,
+            $data['start_time'] ?? null,
+            $data['end_time'] ?? null,
+            $data['mode'] ?? 'auto',
+            $data['period'] ?? null
+        );
+
+        $this->forgetGoalWeekCard($user, $data['date']);
+
+        $goalShares = null;
+        if ($activeGoal = \App\Models\Goal::forUser($user->id)->active()->first()) {
+            $goalShares = \App\Services\Goals\GoalShareService::forWeek($user, $activeGoal, WeeklyPlan::weekStartFor($data['date']));
+        }
+
+        $payload = collect($items)->map(function ($item) use ($goalShares) {
+            $item->load(['task:id,title,project_id,status,parent_id', 'task.project:id,name', 'members.task:id,title']);
+
+            return array_merge($this->serialize($item), [
+                'is_bundle' => (bool) $item->is_bundle,
+                'html' => view('plans.week._item', ['item' => $item, 'goalShares' => $goalShares])->render(),
+            ]);
+        })->values();
+
+        return response()->json([
+            'ok' => true,
+            'items' => $payload,
+            'count' => $payload->count(),
+            'bundle' => $payload->contains('is_bundle', true),
+            'message' => __('Saved.'),
+        ], 201);
+    }
+
     public function store(StorePlanItemRequest $request)
     {
         $user = Auth::user();
@@ -417,7 +491,23 @@ class PlanItemController extends Controller
         $date = Carbon::parse($data['date'])->toDateString();
         abort_unless($plan->contains($date), 422, __('The date is outside the selected week.'));
 
-        $item = $plan->items()->create([
+        // G1: a parent task becomes a bundle (or its single remaining leaf)
+        // instead of a plain single-task card.
+        if (! empty($data['task_id']) && Task::where('parent_id', $data['task_id'])->exists()) {
+            $created = \App\Services\Plan\AddToPlanService::add(
+                $user,
+                [(int) $data['task_id']],
+                $date,
+                $data['day_zone_id'] ?? null,
+                $data['start_time'] ?? null,
+                $data['end_time'] ?? null,
+                'auto',
+                $data['period'] ?? null
+            );
+            abort_if($created === [], 422, __('No open topics to bundle.'));
+            $item = $created[0];
+        } else {
+            $item = $plan->items()->create([
             'user_id' => $user->id,
             'task_id' => $data['task_id'] ?? null,
             'title' => isset($data['title']) ? trim($data['title']) ?: null : null,
@@ -431,7 +521,8 @@ class PlanItemController extends Controller
             'expected_quantity' => $data['expected_quantity'] ?? null,
             'quantity_unit' => isset($data['quantity_unit']) ? trim($data['quantity_unit']) ?: null : null,
             'sort_order' => $this->nextSortOrder($plan->id, $date, $data['period'] ?? null),
-        ]);
+            ]);
+        }
 
         $item->load(['task:id,title,project_id,status', 'task.project:id,name']);
 
@@ -449,6 +540,8 @@ class PlanItemController extends Controller
             return response()->json([
                 'ok' => true,
                 'item' => $this->serialize($item),
+                'items' => [array_merge($this->serialize($item), ['is_bundle' => (bool) $item->is_bundle])],
+                'bundle' => (bool) $item->is_bundle,
                 'html' => view('plans.week._item', ['item' => $item, 'goalShares' => $goalShares])->render(),
             ], 201);
         }
@@ -500,7 +593,15 @@ class PlanItemController extends Controller
             ->get()->keyBy('id');
         abort_if($tasks->isEmpty(), 422, __('No valid tasks selected.'));
 
+        $orderedIds = collect($data['task_ids'])->map(fn ($v) => (int) $v)->filter(fn ($id) => $tasks->has($id))->values()->all();
+        $needsService = Task::whereIn('parent_id', $orderedIds)->exists()
+            || $tasks->filter(fn ($t) => $t->parent_id)->groupBy('parent_id')->contains(fn ($g) => $g->count() >= 2);
+
         $created = [];
+        if ($needsService) {
+            // G1: parents / same-parent siblings auto-bundle via the unified service.
+            $created = \App\Services\Plan\AddToPlanService::add($user, $orderedIds, $date, $data['day_zone_id'] ?? null, $data['start_time'] ?? null, $data['end_time'] ?? null, 'auto', $data['period'] ?? null);
+        } else {
         DB::transaction(function () use ($plan, $user, $date, $data, $tasks, &$created) {
             foreach ($data['task_ids'] as $tid) {
                 $task = $tasks->get($tid);
@@ -523,6 +624,7 @@ class PlanItemController extends Controller
                 ]);
             }
         });
+        }
 
         $this->forgetGoalWeekCard($user, $data['week_start']);
 
@@ -543,8 +645,9 @@ class PlanItemController extends Controller
         return response()->json([
             'ok' => true,
             'count' => count($created),
+            'bundle' => collect($created)->contains(fn ($i) => (bool) $i->is_bundle),
             'html' => view('plans.week._bulk-items', ['items' => $created, 'goalShares' => $goalShares])->render(),
-            'items' => collect($created)->map(fn ($i) => $this->serialize($i))->values(),
+            'items' => collect($created)->map(fn ($i) => array_merge($this->serialize($i), ['is_bundle' => (bool) $i->is_bundle]))->values(),
         ], 201);
     }
 

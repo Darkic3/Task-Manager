@@ -3007,6 +3007,7 @@ body:has(.pl-task-menu.is-open)::before {
             <div class="tlx-head">
                 <span class="tlx-head-title">{{ __('Today plan') }}</span>
                 <span class="tlx-head-sub" style="font-size:11.5px;color:#64748b;">{{ __('Timeline') }}</span>
+                <button type="button" class="tlx-head-add" data-plans-add data-date="{{ $date->toDateString() }}" aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}">+</button>
                 <button type="button" id="tlxToggle" class="tlx-head-toggle" aria-expanded="true" aria-controls="tlxBody" aria-label="{{ __('Collapse') }}">−</button>
             </div>
             <div id="tlxBody" class="tlx-body"><div class="tlx-skel">{{ __('Loading today plan…') }}</div></div>
@@ -6196,6 +6197,35 @@ body:has(.pl-task-menu.is-open)::before {
         if (!ids.length || blBusy) return;
         blBusy = true;
         blSyncFoot();
+        /* G1: with the Today-plan fragment present, one call to the unified
+           /plans/add endpoint auto-bundles parents/siblings; the fragment
+           refresh then dedupes the legacy list. Legacy (tlx off) keeps the
+           per-task schedule loop below. */
+        if (document.getElementById('tlxHost')) {
+            try {
+                const res = await plFetch(@json(route('plans.add')), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ task_ids: ids, date: blDay(), mode: 'auto' }),
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const json = await res.json();
+                ids.forEach(id => { blTasks = blTasks.filter(t => t.id !== id); blSelected.delete(id); });
+                blBusy = false;
+                blRender();
+                closeBacklogModal();
+                if (window.TLX && window.TLX.refresh) window.TLX.refresh();
+                if (window.refreshCounters) refreshCounters();
+                if (window.refreshNextUp) window.refreshNextUp();
+                plShowToast(json.bundle ? @json(__('Bundle added')) : BL_I18N.moved.replace(':count', plNum(ids.length)));
+            } catch (e) {
+                console.error('[Planner] add failed', e);
+                blBusy = false;
+                blRender();
+                plShowToast(BL_I18N.scheduleFail);
+            }
+            return;
+        }
         const SCHEDULE_URL = id => `{{ route('planner.tasks.schedule', ['task' => '__ID__']) }}`.replace('__ID__', id);
         const viaVueAll = !!(window.PlannerDay && window.PlannerDay.mounted);
         let ok = 0;
@@ -6829,6 +6859,7 @@ body:has(.pl-task-menu.is-open)::before {
 @endpush
 @push('scripts')
 <script src="{{ asset('assets/js/tlx.js') }}" defer></script>
+<script src="{{ asset('assets/js/plans-add-sheet.js') }}" defer></script>
 @endpush
 @push('scripts')
 <script>
@@ -7696,6 +7727,7 @@ body:has(.pl-task-menu.is-open)::before {
                 });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const json = await res.json();
+                if (json.bundle) { location.reload(); return; }
                 const node = pwInsertTask(json.due_date, json.group || 'anytime', json.html);
                 pwRemoveTaskEverywhere(id, node);
                 plShowToast(PW_TXT.moved);

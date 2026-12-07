@@ -353,6 +353,27 @@ class PlanDayController extends Controller
      * P3: carry one item to another date inside the close batch (bundles
      * included, workouts excluded by the caller).
      */
+    /**
+     * G1: merge existing single sibling items of one day into one bundle.
+     * Items with execution/time records are excluded and reported.
+     */
+    public function mergeBundle(\Illuminate\Http\Request $request, string $date)
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'item_ids' => 'required|array|min:1|max:100',
+            'item_ids.*' => ['integer'],
+        ]);
+
+        $result = \App\Services\Plan\AddToPlanService::mergeSiblings(
+            $user,
+            Carbon::parse($date)->toDateString(),
+            $data['item_ids']
+        );
+
+        return response()->json(array_merge(['ok' => true], $result));
+    }
+
     private function closeCarry(PlanItem $item, string $date): void
     {
         $this->closeRehome($item, $date, \App\Models\PlanMove::TYPE_CARRY);
