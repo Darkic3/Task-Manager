@@ -3,8 +3,18 @@
     $state = $row['state'] ?? 'pending';
     $chips = $row['chips'] ?? [];
     $payload = $row['payload'] ?? [];
+    $meta = $row['meta'] ?? [];
     $taskId = $payload['task_id'] ?? null;
     $actions = $row['actions'] ?? [];
+    $formId = fn (string $name) => 'plt-'.$name.'-'.preg_replace('/[^a-z0-9]+/i', '-', (string) $row['key']);
+    $workoutHref = null;
+    if ($kind === 'workout') {
+        $sessionId = $payload['session_id'] ?? null;
+        $workoutDayId = $payload['workout_day_id'] ?? null;
+        $workoutHref = $sessionId
+            ? route('workouts.sessions.show', $sessionId)
+            : ($workoutDayId ? route('workouts.days.show', $workoutDayId) : null);
+    }
     $stateIcon = match (true) {
         $state === 'completed' => 'bi-check-lg',
         in_array($state, ['skipped', 'cancelled', 'violated'], true) => 'bi-x-lg',
@@ -43,7 +53,20 @@
             </div>
         @endif
     </div>
+    <div class="pl-today-actions">
+        @include('planner.today._actions', [
+            'row' => $row, 'kind' => $kind, 'actions' => $actions,
+            'payload' => $payload, 'meta' => $meta, 'zones' => $zones ?? [],
+            'date' => $date, 'formId' => $formId, 'workoutHref' => $workoutHref,
+        ])
+    </div>
     @if($openHref)
         <a class="pl-today-open" href="{{ $openHref }}" aria-label="{{ __('Open') }}"><i class="bi bi-arrow-up-right"></i></a>
     @endif
+    <div class="pl-today-forms">
+        @include('planner.today._forms', [
+            'row' => $row, 'actions' => $actions, 'payload' => $payload,
+            'meta' => $meta, 'date' => $date, 'formId' => $formId,
+        ])
+    </div>
 </div>

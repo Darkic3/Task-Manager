@@ -131,7 +131,7 @@ class DayTimelineService
             ->where('status', '!=', 'completed')
             ->where(fn ($w) => $w->whereNull('project_id')->orWhereIn('project_id', \App\Models\Project::activeIdsForUser($user->id)))
             ->with(['project:id,name', 'parent:id,title'])
-            ->get(['id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'due_time', 'estimated_hours', 'volume', 'planned_pages', 'weight', 'parent_id']);
+            ->get(['id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'due_time', 'estimated_hours', 'volume', 'planned_pages', 'weight', 'parent_id', 'failed_at', 'fail_note']);
 
         return compact('items', 'entries', 'logs', 'sessions', 'routines', 'zones', 'overrides', 'pending', 'dueTasks');
     }
@@ -412,6 +412,8 @@ class DayTimelineService
             'moves_count' => 0,
             'is_ghost' => false,
             'workout' => null,
+            'is_failed' => $task->failed_at !== null,
+            'fail_note' => $task->fail_note,
         ];
     }
 

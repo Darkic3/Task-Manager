@@ -80,6 +80,9 @@ class TodayRowFactory
         if ($origin === 'unplanned') {
             $chips[] = $this->chip(__('Unplanned'), 'unplanned');
         }
+        if (! empty($raw['is_failed'])) {
+            $chips[] = $this->chip(__('Failed'), 'danger');
+        }
         if (! empty($raw['is_ghost']) && $start && $end) {
             $chips[] = $this->chip(__('Slot').' '.$start.'–'.$end, 'warn', numeric: true);
         }
@@ -120,6 +123,8 @@ class TodayRowFactory
             'parent_title' => $raw['parent_title'] ?? null,
             'study_part' => $study,
             'workout' => $workout,
+            'is_failed' => (bool) ($raw['is_failed'] ?? false),
+            'fail_note' => $raw['fail_note'] ?? null,
         ];
 
         return new TodayRow(
@@ -282,7 +287,10 @@ class TodayRowFactory
         $actions = [];
 
         if ($kind === TodayRow::KIND_TASK) {
-            return ['toggle', 'timer', 'focus', 'study', 'postpone', 'clear_day', 'fail', 'open', 'rename', 'estimate', 'assign_zone'];
+            $actions = ['toggle', 'timer', 'focus', 'study', 'postpone', 'clear_day', 'open', 'rename', 'estimate', 'assign_zone'];
+            $actions[] = ! empty($raw['is_failed']) ? 'unfail' : 'fail';
+
+            return $actions;
         }
         if ($kind === TodayRow::KIND_ROUTINE) {
             return ['toggle', 'routine_log', 'routine_skip', 'routine_slip', 'open'];
@@ -301,7 +309,10 @@ class TodayRowFactory
         if (! empty($raw['single_entry'])) {
             $actions[] = 'block';
         }
-        if ($isWorkout) {
+        if ($isBundle) {
+            $actions[] = 'bundle_members';
+            $actions[] = 'bundle_finish';
+        } elseif ($isWorkout) {
             $actions[] = 'workout_start';
         } elseif ($open) {
             $actions[] = 'timer';
@@ -315,15 +326,6 @@ class TodayRowFactory
         }
         if (! empty($ids['task_id'])) {
             $actions[] = 'replace';
-        }
-        if ($isBundle) {
-            $actions[] = 'bundle_members';
-            if (! empty($raw['has_unrecorded'])) {
-                $actions[] = 'bundle_finish';
-            }
-        }
-        if ((int) ($raw['moves_count'] ?? 0) >= 3) {
-            $actions[] = 'shrink';
         }
 
         return $actions;

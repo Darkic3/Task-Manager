@@ -22,4 +22,37 @@
             <div class="pl-today-skel">{{ __('Loading today plan…') }}</div>
         </div>
     </div>
+
+    @php
+        $plTodayI18n = [
+            'generic' => __('Something went wrong. Please try again.'),
+            'whyNotDone' => __('Why not done?'),
+            'newTitle' => __('New title'),
+            'estimatedHours' => __('Estimated hours'),
+            'pagesRead' => __('Pages read?'),
+            'timerStarted' => __('Timer started'),
+            'timerError' => __('Could not start the timer'),
+            'studySaved' => __('Study session saved ✓'),
+        ];
+    @endphp
+    <script type="application/json" id="plTodayI18n">{!! json_encode($plTodayI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+
+    <div id="plTodayToast" class="pl-today-toast" hidden role="status">
+        <div class="pl-today-toast-in">
+            <span data-plt-toast-text></span>
+            <button type="button" data-plt-toast-edit hidden>{{ __('Edit') }}</button>
+            <button type="button" data-plt-toast-close aria-label="{{ __('Dismiss') }}">✕</button>
+        </div>
+    </div>
+
+    <div id="plTodayEntryEdit" class="pl-today-entry-edit" hidden>
+        <form data-plt-entry-edit data-url-template="{{ route('time.entries.duration', ['entry' => '__ID__']) }}">
+            <label>{{ __('Duration (minutes)') }}<input type="number" name="minutes" min="1" max="1440" inputmode="numeric"></label>
+            <label>{{ __('Quantity') }}<input type="number" name="quantity" step="0.1" min="0" inputmode="decimal"></label>
+            <div class="pl-today-entry-foot">
+                <button type="button" data-plt-entry-cancel>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Save') }}</button>
+            </div>
+        </form>
+    </div>
 </section>

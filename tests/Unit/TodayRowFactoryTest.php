@@ -54,7 +54,8 @@ class TodayRowFactoryTest extends TestCase
         $this->assertSame('zone:2', $row->group);
         $this->assertContains('timer', $row->actions);
         $this->assertContains('complete', $row->actions);
-        $this->assertContains('shrink', $row->actions);
+        $this->assertContains('carry', $row->actions);
+        $this->assertContains('set_time', $row->actions);
         $this->assertSame(5, $row->payload['task_id']);
         $this->assertSame(10, $row->payload['plan_item_id']);
         $this->assertContains('09:00–09:30', array_column($row->chips, 'text'));

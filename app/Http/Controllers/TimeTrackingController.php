@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PlanItem;
 use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Services\TimeEntryOutcomeService;
@@ -27,9 +28,19 @@ class TimeTrackingController extends Controller
         $data = $request->validate([
             'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
             'task_id' => 'nullable|integer|exists:tasks,id',
+            'plan_item_id' => ['nullable', 'integer', Rule::exists('plan_items', 'id')->where('user_id', Auth::id())],
             'description' => 'nullable|string|max:500',
             'category' => 'nullable|string|max:50',
         ]);
+
+        $planItem = null;
+        if (! empty($data['plan_item_id'])) {
+            $planItem = PlanItem::where('id', $data['plan_item_id'])->where('user_id', Auth::id())->first();
+            abort_if(! $planItem, 422, 'Invalid plan item.');
+            if (empty($data['task_id']) && $planItem->task_id) {
+                $data['task_id'] = $planItem->task_id;
+            }
+        }
 
         $task = null;
         if (! empty($data['task_id'])) {
@@ -49,6 +60,7 @@ class TimeTrackingController extends Controller
         $entry = Auth::user()->timeEntries()->create([
             'project_id' => $data['project_id'] ?? null,
             'task_id' => $task?->id,
+            'plan_item_id' => $planItem?->id,
             'description' => $data['description'] ?? null,
             'category' => $data['category'] ?? null,
             'status' => TimeEntry::STATUS_RUNNING,
