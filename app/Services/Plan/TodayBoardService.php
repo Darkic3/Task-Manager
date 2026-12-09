@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Services\Plan;
+
+use App\Models\User;
+use App\Services\RoutinePlannerService;
+use Carbon\Carbon;
+
+/**
+ * Read model of the merged «Today» board.
+ *
+ * One row per thing: the timeline already folds linked time entries and day
+ * logs into their plan item, and this service folds the full routine payload
+ * into the read-only routine rows of the timeline. Tasks with an active plan
+ * item are never emitted twice.
+ */
+class TodayBoardService
+{
+    public function __construct(
+        private readonly PlanDayViewService $view,
+        private readonly TodayRowFactory $factory,
+        private readonly RoutinePlannerService $routines,
+    ) {}
+
+    public function forDay(User $user, Carbon $day, bool $gaps = true): array
+    {
+        $timeline = $this->view->timeline($user, $day, $gaps);
+        $dayData = $this->view->dayData($user, $day);
+        $routinesData = $this->routines->getDayRoutinesData($user, $day);
+
+        $routineRows = [];
+        $all = [];
+        $sort = 0;
+
+        $zones = [];
+        foreach ($timeline['zones'] as $zone) {
+            $zoneId = isset($zone['zone']['id']) ? (int) $zone['zone']['id'] : null;
+            $rows = [];
+            foreach ($zone['rows'] as $raw) {
+                $row = $this->factory->fromTimeline($raw, $zoneId, $sort++, $day->toDateString(), true);
+                $rows[] = $row;
+                $all[] = $row;
+                if ($row->kind === TodayRow::KIND_ROUTINE && ! empty($row->payload['routine_id'])) {
+                    $routineRows[(int) $row->payload['routine_id']] = $row;
+                }
+            }
+            $zones[] = [
+                'id' => $zoneId,
+                'name' => $zone['zone']['name'] ?? '',
+                'kind' => $zone['zone']['kind'] ?? null,
+                'start_time' => $zone['zone']['start_time'] ?? null,
+                'end_time' => $zone['zone']['end_time'] ?? null,
+                'capacity_minutes' => (int) ($zone['zone']['capacity_minutes'] ?? 0),
+                'planned_minutes' => (int) ($zone['planned_minutes'] ?? 0),
+                'actual_minutes' => (int) ($zone['actual_minutes'] ?? 0),
+                'item_count' => count($rows),
+                'gaps' => $zone['gaps'] ?? [],
+                'rows' => $rows,
+            ];
+        }
+
+        $unzoned = [];
+        foreach ($timeline['unzoned'] as $raw) {
+            $row = $this->factory->fromTimeline($raw, null, $sort++, $day->toDateString(), false);
+            $unzoned[] = $row;
+            $all[] = $row;
+            if ($row->kind === TodayRow::KIND_ROUTINE && ! empty($row->payload['routine_id'])) {
+                $routineRows[(int) $row->payload['routine_id']] = $row;
+            }
+        }
+
+        $routineOnly = [];
+        foreach ($routinesData['today'] as $routine) {
+            $routineRow = $this->factory->fromRoutine($routine, $day, $sort++);
+            $id = (int) $routine->id;
+            if (isset($routineRows[$id])) {
+                $this->factory->mergeRoutine($routineRows[$id], $routineRow);
+            } else {
+                $routineOnly[] = $routineRow;
+                $all[] = $routineRow;
+            }
+        }
+
+        $counts = [
+            'items' => count($all),
+            'open' => count(array_filter($all, fn (TodayRow $row) => ! $row->isSettled())),
+            'done' => count(array_filter($all, fn (TodayRow $row) => $row->state === 'completed')),
+            'routines_done' => (int) ($routinesData['done'] ?? 0),
+            'routines_total' => (int) ($routinesData['total'] ?? 0),
+        ];
+
+        return [
+            'date' => $day->toDateString(),
+            'zones' => array_map(fn (array $zone) => array_merge($zone, [
+                'rows' => array_map(fn (TodayRow $row) => $row->toArray(), $zone['rows']),
+            ]), $zones),
+            'unzoned' => array_map(fn (TodayRow $row) => $row->toArray(), $unzoned),
+            'routines' => array_map(fn (TodayRow $row) => $row->toArray(), $routineOnly),
+            'summary' => $timeline['summary'] ?? [],
+            'pending_past_count' => (int) ($timeline['pending_past_count'] ?? 0),
+            'counts' => $counts,
+            'goal' => [
+                'card' => $dayData['goalCard'] ?? null,
+                'day_targets' => $dayData['goalDayTargets'] ?? [],
+                'day_projects' => $dayData['goalDayProjects'] ?? [],
+                'rest' => $dayData['goalRest'] ?? null,
+            ],
+            'periods' => $dayData['periodMeta'] ?? [],
+        ];
+    }
+}

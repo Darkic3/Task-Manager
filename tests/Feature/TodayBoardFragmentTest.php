@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DayLog;
+use App\Models\Project;
+use App\Models\Routine;
+use App\Models\Task;
+use App\Models\TimeEntry;
+use App\Models\User;
+use App\Services\Plan\TodayBoardService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class TodayBoardFragmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(): User
+    {
+        return User::factory()->create();
+    }
+
+    public function test_fragment_returns_one_row_per_thing_with_all_kinds(): void
+    {
+        $user = $this->user();
+        $day = today()->toDateString();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+
+        $scheduled = Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id,
+            'due_date' => $day, 'title' => 'Scheduled task',
+        ]);
+        $open = Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id,
+            'due_date' => $day, 'title' => 'Open task',
+        ]);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $scheduled), [])->assertOk();
+
+        TimeEntry::create([
+            'user_id' => $user->id,
+            'started_at' => today()->setTime(10, 0),
+            'ended_at' => today()->setTime(10, 25),
+            'duration_seconds' => 1500,
+            'status' => TimeEntry::STATUS_STOPPED,
+            'description' => 'Free work',
+        ]);
+        DayLog::create([
+            'user_id' => $user->id, 'date' => $day, 'kind' => DayLog::KIND_ACTIVITY,
+            'title' => 'Read a chapter', 'amount' => 12, 'amount_unit' => 'page',
+            'logged_at' => '11:00',
+        ]);
+        $routine = Routine::factory()->create(['user_id' => $user->id, 'title' => 'Morning walk']);
+        $timedRoutine = Routine::factory()->create([
+            'user_id' => $user->id, 'title' => 'Timed stretch',
+            'start_time' => '08:00:00', 'end_time' => '08:30:00',
+        ]);
+
+        $res = $this->actingAs($user)->getJson(route('planner.today.fragment', ['date' => $day]));
+        $res->assertOk()->assertJson(['ok' => true, 'date' => $day]);
+        $this->assertStringContainsString('no-store', (string) $res->headers->get('Cache-Control'));
+
+        $json = $res->json();
+        $rows = collect($json['zones'])->flatMap(fn ($zone) => $zone['rows'])
+            ->merge($json['unzoned'])
+            ->merge($json['routines']);
+
+        $this->assertTrue($rows->contains(
+            fn ($row) => $row['kind'] === 'plan' && (int) ($row['payload']['task_id'] ?? 0) === $scheduled->id
+        ), 'the scheduled task must be present as a plan row');
+        $this->assertFalse($rows->contains(
+            fn ($row) => $row['kind'] === 'task' && (int) ($row['payload']['task_id'] ?? 0) === $scheduled->id
+        ), 'a scheduled task must never be duplicated as a task row');
+        $this->assertTrue($rows->contains(
+            fn ($row) => $row['kind'] === 'task' && (int) ($row['payload']['task_id'] ?? 0) === $open->id
+        ));
+        $this->assertTrue($rows->contains(fn ($row) => $row['kind'] === 'time'));
+        $this->assertTrue($rows->contains(fn ($row) => $row['kind'] === 'daylog'));
+        $this->assertTrue($rows->contains(
+            fn ($row) => $row['kind'] === 'routine' && (int) ($row['payload']['routine_id'] ?? 0) === $routine->id
+        ));
+        $this->assertSame(1, $rows->filter(
+            fn ($row) => $row['kind'] === 'routine' && (int) ($row['payload']['routine_id'] ?? 0) === $timedRoutine->id
+        )->count(), 'a timed routine must appear once (timeline row merged with routine payload)');
+
+        $this->assertSame($rows->count(), $rows->pluck('key')->unique()->count(), 'row keys must be unique');
+        $this->assertGreaterThanOrEqual(1, $json['counts']['routines_total']);
+        $this->assertArrayHasKey('planned_minutes', $json['summary']);
+        $this->assertArrayHasKey('goal', $json);
+    }
+
+    public function test_fragment_rejects_guest_and_bad_date(): void
+    {
+        $this->getJson(route('planner.today.fragment', ['date' => today()->toDateString()]))->assertUnauthorized();
+
+        $user = $this->user();
+        $this->actingAs($user)->getJson(route('planner.today.fragment', ['date' => 'not-a-date']))->assertNotFound();
+    }
+
+    public function test_query_count_stays_flat_as_the_day_grows(): void
+    {
+        $user = $this->user();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+        $day = today()->toDateString();
+
+        $first = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $first), [])->assertOk();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(TodayBoardService::class)->forDay($user, today());
+        $base = count(DB::getQueryLog());
+
+        for ($i = 0; $i < 8; $i++) {
+            $task = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
+            $this->actingAs($user)->postJson(route('tasks.add-to-day', $task), [])->assertOk();
+        }
+
+        DB::flushQueryLog();
+        app(TodayBoardService::class)->forDay($user, today());
+        $grown = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertLessThanOrEqual($base + 3, $grown, 'the board must not add queries per item (N+1)');
+    }
+}

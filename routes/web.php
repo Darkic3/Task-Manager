@@ -36,6 +36,7 @@ use App\Http\Controllers\NoteLinkController;
 use App\Http\Controllers\NoteQuickCaptureController;
 
 use App\Http\Controllers\PlannerController;
+use App\Http\Controllers\PlannerTodayController;
 use App\Http\Controllers\PlanDayController;
 use App\Http\Controllers\PlanBundleController;
 use App\Http\Controllers\PlanExecutionController;
@@ -277,6 +278,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
 
     // My Day / Planner
     Route::get('/planner', [PlannerController::class, 'index'])->name('planner.index');
+    Route::get('/planner/today/fragment', [PlannerTodayController::class, 'fragment'])->name('planner.today.fragment');
     Route::post('/planner/tasks/{task}/toggle', [PlannerController::class, 'toggleTask'])->name('planner.tasks.toggle');
     Route::post('/planner/tasks/{task}/complete-study', [PlannerController::class, 'completeStudy'])->name('planner.tasks.complete-study');
     Route::post('/planner/routines/{routine}/toggle', [PlannerController::class, 'toggleRoutine'])->name('planner.routines.toggle');
