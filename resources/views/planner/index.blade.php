@@ -1221,6 +1221,14 @@
     .pl-daybar-label.is-full,.pl-daybar.done .pl-daybar-label{color:#16a34a;}
     .pl-daybar-label.has-penalty{color:#dc2626;}
 
+    /* Day view switch: امروز / تایم‌لاین / تسک‌ها */
+    .pl-view-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;background:#f4f1fd;border:1px solid #e7e1fb;border-radius:12px;margin:0 0 14px;}
+    .pl-view-switch a{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 14px;border-radius:9px;color:#7b749b;font-size:12px;font-weight:800;text-decoration:none;line-height:1;transition:all .16s ease;}
+    .pl-view-switch a:hover{color:#4c1d95;background:#faf8ff;}
+    .pl-view-switch a.active{background:#fff;color:#4338ca;box-shadow:0 1px 4px rgba(79,70,229,.18);}
+    .pl-view-switch a i{font-size:12px;}
+    @media (max-width:480px){.pl-view-switch{display:flex;}.pl-view-switch a{flex:1;justify-content:center;padding:6px 8px;}}
+
     /* Postpone-all button on the Overdue head */
     .pl-overdue-all{
         display:inline-flex;align-items:center;gap:6px;margin-inline-start:auto;
@@ -3030,6 +3038,25 @@ body:has(.pl-task-menu.is-open)::before {
             <span class="pl-daybar-label" id="plDayProgressLabel"></span>
         </div>
 
+        {{-- Phase 2 of the merge: three comparable views while the new board is validated. --}}
+        <nav class="pl-view-switch" aria-label="{{ __('Day view') }}">
+            <a href="{{ route('planner.index', ['view' => 'day', 'date' => $date->toDateString(), 'today_view' => 'today']) }}"
+               @if(($todayView ?? 'timeline') === 'today') aria-current="page" @endif
+               class="{{ ($todayView ?? 'timeline') === 'today' ? 'active' : '' }}">
+                <i class="bi bi-sun" aria-hidden="true"></i>{{ __('Today') }}
+            </a>
+            <a href="{{ route('planner.index', ['view' => 'day', 'date' => $date->toDateString(), 'today_view' => 'timeline']) }}"
+               @if(($todayView ?? 'timeline') === 'timeline') aria-current="page" @endif
+               class="{{ ($todayView ?? 'timeline') === 'timeline' ? 'active' : '' }}">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>{{ __('Timeline') }}
+            </a>
+            <a href="{{ route('planner.index', ['view' => 'day', 'date' => $date->toDateString(), 'today_view' => 'tasks']) }}"
+               @if(($todayView ?? 'timeline') === 'tasks') aria-current="page" @endif
+               class="{{ ($todayView ?? 'timeline') === 'tasks' ? 'active' : '' }}">
+                <i class="bi bi-check2-square" aria-hidden="true"></i>{{ __('Tasks') }}
+            </a>
+        </nav>
+
         {{-- H2: the legacy NextUp hero is gone while the Today-plan fragment is on. --}}
         @if(! empty($nextUp ?? null) && empty($tlxEnabled))
         <div class="pl-hero">
@@ -3037,7 +3064,11 @@ body:has(.pl-task-menu.is-open)::before {
         </div>
         @endif
 
-        @if($view === 'day' && ($tlxEnabled ?? true))
+        @if($view === 'day' && ($todayView ?? 'timeline') === 'today')
+            @include('planner.today._section', ['date' => $date])
+        @endif
+
+        @if($view === 'day' && ($tlxEnabled ?? true) && ($todayView ?? 'timeline') === 'timeline')
         {{-- P1: Today plan (timeline fragment, additive; task grouping untouched) --}}
         <section id="tlxHost" class="tlx-host"
                  data-routines-text="{{ __('Routines') }} {{ app_num($routineDone ?? 0) }}/{{ app_num($routineTotal ?? 0) }}"
@@ -3079,7 +3110,8 @@ body:has(.pl-task-menu.is-open)::before {
         @endif
 
         {{-- MAIN WORK: Today's Tasks (primary) + Routines (habits) side by side --}}
-        <div class="pl-duo pl-main-grid">
+        <div class="pl-duo pl-main-grid {{ ($todayView ?? 'timeline') === 'today' ? 'pl-duo-single' : '' }}">
+        @if(($todayView ?? 'timeline') !== 'today')
         {{-- Today's tasks first: the day's real workload --}}
         <div class="pl-section pl-section-primary" @if(!empty($legacyGrid)) data-legacy-visible="1" @endif>
             <div class="pl-section-head">
@@ -3115,6 +3147,7 @@ body:has(.pl-task-menu.is-open)::before {
                 @endif
             </div>
         </div>
+        @endif
 
         {{-- Inert source of the empty-day block for client-side re-inserts
              (Vue island + plSyncEmptyState). Outside #plPendingBody so mounting
@@ -6915,6 +6948,7 @@ body:has(.pl-task-menu.is-open)::before {
 @endpush
 @push('scripts')
 <script src="{{ asset('assets/js/tlx.js') }}" defer></script>
+<script src="{{ asset('assets/js/planner-today.js') }}?v={{ filemtime(public_path('assets/js/planner-today.js')) }}" defer></script>
 <script src="{{ asset('assets/js/plans-add-sheet.js') }}" defer></script>
 @endpush
 @push('scripts')

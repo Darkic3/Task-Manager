@@ -88,6 +88,12 @@ class TodayBoardFragmentTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $json['counts']['routines_total']);
         $this->assertArrayHasKey('planned_minutes', $json['summary']);
         $this->assertArrayHasKey('goal', $json);
+
+        $html = (string) $json['html'];
+        $this->assertStringContainsString('id="plTodayRoot"', $html);
+        $this->assertStringContainsString('pl-today-row', $html);
+        $this->assertStringContainsString($scheduled->title, $html);
+        $this->assertStringContainsString($routine->title, $html);
     }
 
     public function test_fragment_rejects_guest_and_bad_date(): void
@@ -96,6 +102,31 @@ class TodayBoardFragmentTest extends TestCase
 
         $user = $this->user();
         $this->actingAs($user)->getJson(route('planner.today.fragment', ['date' => 'not-a-date']))->assertNotFound();
+    }
+
+    public function test_planner_view_switch_renders_the_requested_section(): void
+    {
+        $user = $this->user();
+
+        $today = $this->actingAs($user)
+            ->get(route('planner.index', ['view' => 'day', 'today_view' => 'today']))
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('id="plTodayHost"', $today);
+        $this->assertStringNotContainsString('id="tlxHost"', $today);
+        $this->assertStringNotContainsString('id="plPendingBody"', $today);
+
+        $timeline = $this->actingAs($user)
+            ->get(route('planner.index', ['view' => 'day', 'today_view' => 'timeline']))
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('id="tlxHost"', $timeline);
+        $this->assertStringNotContainsString('id="plTodayHost"', $timeline);
+
+        $tasks = $this->actingAs($user)
+            ->get(route('planner.index', ['view' => 'day', 'today_view' => 'tasks']))
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('id="plPendingBody"', $tasks);
+        $this->assertStringNotContainsString('id="tlxHost"', $tasks);
+        $this->assertStringNotContainsString('id="plTodayHost"', $tasks);
     }
 
     public function test_query_count_stays_flat_as_the_day_grows(): void

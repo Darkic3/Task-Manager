@@ -2997,6 +2997,8 @@
     "Collapse": "جمع کردن",
     "Loading today plan…": "در حال بارگذاری برنامه امروز…",
     ":n scheduled tasks are in Today plan.": ":n تسک زمان‌بندی‌شده در برنامه امروز است.",
+    "Day view": "نمای روز",
+    "Could not load today plan.": "بارگذاری برنامه امروز ممکن نشد.",
     "Arrange week": "چیدن هفته",
     "Existing": "موجود",
     "Search projects": "جستجوی پروژه‌ها",

@@ -26,6 +26,7 @@ class PlannerTodayController extends Controller
         }
 
         $payload = $board->forDay($request->user(), $day, $request->boolean('gaps', true));
+        $payload['html'] = view('planner.today._body', $payload)->render();
 
         return response()->json(array_merge(['ok' => true], $payload))
             ->header('Cache-Control', 'no-store');

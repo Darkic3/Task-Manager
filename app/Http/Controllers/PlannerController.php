@@ -72,9 +72,13 @@ class PlannerController extends Controller
         // P2: one card per thing. The server keeps the legacy grid intact;
         // the client hides scheduled duplicates only after the fragment has
         // actually loaded (see tlx.js). tlx=0 disables the whole new block.
+        $todayView = (string) request()->query('today_view', 'timeline');
+        if (! in_array($todayView, ['today', 'timeline', 'tasks'], true)) {
+            $todayView = 'timeline';
+        }
         $tlxEnabled = (bool) request()->boolean('tlx', true);
-        $legacyGrid = ! $tlxEnabled || (bool) request()->boolean('legacy_grid', false);
-        $tlxDedupe = $tlxEnabled && ! $legacyGrid;
+        $legacyGrid = $todayView === 'tasks' || ! $tlxEnabled || (bool) request()->boolean('legacy_grid', false);
+        $tlxDedupe = $todayView === 'timeline' && $tlxEnabled && ! $legacyGrid;
         $scheduledTaskIds = \App\Models\PlanItem::forUser($user->id)
             ->whereDate('date', $selected->toDateString())
             ->whereNotNull('task_id')
@@ -181,6 +185,7 @@ class PlannerController extends Controller
             'tlxEnabled' => $tlxEnabled ?? true,
             'tlxDedupe' => $tlxDedupe ?? false,
             'legacyGrid' => $legacyGrid ?? false,
+            'todayView' => $todayView ?? 'timeline',
             'tlxHasWorkoutBlock' => $tlxHasWorkoutBlock ?? false,
             'routines' => $routinesData['today'],
             'bucketWeek' => $routinesData['week'],

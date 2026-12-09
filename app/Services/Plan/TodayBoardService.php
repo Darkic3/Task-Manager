@@ -81,6 +81,8 @@ class TodayBoardService
             }
         }
 
+        $nowNext = NowNextService::forDay($user, $day, $timeline);
+
         $counts = [
             'items' => count($all),
             'open' => count(array_filter($all, fn (TodayRow $row) => ! $row->isSettled())),
@@ -105,6 +107,7 @@ class TodayBoardService
                 'day_projects' => $dayData['goalDayProjects'] ?? [],
                 'rest' => $dayData['goalRest'] ?? null,
             ],
+            'now_next' => $nowNext,
             'periods' => $dayData['periodMeta'] ?? [],
         ];
     }
