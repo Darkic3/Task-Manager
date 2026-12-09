@@ -26,11 +26,16 @@
     $openHref = $kind === 'routine'
         ? '#plRoutinesBody'
         : ($taskId ? route('tasks.show', $taskId) : null);
+    $canDrag = in_array($kind, ['task', 'plan', 'bundle', 'workout', 'standalone'], true)
+        && (!empty($payload['task_id']) || !empty($payload['plan_item_id']));
 @endphp
 <div class="pl-today-row is-{{ $kind }} is-{{ $state }}"
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
-     data-actions="{{ implode(',', $actions) }}">
+     data-plt-task="{{ $payload['task_id'] ?? '' }}"
+     data-plt-item="{{ $payload['plan_item_id'] ?? '' }}"
+     data-actions="{{ implode(',', $actions) }}"
+     @if($canDrag) draggable="true" @endif>
     <span class="pl-today-rail" aria-hidden="true"></span>
     <span class="pl-today-state" aria-hidden="true"><i class="bi {{ $stateIcon }}"></i></span>
     <div class="pl-today-main">

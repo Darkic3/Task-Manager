@@ -22,6 +22,16 @@ class TodayBoardService
         private readonly RoutinePlannerService $routines,
     ) {}
 
+    /**
+     * Live Now/Next slice (polled by the board every 60s).
+     */
+    public function nowNext(User $user, Carbon $day): array
+    {
+        $timeline = $this->view->timeline($user, $day, true);
+
+        return NowNextService::forDay($user, $day, $timeline);
+    }
+
     public function forDay(User $user, Carbon $day, bool $gaps = true): array
     {
         $timeline = $this->view->timeline($user, $day, $gaps);

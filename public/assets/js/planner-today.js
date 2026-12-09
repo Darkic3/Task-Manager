@@ -13,6 +13,10 @@
   var body = document.getElementById('plTodayBody');
   var countEl = document.getElementById('plTodayCount');
   var url = host.getAttribute('data-url');
+  var nownextUrl = host.getAttribute('data-nownext-url');
+  var addUrl = host.getAttribute('data-add-url');
+  var reorderUrl = host.getAttribute('data-reorder-url');
+  var moveUrlTemplate = host.getAttribute('data-move-url-template');
   var date = host.getAttribute('data-date') || '';
   var toastEl = document.getElementById('plTodayToast');
   var entryEditEl = document.getElementById('plTodayEntryEdit');
@@ -103,9 +107,30 @@
     json = json || {};
     var entry = json.entry || null;
     var message = (entry && entry.summary) || json.message || null;
+    try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
     return refresh().then(function () {
       if (message) showToast(message, entry);
     });
+  }
+
+  function findRow(itemId, taskId) {
+    if (!body) return null;
+    var selector = itemId
+      ? '[data-plt-item="' + itemId + '"]'
+      : (taskId ? '[data-plt-task="' + taskId + '"]' : null);
+    return selector ? body.querySelector(selector) : null;
+  }
+
+  function revealRow(row) {
+    if (!row) return;
+    var group = row.closest('.pl-today-group');
+    if (group) {
+      var head = group.querySelector('[data-today-zone-toggle]');
+      if (head && head.getAttribute('aria-expanded') === 'false') setCollapsed(group, head, false, true);
+    }
+    try { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { row.scrollIntoView(); }
+    row.classList.add('is-flash');
+    setTimeout(function () { row.classList.remove('is-flash'); }, 1600);
   }
 
   /* ── Zone collapse state ─────────────────────────────────────── */
@@ -250,6 +275,29 @@
         }
         return;
       }
+      case 'timer-stop':
+        if (window.TM && window.TM.stop) {
+          window.TM.stop().then(function () { refresh(); }).catch(function () { showToast(i18n.generic); });
+        } else if (actionUrl) {
+          send(actionUrl, 'POST', {}).then(after);
+        }
+        return;
+      case 'goto-card':
+        revealRow(findRow(btn.getAttribute('data-plt-target-item'), btn.getAttribute('data-plt-target-task')));
+        return;
+      case 'now-edit': {
+        var targetRow = findRow(btn.getAttribute('data-plt-target-item'), btn.getAttribute('data-plt-target-task'));
+        if (!targetRow) return;
+        revealRow(targetRow);
+        var editToggle = targetRow.querySelector('[data-plt-form-toggle^="plt-actuals-"]');
+        if (editToggle) {
+          setTimeout(function () { editToggle.click(); }, 80);
+        } else {
+          var openLink = targetRow.querySelector('a.pl-today-open');
+          if (openLink) openLink.click();
+        }
+        return;
+      }
       case 'task-focus':
         if (window.openFocusWorkstation) {
           window.openFocusWorkstation(
@@ -356,6 +404,18 @@
       return;
     }
 
+    var addTab = e.target.closest('[data-plt-add-tab]');
+    if (addTab) {
+      var tabName = addTab.getAttribute('data-plt-add-tab') || 'task';
+      if (window.openPlansAddSheet) {
+        window.openPlansAddSheet({ date: date }, tabName);
+      } else {
+        var opener = host.querySelector('[data-plans-add]');
+        if (opener) opener.click();
+      }
+      return;
+    }
+
     var head = e.target.closest('[data-today-zone-toggle]');
     if (head && host.contains(head)) {
       var section = head.closest('.pl-today-group');
@@ -431,6 +491,140 @@
     var changedDate = e && e.detail ? e.detail.date : null;
     if (!changedDate || changedDate === date) refresh();
   });
+
+  /* ── Drag & drop: reorder inside a zone, move across zones, schedule tasks ── */
+  var dragRow = null;
+  var dragFromZone = '';
+
+  function clearDropMarks() {
+    if (!body) return;
+    body.querySelectorAll('.pl-today-group.is-drop').forEach(function (el) { el.classList.remove('is-drop'); });
+  }
+
+  if (body) {
+    body.addEventListener('dragstart', function (e) {
+      var row = e.target.closest ? e.target.closest('.pl-today-row[draggable="true"]') : null;
+      if (!row) return;
+      dragRow = row;
+      var group = row.closest('.pl-today-group');
+      dragFromZone = group ? (group.getAttribute('data-zone-id') || '') : '';
+      row.classList.add('is-dragging');
+      try {
+        e.dataTransfer.setData('text/plain', row.getAttribute('data-row-key') || '');
+        e.dataTransfer.effectAllowed = 'move';
+      } catch (_) {}
+    });
+
+    body.addEventListener('dragend', function () {
+      if (dragRow) dragRow.classList.remove('is-dragging');
+      dragRow = null;
+      dragFromZone = '';
+      clearDropMarks();
+    });
+
+    body.addEventListener('dragover', function (e) {
+      if (!dragRow) return;
+      var group = e.target.closest ? e.target.closest('.pl-today-group') : null;
+      if (!group) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (_) {}
+      clearDropMarks();
+      group.classList.add('is-drop');
+    });
+
+    body.addEventListener('dragleave', function (e) {
+      var group = e.target.closest ? e.target.closest('.pl-today-group') : null;
+      if (group && e.relatedTarget && !group.contains(e.relatedTarget)) group.classList.remove('is-drop');
+    });
+
+    body.addEventListener('drop', function (e) {
+      if (!dragRow) return;
+      var group = e.target.closest ? e.target.closest('.pl-today-group') : null;
+      if (!group) return;
+      e.preventDefault();
+      clearDropMarks();
+
+      var targetZoneRaw = group.getAttribute('data-zone-id') || '';
+      var targetZone = targetZoneRaw === '' ? null : Number(targetZoneRaw);
+      var fromZone = dragFromZone === '' ? null : Number(dragFromZone);
+      var row = dragRow;
+      var itemId = Number(row.getAttribute('data-plt-item') || 0);
+      var taskId = Number(row.getAttribute('data-plt-task') || 0);
+      dragRow = null;
+
+      var container = group.querySelector('.pl-today-group-body');
+      if (container) {
+        var after = null;
+        var siblings = Array.prototype.slice.call(container.querySelectorAll('.pl-today-row[draggable="true"]:not(.is-dragging)'));
+        siblings.forEach(function (sib) {
+          if (after) return;
+          var rect = sib.getBoundingClientRect();
+          if (e.clientY < rect.top + rect.height / 2) after = sib;
+        });
+        if (after) container.insertBefore(row, after); else container.appendChild(row);
+      }
+
+      if (itemId && moveUrlTemplate) {
+        if (targetZone === fromZone) {
+          var items = [];
+          if (container) {
+            container.querySelectorAll('.pl-today-row[data-plt-item]').forEach(function (r, i) {
+              var id = Number(r.getAttribute('data-plt-item') || 0);
+              if (id) items.push({ id: id, sort_order: i });
+            });
+          }
+          if (items.length && reorderUrl) {
+            send(reorderUrl, 'POST', { items: items }).then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+          }
+        } else {
+          send(moveUrlTemplate.replace('__ID__', String(itemId)), 'POST', { date: date, to_zone_id: targetZone })
+            .then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+        }
+      } else if (taskId && addUrl) {
+        send(addUrl, 'POST', { task_ids: [taskId], date: date, day_zone_id: targetZone })
+          .then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+      } else {
+        refresh();
+      }
+    });
+  }
+
+  /* ── Live now/next + timer tick ─────────────────────────────── */
+  function refreshNowNext() {
+    if (!nownextUrl || document.hidden) return;
+    fetch(nownextUrl, {
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin',
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (!json || !json.ok || !json.html) return;
+        var current = document.getElementById('plTodayNowNext');
+        if (!current) return;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = json.html;
+        var fresh = tmp.querySelector('#plTodayNowNext');
+        if (fresh) current.replaceWith(fresh);
+      })
+      .catch(function () {});
+  }
+  setInterval(refreshNowNext, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNowNext(); });
+
+  function formatElapsed(total) {
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+  setInterval(function () {
+    document.querySelectorAll('#plTodayBody [data-plt-elapsed]').forEach(function (el) {
+      var base = parseInt(el.getAttribute('data-plt-elapsed'), 10) || 0;
+      if (!el._t0) el._t0 = Date.now();
+      el.textContent = formatElapsed(base + Math.floor((Date.now() - el._t0) / 1000));
+    });
+  }, 1000);
 
   window.PlannerToday = {
     refresh: refresh,

@@ -102,4 +102,55 @@ class TodayActionsTest extends TestCase
         $this->assertStringContainsString('data-plt-form-toggle', $html);
         $this->assertStringContainsString('data-plans-add', $html);
     }
+
+    public function test_nownext_endpoint_returns_the_live_strip(): void
+    {
+        $user = $this->user();
+
+        $res = $this->actingAs($user)->getJson(route('planner.today.nownext', ['date' => today()->toDateString()]));
+
+        $res->assertOk()->assertJson(['ok' => true, 'date' => today()->toDateString()]);
+        $this->assertStringContainsString('id="plTodayNowNext"', (string) $res->json('html'));
+    }
+
+    public function test_empty_board_offers_the_add_shortcuts(): void
+    {
+        $user = $this->user();
+
+        $html = (string) $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => today()->toDateString()]))
+            ->assertOk()->json('html');
+
+        $this->assertStringContainsString('data-plt-add-tab="plan"', $html);
+        $this->assertStringContainsString('data-plt-add-tab="log"', $html);
+    }
+
+    public function test_today_view_hosts_the_shared_add_sheet_and_bundle_picker(): void
+    {
+        $user = $this->user();
+
+        $html = $this->actingAs($user)
+            ->get(route('planner.index', ['view' => 'day', 'today_view' => 'today']))
+            ->assertOk()->getContent();
+
+        $this->assertStringContainsString('id="plTodayHost"', $html);
+        $this->assertStringContainsString('id="plansAddSheet"', $html);
+        $this->assertStringContainsString('id="bundlePickerBackdrop"', $html);
+    }
+
+    public function test_scheduled_rows_are_draggable(): void
+    {
+        $user = $this->user();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+        $task = Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id, 'due_date' => today()->toDateString(),
+        ]);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $task), [])->assertOk();
+
+        $html = (string) $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => today()->toDateString()]))
+            ->assertOk()->json('html');
+
+        $this->assertMatchesRegularExpression('/data-plt-item="\d+"[^>]*draggable="true"/', $html);
+    }
 }

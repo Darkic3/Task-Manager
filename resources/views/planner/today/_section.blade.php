@@ -1,6 +1,10 @@
 @include('planner.today._styles')
 <section id="plTodayHost" class="pl-today-host"
          data-url="{{ route('planner.today.fragment', ['date' => $date->toDateString()]) }}"
+         data-nownext-url="{{ route('planner.today.nownext', ['date' => $date->toDateString()]) }}"
+         data-add-url="{{ route('plans.add') }}"
+         data-reorder-url="{{ route('plans.items.reorder') }}"
+         data-move-url-template="{{ route('plans.items.move', ['item' => '__ID__']) }}"
          data-date="{{ $date->toDateString() }}"
          data-i-loading="{{ __('Loading today plan…') }}"
          data-i-error="{{ __('Could not load today plan.') }}"
@@ -55,4 +59,7 @@
             </div>
         </form>
     </div>
+
+    @include('plans._add-sheet', ['addSheetDay' => $date])
+    @include('plans.bundles._picker-modal')
 </section>

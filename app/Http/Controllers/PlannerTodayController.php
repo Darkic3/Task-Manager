@@ -31,4 +31,21 @@ class PlannerTodayController extends Controller
         return response()->json(array_merge(['ok' => true], $payload))
             ->header('Cache-Control', 'no-store');
     }
+
+    public function nownext(Request $request, TodayBoardService $board)
+    {
+        $raw = $request->query('date', today()->toDateString());
+
+        try {
+            $day = Carbon::parse($raw)->startOfDay();
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+
+        $nowNext = $board->nowNext($request->user(), $day);
+        $html = view('planner.today._nownext', ['nowNext' => $nowNext, 'date' => $day->toDateString()])->render();
+
+        return response()->json(['ok' => true, 'date' => $day->toDateString(), 'html' => $html])
+            ->header('Cache-Control', 'no-store');
+    }
 }

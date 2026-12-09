@@ -21,34 +21,38 @@
 
     @include('planner.today._goal', ['goalData' => $goalData])
 
-    @foreach($zones ?? [] as $zone)
-        @include('planner.today._zone', [
-            'zone' => $zone,
-            'variant' => 'zone',
-            'label' => __($zone['name'] ?? ''),
-            'groupKey' => 'zone:'.($zone['id'] ?? ''),
-        ])
-    @endforeach
+    @php
+        $hasRows = !empty($unzoned) || !empty($routines)
+            || collect($zones ?? [])->sum(fn ($zone) => (int) ($zone['item_count'] ?? 0)) > 0;
+    @endphp
+    @if($hasRows)
+        @foreach($zones ?? [] as $zone)
+            @include('planner.today._zone', [
+                'zone' => $zone,
+                'variant' => 'zone',
+                'label' => __($zone['name'] ?? ''),
+                'groupKey' => 'zone:'.($zone['id'] ?? ''),
+            ])
+        @endforeach
 
-    @if(!empty($unzoned))
-        @include('planner.today._zone', [
-            'zone' => ['id' => null, 'rows' => $unzoned, 'gaps' => []],
-            'variant' => 'unzoned',
-            'label' => __('No time slot'),
-            'groupKey' => 'unzoned',
-        ])
-    @endif
+        @if(!empty($unzoned))
+            @include('planner.today._zone', [
+                'zone' => ['id' => null, 'rows' => $unzoned, 'gaps' => []],
+                'variant' => 'unzoned',
+                'label' => __('No time slot'),
+                'groupKey' => 'unzoned',
+            ])
+        @endif
 
-    @if(!empty($routines))
-        @include('planner.today._zone', [
-            'zone' => ['id' => null, 'rows' => $routines, 'gaps' => []],
-            'variant' => 'routines',
-            'label' => __('Routines'),
-            'groupKey' => 'routines',
-        ])
-    @endif
-
-    @if(empty($zones) && empty($unzoned) && empty($routines))
+        @if(!empty($routines))
+            @include('planner.today._zone', [
+                'zone' => ['id' => null, 'rows' => $routines, 'gaps' => []],
+                'variant' => 'routines',
+                'label' => __('Routines'),
+                'groupKey' => 'routines',
+            ])
+        @endif
+    @else
         @include('planner.today._empty')
     @endif
 </div>

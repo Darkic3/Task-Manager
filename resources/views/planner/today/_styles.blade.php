@@ -13,11 +13,18 @@
 #plTodayHost .pl-today{display:flex;flex-direction:column;gap:2px;}
 
 /* now / next strip */
-#plTodayHost .pl-today-nownext{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:linear-gradient(135deg,#f5f3ff,#eef2ff);border:1px solid #ede9fe;font-size:11.5px;font-weight:700;color:#4c1d95;margin-bottom:9px;}
+#plTodayHost .pl-today-nownext{display:flex;flex-direction:column;gap:4px;padding:7px 10px;border-radius:10px;background:linear-gradient(135deg,#f5f3ff,#eef2ff);border:1px solid #ede9fe;font-size:11.5px;font-weight:700;color:#4c1d95;margin-bottom:9px;}
+#plTodayHost .pl-today-nn-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;width:100%;}
+#plTodayHost .pl-today-nn-row.is-next{border-top:1px dashed #ede9fe;padding-top:5px;margin-top:3px;}
 #plTodayHost .pl-today-nn-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px #dcfce7;flex:none;}
 #plTodayHost .pl-today-nn-label{color:#8b84a8;font-weight:800;}
 #plTodayHost .pl-today-nn-title{color:#312e81;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch;}
 #plTodayHost .pl-today-nn-time{color:#6d28d9;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-nn-zone{color:#7c3aed;background:#fff;border:1px solid #ede9fe;border-radius:999px;padding:1px 7px;font-size:9.8px;font-weight:800;}
+#plTodayHost .pl-today-nn-actions{display:flex;align-items:center;gap:2px;margin-inline-start:auto;}
+#plTodayHost .pl-today-nn-empty{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;}
+#plTodayHost .pl-today-nn-empty button{min-height:26px;border-radius:8px;border:1px solid #ddd6fe;background:#fff;color:#6d28d9;font:inherit;font-size:10.5px;font-weight:800;padding:2px 9px;cursor:pointer;}
+#plTodayHost .pl-today-nn-empty button:hover{background:#f5f3ff;}
 
 /* summary */
 #plTodayHost .pl-today-summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:10.8px;font-weight:700;color:#8b84a8;margin-bottom:9px;}
@@ -163,6 +170,44 @@
 #plTodayHost .pl-today-entry-foot{display:flex;gap:6px;}
 #plTodayHost .pl-today-entry-foot button{min-height:30px;border-radius:8px;padding:4px 12px;font:inherit;font-size:11px;font-weight:800;cursor:pointer;border:1px solid #e7e1fb;background:#fff;color:#6b6390;}
 #plTodayHost .pl-today-entry-foot button[type="submit"]{background:#6d28d9;border-color:#6d28d9;color:#fff;}
+
+/* drag & drop, empty shortcuts, flash */
+#plTodayHost .pl-today-row[draggable="true"]{cursor:grab;}
+#plTodayHost .pl-today-row[draggable="true"]:active{cursor:grabbing;}
+#plTodayHost .pl-today-row.is-dragging{opacity:.45;}
+#plTodayHost .pl-today-group.is-drop{background:#faf8ff;border-radius:12px;box-shadow:inset 0 0 0 1px #ddd6fe;}
+#plTodayHost .pl-today-row.is-flash{animation:pltFlash 1.6s ease;}
+@keyframes pltFlash{0%,100%{background:transparent;}20%{background:#ede9fe;}}
+#plTodayHost .pl-today-empty-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;}
+#plTodayHost .pl-today-empty-acts button{min-height:30px;border-radius:9px;border:1px solid #ddd6fe;background:#fff;color:#6d28d9;font:inherit;font-size:11px;font-weight:800;padding:3px 11px;cursor:pointer;}
+#plTodayHost .pl-today-empty-acts button:hover{background:#f5f3ff;}
+
+/* shared bundle picker (included by the Today section) */
+#plTodayHost .pw-modal-backdrop{position:fixed;inset:0;z-index:1250;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;}
+#plTodayHost .pw-modal-backdrop[hidden]{display:none;}
+#plTodayHost .pw-modal{background:#fff;border-radius:16px;max-height:90vh;overflow:auto;width:100%;box-shadow:0 20px 60px -20px rgba(15,23,42,.5);}
+#plTodayHost .pw-modal-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #eef0f6;font-weight:800;color:#1e293b;}
+#plTodayHost .pw-modal-head button{margin-inline-start:auto;border:0;background:none;font-size:14px;cursor:pointer;color:#64748b;}
+#plTodayHost .pw-modal-body{padding:14px;display:grid;gap:10px;}
+#plTodayHost .pw-field{display:grid;gap:4px;}
+#plTodayHost .cu-label{font-size:10.5px;font-weight:800;color:#64748b;}
+#plTodayHost .cu-input{min-height:36px;border:1.5px solid #e2e8f0;border-radius:9px;padding:6px 9px;font:inherit;font-size:12px;font-weight:600;color:#1e293b;background:#fff;width:100%;}
+#plTodayHost .cu-hint{font-size:10.8px;color:#94a3b8;font-weight:700;margin:0;}
+#plTodayHost .pw-row{display:flex;gap:8px;flex-wrap:wrap;}
+#plTodayHost .pw-row .pw-field{flex:1;min-width:120px;}
+#plTodayHost .pw-search-results{display:flex;flex-direction:column;gap:3px;max-height:220px;overflow:auto;}
+#plTodayHost .pw-search-item{display:flex;align-items:center;gap:8px;min-height:36px;border:1px solid #eef0f6;border-radius:8px;background:#fff;padding:5px 9px;font:inherit;font-size:11.5px;font-weight:700;color:#334155;cursor:pointer;text-align:start;}
+#plTodayHost .pw-search-item.is-checked{border-color:#a7f3d0;background:#ecfdf5;}
+#plTodayHost .pw-search-item .p{margin-inline-start:auto;font-size:10px;color:#94a3b8;}
+#plTodayHost .pw-sec{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#475569;}
+#plTodayHost .pw-sec .n{color:#0d9488;}
+#plTodayHost .pw-chip{display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;background:#f1f5f9;color:#475569;}
+#plTodayHost .pw-chip.project{background:#ecfdf5;color:#047857;}
+#plTodayHost .pw-add-btn{min-height:44px;border:1.5px solid #e2e8f0;border-radius:9px;background:#fff;font:inherit;font-weight:800;font-size:12px;color:#475569;cursor:pointer;}
+#plTodayHost .pw-form-error{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;}
+#plTodayHost .pw-form-error[hidden]{display:none;}
+#plTodayHost .pw-form-error button{margin-inline-start:auto;border:1px solid #fecaca;background:#fff;border-radius:7px;min-height:26px;padding:0 8px;font:inherit;font-size:10px;font-weight:800;color:#b91c1c;cursor:pointer;}
+#plTodayHost .pw-skel{padding:18px;text-align:center;color:#94a3b8;font-size:11.5px;font-weight:700;}
 
 @media (max-width:640px){
   #plTodayHost .pl-today-body{padding:10px 10px 12px;}
