@@ -8,6 +8,7 @@ use App\Models\Routine;
 use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Models\User;
+use App\Models\WeeklyPlan;
 use App\Services\Plan\TodayBoardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,34 @@ class TodayBoardFragmentTest extends TestCase
         $this->assertStringNotContainsString('id="plTodayHost"', $tasks);
     }
 
+    public function test_bundle_members_are_not_listed_twice(): void
+    {
+        $user = $this->user();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+        $day = today()->toDateString();
+        $a = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
+        $b = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
+
+        $this->actingAs($user)->postJson(route('plans.bundles.store'), [
+            'week_start' => WeeklyPlan::weekStartFor(today())->toDateString(),
+            'date' => $day,
+            'members' => [['task_id' => $a->id], ['task_id' => $b->id]],
+        ])->assertCreated();
+
+        $json = $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => $day]))
+            ->assertOk()->json();
+        $rows = collect($json['zones'])->flatMap(fn ($zone) => $zone['rows'])
+            ->merge($json['unzoned'])->merge($json['routines']);
+
+        $this->assertCount(1, $rows->where('kind', 'bundle'));
+        foreach ([$a, $b] as $member) {
+            $this->assertFalse($rows->contains(
+                fn ($row) => $row['kind'] === 'task' && (int) ($row['payload']['task_id'] ?? 0) === $member->id
+            ), 'bundle members must not appear as standalone task rows');
+        }
+    }
+
     public function test_query_count_stays_flat_as_the_day_grows(): void
     {
         $user = $this->user();
@@ -137,6 +166,7 @@ class TodayBoardFragmentTest extends TestCase
 
         $first = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
         $this->actingAs($user)->postJson(route('tasks.add-to-day', $first), [])->assertOk();
+        Routine::factory()->create(['user_id' => $user->id]);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -147,6 +177,20 @@ class TodayBoardFragmentTest extends TestCase
             $task = Task::factory()->create(['user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day]);
             $this->actingAs($user)->postJson(route('tasks.add-to-day', $task), [])->assertOk();
         }
+        for ($i = 0; $i < 3; $i++) {
+            TimeEntry::create([
+                'user_id' => $user->id,
+                'started_at' => today()->setTime(9 + $i, 0),
+                'ended_at' => today()->setTime(9 + $i, 20),
+                'duration_seconds' => 1200,
+                'status' => TimeEntry::STATUS_STOPPED,
+            ]);
+            DayLog::create([
+                'user_id' => $user->id, 'date' => $day, 'kind' => DayLog::KIND_ACTIVITY,
+                'title' => 'Extra log '.$i, 'logged_at' => '10:00',
+            ]);
+        }
+        Routine::factory()->create(['user_id' => $user->id]);
 
         DB::flushQueryLog();
         app(TodayBoardService::class)->forDay($user, today());

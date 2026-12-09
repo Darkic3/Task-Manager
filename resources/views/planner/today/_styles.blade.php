@@ -68,6 +68,7 @@
 #plTodayHost .pl-today-group-body{padding:0 2px 2px;}
 #plTodayHost .pl-today-group-body[hidden]{display:none;}
 #plTodayHost .pl-today-group-empty{padding:6px 8px;color:#b8b1d1;font-size:10.8px;font-weight:700;}
+#plTodayHost .pl-today-overlap{display:flex;align-items:center;gap:5px;margin:2px 6px 4px;padding:3px 8px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:10px;font-weight:800;}
 
 /* rows */
 #plTodayHost .pl-today-row{display:flex;align-items:flex-start;gap:8px;padding:7px 6px;border-radius:9px;min-height:36px;}
@@ -258,6 +259,14 @@
 #plTodayHost .pl-today-closebar[hidden]{display:none;}
 #plTodayHost .pl-today-closebar button{min-height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:none;color:#fff;font:inherit;font-size:10.8px;font-weight:800;padding:0 10px;cursor:pointer;}
 #plTodayHost .pl-today-closebar button:first-of-type{background:#fff;color:#4c1d95;border-color:#fff;}
+
+/* accessibility */
+#plTodayHost button:focus-visible,#plTodayHost a:focus-visible,#plTodayHost select:focus-visible,#plTodayHost input:focus-visible,#plTodayHost textarea:focus-visible,#plTodayHost summary:focus-visible{outline:2px solid #7c3aed;outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){#plTodayHost *{animation:none!important;transition:none!important;}}
+@media (pointer: coarse){
+  #plTodayHost .pl-today-act{width:32px;height:34px;font-size:12.5px;}
+  #plTodayHost .pl-today-actions{gap:4px;}
+}
 
 @media (max-width:640px){
   #plTodayHost .pl-today-body{padding:10px 10px 12px;}

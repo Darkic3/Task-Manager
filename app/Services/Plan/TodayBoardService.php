@@ -123,6 +123,27 @@ class TodayBoardService
             }
         }
 
+        /* A bundle already contains its member tasks: never list them twice. */
+        $bundleMemberIds = collect($all)
+            ->filter(fn (TodayRow $row) => $row->kind === TodayRow::KIND_BUNDLE)
+            ->flatMap(fn (TodayRow $row) => collect($row->meta['members'] ?? [])->pluck('task_id'))
+            ->filter()
+            ->map(fn ($v) => (int) $v)
+            ->flip()
+            ->all();
+        if ($bundleMemberIds !== []) {
+            $keep = fn (TodayRow $row) => ! ($row->kind === TodayRow::KIND_TASK
+                && isset($bundleMemberIds[(int) ($row->payload['task_id'] ?? 0)]));
+            $all = array_values(array_filter($all, $keep));
+            foreach ($zones as &$zone) {
+                $zone['rows'] = array_values(array_filter($zone['rows'], $keep));
+                $zone['item_count'] = count($zone['rows']);
+            }
+            unset($zone);
+            $unzoned = array_values(array_filter($unzoned, $keep));
+            $routineOnly = array_values(array_filter($routineOnly, $keep));
+        }
+
         $nowNext = NowNextService::forDay($user, $day, $timeline);
 
         $counts = [

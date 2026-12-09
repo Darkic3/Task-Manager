@@ -8,6 +8,16 @@
     $isEmpty = $count === 0;
     $zoneId = $zone['id'] ?? null;
     $bodyId = 'plTodayGroupBody-'.str_replace([':', '.'], '-', (string) $groupKey);
+    $clocked = collect($rows)->filter(fn ($row) => !empty($row['start']) && !empty($row['end']))->values();
+    $overlap = false;
+    for ($i = 0; $i < $clocked->count() && ! $overlap; $i++) {
+        for ($j = $i + 1; $j < $clocked->count(); $j++) {
+            if ($clocked[$i]['start'] < $clocked[$j]['end'] && $clocked[$j]['start'] < $clocked[$i]['end']) {
+                $overlap = true;
+                break;
+            }
+        }
+    }
 @endphp
 <section class="pl-today-group is-{{ $variant }} {{ $isEmpty ? 'is-empty' : '' }}"
          data-group-key="{{ $groupKey }}"
@@ -43,6 +53,9 @@
         <div class="pl-today-group-bar" role="progressbar" aria-valuenow="{{ $pct }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $pct }}%"></i></div>
     @endif
     <div id="{{ $bodyId }}" class="pl-today-group-body" @if($isEmpty) hidden @endif>
+        @if($overlap)
+            <div class="pl-today-overlap" role="note">⚠ {{ __('Two timed activities overlap — consider moving one.') }}</div>
+        @endif
         @foreach($rows as $row)
             @include('planner.today._row', ['row' => $row])
         @endforeach

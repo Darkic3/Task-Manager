@@ -72,13 +72,19 @@ class DayTimelineViewTest extends TestCase
     {
         $user = $this->user();
         app(DayZoneService::class)->ensureDefaults($user);
+        $date = '2020-01-04';
+        $plan = $this->plan($user, $date);
+        PlanItem::create([
+            'weekly_plan_id' => $plan->id, 'user_id' => $user->id, 'title' => 'Morning focus',
+            'date' => $date, 'start_time' => '10:00', 'end_time' => '11:00', 'expected_minutes' => 60,
+        ]);
 
-        // Gaps render by default (past date → full-span gaps).
-        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => '2020-01-04']))->json('html');
-        $this->assertStringContainsString('free', $html);
+        // Gaps render by default (past date → clocked item leaves open gaps).
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $date]))->json('html');
+        $this->assertStringContainsString('data-toggle-form="gap-', $html);
 
-        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => '2020-01-04', 'gaps' => 0]))->json('html');
-        $this->assertStringNotContainsString('free (', $html);
+        $html = (string) $this->actingAs($user)->getJson(route('plans.day.fragment', ['date' => $date, 'gaps' => 0]))->json('html');
+        $this->assertStringNotContainsString('data-toggle-form="gap-', $html);
     }
 
     // ── Single-item cancel endpoint ──

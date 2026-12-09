@@ -178,8 +178,8 @@ class TaskSchedulingS1Test extends TestCase
         $user = User::factory()->create();
         $a = $this->task($user, ['due_date' => null]);
         $b = $this->task($user, ['due_date' => null]);
-        $week = WeeklyPlan::weekStartFor(today())->toDateString();
         $future = today()->addDays(3)->toDateString();
+        $week = WeeklyPlan::weekStartFor($future)->toDateString();
 
         $this->actingAs($user)->postJson(route('plans.bundles.store'), [
             'week_start' => $week, 'date' => $future,
