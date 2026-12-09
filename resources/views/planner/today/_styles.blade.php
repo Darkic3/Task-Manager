@@ -209,11 +209,62 @@
 #plTodayHost .pw-form-error button{margin-inline-start:auto;border:1px solid #fecaca;background:#fff;border-radius:7px;min-height:26px;padding:0 8px;font:inherit;font-size:10px;font-weight:800;color:#b91c1c;cursor:pointer;}
 #plTodayHost .pw-skel{padding:18px;text-align:center;color:#94a3b8;font-size:11.5px;font-weight:700;}
 
+/* decision queue strip */
+#plTodayHost .pl-today-queue{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;border-radius:10px;background:linear-gradient(135deg,#fff7ed,#fef2f2);border:1px solid #fed7aa;color:#9a3412;font-size:11px;font-weight:700;margin-bottom:9px;}
+#plTodayHost .pl-today-queue>i{color:#ea580c;}
+#plTodayHost .pl-today-queue-title{font-weight:800;}
+#plTodayHost .pl-today-queue-chip{background:#fff;border:1px solid #fed7aa;border-radius:999px;padding:1px 8px;font-size:9.8px;font-weight:800;}
+#plTodayHost .pl-today-queue button{margin-inline-start:auto;min-height:26px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#c2410c;font:inherit;font-size:10.5px;font-weight:800;padding:2px 10px;cursor:pointer;}
+#plTodayHost .pl-today-queue button:hover{background:#ffedd5;}
+
+/* day review */
+#plTodayHost .pl-today-review{position:fixed;inset:0;z-index:1260;}
+#plTodayHost .pl-today-review[hidden]{display:none;}
+#plTodayHost .pl-today-review-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;}
+#plTodayHost .pl-today-review-sheet{width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 24px 70px -24px rgba(15,23,42,.55);overflow:hidden;}
+#plTodayHost .pl-today-review-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #f1eef9;background:linear-gradient(135deg,#f5f3ff,#eef2ff);}
+#plTodayHost .pl-today-review-head h2{margin:0;font-size:14px;font-weight:800;color:#312e81;}
+#plTodayHost .pl-today-review-head>i{color:#6d28d9;}
+#plTodayHost .pl-today-review-date{margin-inline-start:auto;font-size:10.5px;font-weight:800;color:#8b84a8;background:#fff;border:1px solid #ede9fe;border-radius:999px;padding:2px 9px;}
+#plTodayHost .pl-today-review-close{border:0;background:none;color:#8b84a8;font-size:13px;cursor:pointer;}
+#plTodayHost .pl-today-review form{display:flex;flex-direction:column;min-height:0;flex:1;}
+#plTodayHost .pl-today-review-scroll{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px;}
+#plTodayHost .pl-today-review-sec{border:1px solid #f1eef9;border-radius:12px;padding:9px 10px;background:#fcfbff;}
+#plTodayHost .pl-today-review-sec h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:11.5px;font-weight:800;color:#4c1d95;}
+#plTodayHost .pl-today-review-sec h3 .n{margin-inline-start:auto;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 8px;font-size:9.8px;}
+#plTodayHost .pl-today-review-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 2px;border-top:1px dashed #f1eef9;}
+#plTodayHost .pl-today-review-row:first-of-type{border-top:0;}
+#plTodayHost .pl-today-review-main{flex:1;min-width:150px;}
+#plTodayHost .pl-today-review-title{margin:0;font-size:12px;font-weight:800;color:#2b2450;}
+#plTodayHost .pl-today-review-sub{font-size:10px;font-weight:700;color:#a29bbb;}
+#plTodayHost .pl-today-review-action,#plTodayHost .pl-today-review-date{min-height:30px;border:1px solid #e7e1fb;border-radius:8px;padding:3px 7px;font:inherit;font-size:10.8px;font-weight:700;color:#4b4470;background:#fff;}
+#plTodayHost .pl-today-review-date{max-width:150px;}
+#plTodayHost .pl-today-review-grid{display:flex;gap:8px;flex-wrap:wrap;}
+#plTodayHost .pl-today-review-block{display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:10px;font-weight:800;color:#8b84a8;}
+#plTodayHost .pl-today-review-block textarea,#plTodayHost .pl-today-review-grid input{min-height:32px;border:1px solid #e7e1fb;border-radius:8px;padding:5px 8px;font:inherit;font-size:11.5px;font-weight:600;color:#312e81;background:#fff;}
+#plTodayHost .pl-today-review-block textarea{width:100%;resize:vertical;}
+#plTodayHost .pl-today-review-gap{display:flex;align-items:center;gap:8px;font-size:10.8px;font-weight:700;color:#7b749b;padding:3px 0;}
+#plTodayHost .pl-today-review-gap button{margin-inline-start:auto;min-height:26px;border-radius:7px;border:1px solid #ddd6fe;background:#fff;color:#6d28d9;font:inherit;font-size:10px;font-weight:800;padding:2px 8px;cursor:pointer;}
+#plTodayHost .pl-today-review-summary{margin:0;font-size:11px;font-weight:700;color:#6b6390;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-review-tomorrow{margin:4px 0 0;font-size:10.8px;color:#8b84a8;font-weight:700;}
+#plTodayHost .pl-today-review-empty{display:flex;align-items:center;gap:6px;margin:0;padding:6px 2px;font-size:11px;font-weight:700;color:#94a3b8;}
+#plTodayHost .pl-today-review-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid #f1eef9;background:#fff;}
+#plTodayHost .pl-today-review-foot button{min-height:34px;border-radius:9px;padding:5px 16px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;border:1px solid #e7e1fb;background:#fff;color:#6b6390;}
+#plTodayHost .pl-today-review-foot .pl-today-review-save{background:#6d28d9;border-color:#6d28d9;color:#fff;}
+#plTodayHost .pl-today-review-loading{display:grid;place-items:center;min-height:160px;color:#a9a2c4;font-size:12px;font-weight:700;}
+
+/* evening close bar */
+#plTodayHost .pl-today-closebar{position:fixed;bottom:18px;inset-inline-end:calc(274px + 24px);inset-inline-start:auto;z-index:1200;display:flex;align-items:center;gap:9px;background:linear-gradient(135deg,#312e81,#6d28d9);color:#fff;border-radius:13px;padding:9px 12px;font-size:11.5px;font-weight:700;box-shadow:0 14px 34px -14px rgba(49,46,129,.7);}
+#plTodayHost .pl-today-closebar[hidden]{display:none;}
+#plTodayHost .pl-today-closebar button{min-height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:none;color:#fff;font:inherit;font-size:10.8px;font-weight:800;padding:0 10px;cursor:pointer;}
+#plTodayHost .pl-today-closebar button:first-of-type{background:#fff;color:#4c1d95;border-color:#fff;}
+
 @media (max-width:640px){
   #plTodayHost .pl-today-body{padding:10px 10px 12px;}
   #plTodayHost .pl-today-group{padding-inline-start:10px;}
   #plTodayHost .pl-today-chip{font-size:9.5px;}
   #plTodayHost .pl-today-head-sub{display:none;}
   #plTodayHost .pl-today-nn-title{max-width:24ch;}
+  #plTodayHost .pl-today-closebar{inset-inline:12px;bottom:12px;}
 }
 </style>

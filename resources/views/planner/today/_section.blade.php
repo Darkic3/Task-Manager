@@ -5,6 +5,8 @@
          data-add-url="{{ route('plans.add') }}"
          data-reorder-url="{{ route('plans.items.reorder') }}"
          data-move-url-template="{{ route('plans.items.move', ['item' => '__ID__']) }}"
+         data-review-url="{{ route('planner.today.review', ['date' => $date->toDateString()]) }}"
+         data-review-apply-url="{{ route('planner.today.review.apply') }}"
          data-date="{{ $date->toDateString() }}"
          data-i-loading="{{ __('Loading today plan…') }}"
          data-i-error="{{ __('Could not load today plan.') }}"
@@ -17,6 +19,10 @@
             <span class="pl-today-head-title">{{ __('Today') }}</span>
             <span class="pl-today-head-sub">{{ __('Timeline') }}</span>
             <span class="pl-today-count" id="plTodayCount" aria-live="polite"></span>
+            <button type="button" class="pl-today-add" data-plt-open-review
+                    aria-label="{{ __('Day review') }}" title="{{ __('Day review') }}">
+                <i class="bi bi-moon-stars" aria-hidden="true"></i>
+            </button>
             <button type="button" class="pl-today-add" data-plans-add data-date="{{ $date->toDateString() }}"
                     aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
@@ -37,6 +43,7 @@
             'timerStarted' => __('Timer started'),
             'timerError' => __('Could not start the timer'),
             'studySaved' => __('Study session saved ✓'),
+            'reviewSaved' => __('Day review saved'),
         ];
     @endphp
     <script type="application/json" id="plTodayI18n">{!! json_encode($plTodayI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
@@ -58,6 +65,14 @@
                 <button type="submit">{{ __('Save') }}</button>
             </div>
         </form>
+    </div>
+
+    <div id="plTodayReview" class="pl-today-review" hidden></div>
+
+    <div id="plTodayCloseBar" class="pl-today-closebar" hidden>
+        <span>{{ __('Day is almost over — close it?') }}</span>
+        <button type="button" data-plt-open-review>{{ __('Review') }}</button>
+        <button type="button" data-plt-close-bar aria-label="{{ __('Dismiss') }}">✕</button>
     </div>
 
     @include('plans._add-sheet', ['addSheetDay' => $date])

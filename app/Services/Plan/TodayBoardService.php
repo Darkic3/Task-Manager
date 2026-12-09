@@ -2,8 +2,12 @@
 
 namespace App\Services\Plan;
 
+use App\Models\PlanItem;
+use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Services\RoutinePlannerService;
+use App\Services\WorkoutBlockService;
 use Carbon\Carbon;
 
 /**
@@ -30,6 +34,34 @@ class TodayBoardService
         $timeline = $this->view->timeline($user, $day, true);
 
         return NowNextService::forDay($user, $day, $timeline);
+    }
+
+    /**
+     * Light counters for the unified «needs a decision» strip.
+     * DECISION: the overdue-tasks and needs-attention queues are merged here;
+     * revisit the merge after the review panel ships.
+     */
+    public function decisionQueue(User $user): array
+    {
+        $pastItems = PlanItem::forUser($user->id)
+            ->unresolved()
+            ->withoutWorkouts(app(WorkoutBlockService::class)->activeDayTitles($user))
+            ->get(['id', 'task_id']);
+        $pastTaskIds = $pastItems->pluck('task_id')->filter()->unique()->map(fn ($v) => (int) $v)->all();
+        $overdue = Task::where('user_id', $user->id)
+            ->where('status', '!=', 'completed')
+            ->whereDate('due_date', '<', today()->toDateString())
+            ->where(function ($w) use ($user) {
+                $w->whereNull('project_id')->orWhereIn('project_id', Project::activeIdsForUser($user->id));
+            })
+            ->when($pastTaskIds !== [], fn ($q) => $q->whereNotIn('id', $pastTaskIds))
+            ->count();
+
+        return [
+            'unresolved_items' => (int) $pastItems->count(),
+            'overdue_tasks' => (int) $overdue,
+            'total' => (int) $pastItems->count() + (int) $overdue,
+        ];
     }
 
     public function forDay(User $user, Carbon $day, bool $gaps = true): array
@@ -118,6 +150,7 @@ class TodayBoardService
                 'rest' => $dayData['goalRest'] ?? null,
             ],
             'now_next' => $nowNext,
+            'decision_queue' => $this->decisionQueue($user),
             'periods' => $dayData['periodMeta'] ?? [],
         ];
     }
