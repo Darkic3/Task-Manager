@@ -193,7 +193,9 @@ class TodayReviewService
             'options' => ['keep', 'today', 'tomorrow', 'date', 'backlog', 'cancel'],
         ]))->values();
 
-        $queueRows = $queuePlanRows->merge($queueTaskRows)->values();
+        /* Both sides are Eloquent collections: convert to plain arrays first,
+           because Eloquent::merge() expects models, not row arrays. */
+        $queueRows = collect($queuePlanRows->all())->merge($queueTaskRows->all())->values();
 
         return [
             'date' => $dateKey,

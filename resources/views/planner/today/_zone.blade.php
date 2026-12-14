@@ -97,7 +97,11 @@
             </div>
         </div>
     @endif
-    <div id="{{ $bodyId }}" class="pl-today-group-body" @if($isEmpty) hidden @endif>
+    <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty) hidden @endif
+         @if($hasClock) data-start="{{ $zone['start_time'] }}" data-end="{{ $zone['end_time'] }}" @endif>
+        @if($hasClock)
+            <span class="pl-today-tl-cap is-start" aria-hidden="true">{{ $startLabel }}</span>
+        @endif
         @if($overlap)
             <div class="pl-today-overlap" role="note">⚠ {{ __('Two timed activities overlap — consider moving one.') }}</div>
         @endif
@@ -118,6 +122,9 @@
         @endif
         @if($isEmpty)
             <p class="pl-today-group-empty">{{ __('Nothing planned yet.') }}</p>
+        @endif
+        @if($hasClock)
+            <span class="pl-today-tl-cap is-end" aria-hidden="true">{{ $endLabel }}</span>
         @endif
     </div>
     @if($hasClock)

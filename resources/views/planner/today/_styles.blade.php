@@ -44,8 +44,9 @@
 
 /* zone bands — one minimal band per time zone, with a clear clock range */
 #plTodayHost .pl-today-group{position:relative;margin-top:8px;padding:0;}
-#plTodayHost .pl-today-group.is-zone{margin-top:16px;border:1px solid #f2eefb;border-radius:14px;background:#fff;overflow:hidden;}
-#plTodayHost .pl-today-group.is-zone::before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:2px;background:var(--zone-c,#a78bfa);opacity:.5;}
+#plTodayHost .pl-today-group.is-zone{margin-top:20px;border:1px solid color-mix(in srgb,var(--zone-c,#a78bfa) 16%,#f4f1fb);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(24,20,50,.03);}
+#plTodayHost .pl-today-group.is-zone:first-child{margin-top:6px;}
+#plTodayHost .pl-today-group.is-zone::before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:var(--zone-c,#a78bfa);opacity:.55;}
 #plTodayHost .pl-today-group.is-zone.is-now{border-color:#d1fae5;box-shadow:0 6px 16px -16px rgba(4,120,87,.55);}
 #plTodayHost .pl-today-group.is-unzoned,#plTodayHost .pl-today-group.is-routines{border-top:1px dashed #f0ecfa;padding-top:4px;}
 #plTodayHost .pl-today-group-head{display:flex;align-items:center;gap:8px;min-height:32px;padding:5px 8px;border-radius:12px;}
@@ -86,6 +87,37 @@
 #plTodayHost .pl-today-zone-end{display:flex;align-items:center;gap:6px;padding:2px 12px 7px;}
 #plTodayHost .pl-today-zone-end-line{flex:1;border-top:1px dashed #f0ecfa;}
 #plTodayHost .pl-today-zone-end-label{font-size:9px;font-weight:800;color:#c3bdd8;font-variant-numeric:tabular-nums;}
+
+/* real clock rail — the zone body becomes a time line: one continuous rail
+   in the inline-start gutter, a node per row and the clock of each row. */
+#plTodayHost .pl-today-group.is-zone .pl-today-group-body.has-clock{position:relative;padding:6px 8px 8px;padding-inline-start:56px;}
+#plTodayHost .pl-today-group-body.has-clock::before{content:'';position:absolute;inset-inline-start:45px;top:8px;bottom:8px;width:2px;border-radius:2px;background:color-mix(in srgb,var(--zone-c,#a78bfa) 28%,#fff);}
+#plTodayHost .pl-today-tl-cap{position:absolute;inset-inline-start:0;width:40px;text-align:end;font-size:9.4px;font-weight:800;color:var(--zone-c,#8b84a8);font-variant-numeric:tabular-nums;letter-spacing:.01em;opacity:.85;}
+#plTodayHost .pl-today-tl-cap.is-start{top:2px;}
+#plTodayHost .pl-today-tl-cap.is-end{bottom:2px;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row{position:relative;padding:6px 4px;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row+.pl-today-row{border-top:0;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row:hover{background:#fbfaff;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row::after{content:'';position:absolute;inset-inline-start:-14px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--tl-dot,#c4b5fd);box-shadow:0 0 0 3px #fff;z-index:1;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row[data-time]:not([data-time=""])::before{content:attr(data-time);position:absolute;inset-inline-start:-52px;top:10px;width:36px;text-align:end;font-size:10px;font-weight:800;color:#8b84a8;font-variant-numeric:tabular-nums;letter-spacing:.01em;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-completed::after{background:#34d399;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-skipped::after,#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-cancelled::after,#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-violated::after{background:#fca5a5;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-in_progress::after{background:#6366f1;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-routine::after{border-radius:3px;background:#a78bfa;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-workout::after{background:#fb7185;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-time::after{background:#fbbf24;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row.is-daylog::after{background:#34d399;}
+#plTodayHost .pl-today-group-body.has-clock .pl-today-rail{display:none;}
+#plTodayHost .pl-today-group.is-zone .pl-today-gap{padding-inline-start:2px;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-gap{position:relative;padding-inline-start:4px;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-gap::after{content:'';position:absolute;inset-inline-start:-11px;top:50%;width:3px;height:3px;border-radius:50%;background:#ddd6fe;transform:translateY(-50%);}
+
+/* routines keep a clear, calm identity inside the day timeline */
+#plTodayHost .pl-today-kind-badge{display:inline-flex;align-items:center;gap:3px;font-size:9.2px;font-weight:800;border-radius:999px;padding:0 7px;line-height:1.75;}
+#plTodayHost .pl-today-kind-badge.is-routine{background:#f6f2ff;color:#7c3aed;border:1px dashed #ddd6fe;}
+#plTodayHost .pl-today-row.is-routine{background:linear-gradient(90deg,#fbf9ff,#fff 60%);}
+#plTodayHost .pl-today-row.is-routine .pl-today-state{background:#f4efff;color:#8b5cf6;}
+#plTodayHost .pl-today-row.is-routine .pl-today-title{color:#4c3575;}
 #plTodayHost .pl-today-overlap{display:flex;align-items:center;gap:5px;margin:2px 6px 4px;padding:3px 8px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:10px;font-weight:800;}
 
 /* rows */

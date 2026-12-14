@@ -162,13 +162,18 @@ class PlannerController extends Controller
             ]])->all();
         $periodMeta['anytime'] = ['label' => __('Anytime'), 'icon' => 'bi-inbox', 'color' => '#64748b'];
         $periodOrder = array_values(array_merge(array_keys(config('routines.periods', [])), ['anytime']));
-        $pendingApp = $pending->map(fn ($t) => [
+        /* The task grid is not rendered in the Today filter, so the island
+           bootstrap (one rendered view per pending task) is skipped there.
+           With hundreds of open tasks this is the slowest part of the page. */
+        $pendingApp = $todayView === 'today' ? [] : $pending->map(fn ($t) => [
             'id' => (int) $t->id,
             'group' => $t->time_period ?: 'anytime',
             'html' => view('planner._task-row', [
                 'task' => $t, 'count' => true, 'postpone' => 'tomorrow', 'hideDue' => true, 'draggable' => true,
             ])->render(),
         ])->values();
+
+        $nextUp = $todayView === 'today' ? null : $this->buildNextUp($pending, $routinesData['today'], $selected);
 
         return view('planner.index', [
             'view' => 'day',
@@ -201,7 +206,7 @@ class PlannerController extends Controller
             'dayLaws' => $lawsEnabled ? $this->dayLaws($user) : [],
             'lawStrip' => $lawsEnabled ? $this->lawStrip($user, $selected) : ['active' => 0, 'plus' => 0, 'minus' => 0, 'xp' => 0],
             'lawsEnabled' => $lawsEnabled,
-            'nextUp' => $this->buildNextUp($pending, $routinesData['today'], $selected),
+            'nextUp' => $nextUp,
             'quickProjects' => Project::where('user_id', $user->id)
                 ->whereIn('id', Project::activeIdsForUser($user->id))
                 ->orderBy('name')

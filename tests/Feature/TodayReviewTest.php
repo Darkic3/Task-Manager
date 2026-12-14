@@ -55,6 +55,25 @@ class TodayReviewTest extends TestCase
         $this->assertStringContainsString('data-review-row', $html);
     }
 
+    public function test_review_endpoint_handles_a_queue_of_past_items(): void
+    {
+        $user = $this->user();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+        Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id, 'due_date' => today()->subDay()->toDateString(),
+        ]);
+        $this->planItem($user, ['date' => today()->subDay()->toDateString()]);
+
+        $res = $this->actingAs($user)->getJson(route('planner.today.review', ['date' => today()->toDateString()]));
+
+        $res->assertOk();
+        $html = (string) $res->json('html');
+        $this->assertStringContainsString('data-review-row', $html);
+        /* The past plan item and the overdue task both reach the queue. */
+        $this->assertStringContainsString('Deep work', $html);
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'data-review-row'));
+    }
+
     public function test_task_reschedule_is_applied_and_idempotent(): void
     {
         $user = $this->user();

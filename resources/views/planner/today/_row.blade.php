@@ -39,6 +39,7 @@
 <div class="pl-today-row is-{{ $kind }} is-{{ $state }}"
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
+     data-time="{{ $row['start'] ?? '' }}"
      data-plt-task="{{ $taskId ?? '' }}"
      data-plt-item="{{ $itemId ?? '' }}"
      data-actions="{{ implode(',', $actions) }}"
@@ -48,6 +49,9 @@
     <div class="pl-today-main">
         <div class="pl-today-title-line">
             <span class="pl-today-title">{{ $row['title'] }}</span>
+            @if($kind === 'routine')
+                <span class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ __('Routine') }}</span>
+            @endif
             @if($isDone)
                 <span class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ __('Done') }}</span>
             @endif

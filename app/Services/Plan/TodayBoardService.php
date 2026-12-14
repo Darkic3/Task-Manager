@@ -122,6 +122,10 @@ class TodayBoardService
                 $all[] = $routineRow;
             }
         }
+        /* Untimed routines follow the clock of the day, not the query order. */
+        usort($routineOnly, function (TodayRow $a, TodayRow $b): int {
+            return ($a->start ?? '99:99') <=> ($b->start ?? '99:99');
+        });
 
         /* A bundle already contains its member tasks: never list them twice. */
         $bundleMemberIds = collect($all)
@@ -146,16 +150,21 @@ class TodayBoardService
 
         /* Safety net: one row per identity. A plan item is one row, and a task
            is one row even if both a task row and a plan row exist. Several
-           plan items of the same task on one day also fold into one row. */
+           plan items of the same task on one day also fold into one row.
+           Dead rows (cancelled/skipped) with the same title are one row too:
+           a duplicated cancelled box must never show up twice. */
         $seen = [];
         $dedupe = function (array $rows) use (&$seen): array {
             return array_values(array_filter($rows, function (TodayRow $row) use (&$seen): bool {
                 $taskId = (int) ($row->payload['task_id'] ?? 0);
                 $itemId = (int) ($row->payload['plan_item_id'] ?? 0);
-                $byTask = in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN], true) && $taskId > 0;
+                $byTask = in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN, TodayRow::KIND_BUNDLE, TodayRow::KIND_STANDALONE], true) && $taskId > 0;
                 $key = $byTask
                     ? 'task:'.$taskId
                     : ($itemId > 0 ? 'item:'.$itemId : $row->key);
+                if (in_array($row->state, ['cancelled', 'skipped'], true)) {
+                    $key = 'dead:'.$row->kind.'|'.trim((string) $row->title);
+                }
                 if (isset($seen[$key])) {
                     return false;
                 }

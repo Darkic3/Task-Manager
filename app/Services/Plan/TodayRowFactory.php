@@ -49,7 +49,13 @@ class TodayRowFactory
         if ($pages > 0) {
             $chips[] = $this->chip(app_num($pages).' '.__('pages'), 'info');
         }
-        if ($quantity !== null) {
+        /* Skip the raw quantity chip when it only repeats the pages chip
+           (same value, or a page unit that is already translated above). */
+        $pageUnits = ['page', 'pages', 'p', 'صفحه', 'صفحات'];
+        $quantityIsPages = $quantity !== null && $pages > 0
+            && ((float) $quantity === (float) $pages
+                || in_array(mb_strtolower(trim((string) $unit)), $pageUnits, true));
+        if ($quantity !== null && ! $quantityIsPages) {
             $chips[] = $this->chip(app_num($quantity).($unit ? ' '.$unit : ''), 'info');
         }
         if ($workout) {
