@@ -262,6 +262,135 @@ final class BundleService
         return $out;
     }
 
+    /**
+     * Add or remove topics of an open box (bundle).
+     *
+     * Rule: every topic of one box belongs to the same project, and — when the
+     * box already sits under one section (parent task) — to that same section.
+     * Kept members keep their planned values; new members get an estimate;
+     * removed members are deleted. A folded single row of an added topic on the
+     * same day is dropped so the box never shows it twice.
+     */
+    public static function syncMembers(User $user, PlanItem $item, array $taskIds): PlanItem
+    {
+        abort_if((int) $item->user_id !== (int) $user->id, 403);
+        abort_if(! $item->is_bundle, 422, __('Not a box.'));
+        abort_if($item->session_closed_at !== null, 422, __('This box is already closed.'));
+
+        $taskIds = array_values(array_unique(array_filter(array_map('intval', $taskIds), fn ($v) => $v > 0)));
+        abort_if($taskIds === [], 422, __('A box needs at least one topic.'));
+        abort_if(count($taskIds) > self::MAX_MEMBERS, 422, __('Too many topics in one box (max :n).', ['n' => self::MAX_MEMBERS]));
+
+        $tasks = Task::where('user_id', $user->id)->whereIn('id', $taskIds)->get(['id', 'title', 'parent_id', 'project_id'])->keyBy('id');
+        abort_if($tasks->count() !== count($taskIds), 403);
+        abort_if(Task::whereIn('parent_id', $taskIds)->exists(), 422, __('Only leaf topics can join a box.'));
+
+        $projects = $tasks->pluck('project_id')->map(fn ($v) => $v === null ? null : (int) $v)->unique();
+        abort_if($projects->count() > 1, 422, __('All topics of a box must belong to one project.'));
+
+        $parents = $tasks->pluck('parent_id')->map(fn ($v) => $v === null ? null : (int) $v)->unique();
+        abort_if($parents->count() > 1 && ! $parents->contains(null), 422, __('All topics of a box must belong to one section.'));
+
+        $today = $item->date->toDateString();
+
+        return DB::transaction(function () use ($user, $item, $taskIds, $tasks, $today) {
+            $existing = $item->members()->get()->keyBy('task_id');
+            $removed = $existing->keys()->map(fn ($v) => (int) $v)->diff($taskIds);
+            foreach ($removed as $tid) {
+                $member = $existing->get($tid);
+                if ($member) {
+                    $member->delete();
+                }
+            }
+
+            $estimates = TaskEstimatorMany::estimateMany($user, $tasks->values());
+            foreach ($taskIds as $i => $tid) {
+                $member = $existing->get($tid);
+                if ($member) {
+                    $member->update(['sort_order' => $i]);
+
+                    continue;
+                }
+                $est = $estimates[$tid] ?? [];
+                $item->members()->create([
+                    'user_id' => $user->id,
+                    'task_id' => $tid,
+                    'planned_quantity' => $est['quantity'] ?? null,
+                    'quantity_unit' => $est['unit_label'] ?? null,
+                    'planned_minutes' => $est['minutes'] ?? null,
+                    'status' => 'pending',
+                    'sort_order' => $i,
+                ]);
+            }
+
+            // Fold untouched single rows of these topics into the box.
+            PlanItem::forUser($user->id)
+                ->whereDate('date', $today)
+                ->where('id', '!=', $item->id)
+                ->whereIn('task_id', $taskIds)
+                ->whereNull('workout_day_id')
+                ->where(function ($w) {
+                    $w->whereNull('is_bundle')->orWhere('is_bundle', false);
+                })
+                ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])
+                ->where(function ($w) {
+                    $w->whereNull('execution_status')->orWhere('execution_status', PlanItem::EXEC_NOT_STARTED);
+                })
+                ->whereDoesntHave('timeEntries')
+                ->whereDoesntHave('dayLogs')
+                ->delete();
+
+            $members = $item->members()->get();
+            $units = $members->pluck('quantity_unit')->filter()->unique();
+            $item->update([
+                'expected_minutes' => (int) $members->sum('planned_minutes') ?: null,
+                'expected_quantity' => $units->count() === 1 ? round((float) $members->sum('planned_quantity'), 1) : null,
+                'quantity_unit' => $units->count() === 1 ? $units->first() : null,
+            ]);
+
+            return $item->fresh()->load('members.task:id,title,parent_id,project_id');
+        });
+    }
+
+    /**
+     * Open leaf topics that may still join this box (same project, same
+     * section when it has one). Used by the today box editor.
+     */
+    public static function candidates(User $user, PlanItem $item, int $limit = 60): array
+    {
+        abort_if((int) $item->user_id !== (int) $user->id, 403);
+        abort_if(! $item->is_bundle, 422, __('Not a box.'));
+
+        $memberTasks = $item->members()->with('task:id,title,project_id,parent_id')->get()
+            ->pluck('task')->filter();
+        $memberIds = $memberTasks->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $parentIds = $memberTasks->pluck('parent_id')->filter()->unique();
+        $parentId = $parentIds->count() === 1 ? (int) $parentIds->first() : null;
+        $projectId = $memberTasks->pluck('project_id')->filter()->unique()->first();
+        abort_if($parentId === null && $projectId === null, 422, __('This box has no project or section to look in.'));
+
+        $rows = Task::where('user_id', $user->id)
+            ->where('status', '!=', 'completed')
+            ->when($memberIds !== [], fn ($q) => $q->whereNotIn('id', $memberIds))
+            ->whereNotExists(function ($sub) {
+                $sub->select(DB::raw(1))->from('tasks as kids')->whereColumn('kids.parent_id', 'tasks.id');
+            })
+            ->when($parentId !== null, fn ($q) => $q->where('parent_id', $parentId))
+            ->when($parentId === null, fn ($q) => $q->where('project_id', $projectId))
+            ->orderBy('sort_order')->orderBy('id')
+            ->limit($limit)
+            ->get(['id', 'title', 'parent_id']);
+
+        $parents = Task::whereIn('id', $rows->pluck('parent_id')->filter()->unique()->all())
+            ->pluck('title', 'id');
+
+        return $rows->map(fn ($t) => [
+            'id' => (int) $t->id,
+            'title' => $t->title,
+            'parent_title' => $t->parent_id ? ($parents[$t->parent_id] ?? null) : null,
+        ])->values()->all();
+    }
+
     public static function defaultTitle(Collection $tasks): string
     {
         $parents = $tasks->pluck('parent_id')->filter()->unique()->values();

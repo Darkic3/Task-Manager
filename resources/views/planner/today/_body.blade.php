@@ -19,6 +19,19 @@
         <span>{{ __('Open') }} <b>{{ app_num($counts['open'] ?? 0) }}</b></span>
     </div>
 
+    @php
+        $plannedMinutes = (int) ($summary['planned_minutes'] ?? 0);
+        $doneMinutes = (int) ($summary['done_minutes'] ?? 0);
+        $dayPct = $plannedMinutes > 0 ? min(100, (int) round($doneMinutes / $plannedMinutes * 100)) : 0;
+    @endphp
+    @if($plannedMinutes > 0)
+        <div class="pl-today-progress" role="progressbar" aria-valuenow="{{ $dayPct }}"
+             aria-valuemin="0" aria-valuemax="100" aria-label="{{ __('Day progress') }}">
+            <i style="width:{{ $dayPct }}%"></i>
+            <span>{{ app_num($dayPct) }}%</span>
+        </div>
+    @endif
+
     @php $decisionQueue = $decision_queue ?? ['total' => 0]; @endphp
     @if((int) ($decisionQueue['total'] ?? 0) > 0)
         <div class="pl-today-queue">

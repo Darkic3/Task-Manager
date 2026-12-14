@@ -23,6 +23,7 @@ class FinishBundleRequest extends FormRequest
             'total_pages' => 'nullable|numeric|min:0|max:999999',
             'duration_minutes' => 'nullable|integer|min:1|max:1440',
             'activity_type' => ['nullable', Rule::in(TimeEntry::STUDY_ACTIVITIES)],
+            'note' => 'nullable|string|max:2000',
             'remainder.action' => ['nullable', Rule::in(['none', 'tomorrow_same_zone', 'today_other', 'later'])],
             'remainder.date' => 'nullable|date',
             'remainder.day_zone_id' => ['nullable', 'integer', Rule::exists('day_zones', 'id')->where('user_id', $this->user()?->id)],

@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateBundleMemberRequest;
 use App\Http\Requests\UpdateBundleRequest;
 use App\Models\PlanItem;
 use App\Services\Plan\BundleService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -168,6 +169,42 @@ class PlanBundleController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
+    /**
+     * Replace the topic list of an open box (add/remove topics).
+     * Enforces one project (and one section when it has one) per box.
+     */
+    public function syncMembers(Request $request, PlanItem $item)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+        $data = $request->validate([
+            'task_ids' => 'required|array|min:1|max:40',
+            'task_ids.*' => 'integer',
+        ]);
+
+        $item = \App\Services\Plan\BundleService::syncMembers($request->user(), $item, $data['task_ids']);
+        $this->forgetGoal($request->user(), $item->date);
+
+        return response()->json([
+            'ok' => true,
+            'members' => $item->members->map(fn ($m) => [
+                'task_id' => (int) $m->task_id,
+                'title' => $m->task?->title ?? ('#'.$m->task_id),
+                'status' => $m->status,
+            ])->values(),
+        ]);
+    }
+
+    /** Open topics that may still join this box. */
+    public function candidates(PlanItem $item)
+    {
+        abort_if($item->user_id !== Auth::id(), 403);
+
+        return response()->json([
+            'ok' => true,
+            'candidates' => \App\Services\Plan\BundleService::candidates(request()->user(), $item),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function updateMember(UpdateBundleMemberRequest $request, PlanItem $item, int $task)
     {
         abort_if($item->user_id !== Auth::id(), 403);
@@ -195,6 +232,7 @@ class PlanBundleController extends Controller
             'duration_minutes' => $data['duration_minutes'] ?? null,
             'activity_type' => $data['activity_type'] ?? null,
             'remainder' => $data['remainder'] ?? null,
+            'note' => $data['note'] ?? null,
             'idempotency_key' => $data['idempotency_key'] ?? null,
         ]);
         $item = $item->fresh()->load(['members.task:id,title,project_id,status', 'members.task.project:id,name']);

@@ -16,6 +16,7 @@
   var searchUrl = root.getAttribute('data-search-url') || '';
   var quickUrl = root.getAttribute('data-quick-url') || '';
   var logUrl = root.getAttribute('data-log-url') || '';
+  var newZoneId = '';
 
   var listEl = document.getElementById('plTodayAddList');
   var crumbsEl = document.getElementById('plTodayAddCrumbs');
@@ -381,7 +382,20 @@
   }
   function close() {
     root.hidden = true;
+    hiddenZoneReset();
     document.body.classList.remove('pl-modal-open');
+  }
+
+  /* Day zone chips of the «New task» tab. */
+  function hiddenZoneReset() {
+    newZoneId = '';
+    syncNewZones();
+  }
+  function syncNewZones() {
+    root.querySelectorAll('[data-pta-new-zone]').forEach(function (btn) {
+      var on = (btn.getAttribute('data-pta-new-zone') || '') === newZoneId;
+      btn.classList.toggle('active', on);
+    });
   }
 
   function refreshBoard() {
@@ -455,9 +469,17 @@
     if (!title) return;
     var start = form.querySelector('[name="start_time"]').value || null;
     var end = form.querySelector('[name="end_time"]').value || null;
+    var projectEl = form.querySelector('[name="project_id"]');
+    var projectId = projectEl && projectEl.value !== '' ? Number(projectEl.value) : null;
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    post(quickUrl, { title: title, date: date, priority: 'medium' }).then(function (res) {
+    post(quickUrl, {
+      title: title,
+      date: date,
+      priority: 'medium',
+      project_id: projectId,
+      day_zone_id: newZoneId ? Number(newZoneId) : null,
+    }).then(function (res) {
       if (!res.ok || !res.body.task || !res.body.task.id) throw new Error(res.body.message || L('error', 'Something went wrong.'));
       var taskId = Number(res.body.task.id);
       if (!start && !end) return null;
@@ -506,6 +528,13 @@
     if (tabBtn) { open(tabBtn.getAttribute('data-pta-tab')); return; }
     var modeBtn = e.target.closest('[data-pta-mode]');
     if (modeBtn) { setMode(modeBtn.getAttribute('data-pta-mode')); return; }
+    var newZoneBtn = e.target.closest('[data-pta-new-zone]');
+    if (newZoneBtn) {
+      var pick = newZoneBtn.getAttribute('data-pta-new-zone') || '';
+      newZoneId = pick === newZoneId ? '' : pick;
+      syncNewZones();
+      return;
+    }
     var zoneBtn = e.target.closest('[data-pta-zone]');
     if (zoneBtn) {
       var next = zoneBtn.getAttribute('data-pta-zone') || '';

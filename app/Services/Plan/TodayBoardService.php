@@ -144,6 +144,42 @@ class TodayBoardService
             $routineOnly = array_values(array_filter($routineOnly, $keep));
         }
 
+        /* Safety net: one row per identity. A plan item is one row, and a task
+           is one row even if both a task row and a plan row exist. */
+        $seen = [];
+        $dedupe = function (array $rows) use (&$seen): array {
+            return array_values(array_filter($rows, function (TodayRow $row) use (&$seen): bool {
+                $taskId = (int) ($row->payload['task_id'] ?? 0);
+                $itemId = (int) ($row->payload['plan_item_id'] ?? 0);
+                $key = match (true) {
+                    $itemId > 0 => 'item:'.$itemId,
+                    $taskId > 0 && in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN], true) => 'task:'.$taskId,
+                    default => $row->key,
+                };
+                if (isset($seen[$key])) {
+                    return false;
+                }
+                $seen[$key] = true;
+
+                return true;
+            }));
+        };
+
+        foreach ($zones as &$zone) {
+            $zone['rows'] = $dedupe($zone['rows']);
+            $zone['item_count'] = count($zone['rows']);
+        }
+        unset($zone);
+        $unzoned = $dedupe($unzoned);
+        $routineOnly = $dedupe($routineOnly);
+        $all = [];
+        foreach ($zones as $zone) {
+            foreach ($zone['rows'] as $row) {
+                $all[] = $row;
+            }
+        }
+        $all = array_merge($all, $unzoned, $routineOnly);
+
         $nowNext = NowNextService::forDay($user, $day, $timeline);
 
         $counts = [

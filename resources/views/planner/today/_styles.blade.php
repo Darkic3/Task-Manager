@@ -260,6 +260,40 @@
 #plTodayHost .pl-today-closebar button{min-height:28px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:none;color:#fff;font:inherit;font-size:10.8px;font-weight:800;padding:0 10px;cursor:pointer;}
 #plTodayHost .pl-today-closebar button:first-of-type{background:#fff;color:#4c1d95;border-color:#fff;}
 
+/* day progress bar */
+#plTodayHost .pl-today-progress{position:relative;height:18px;border-radius:999px;background:#f1edfa;margin:0 0 10px;overflow:hidden;}
+#plTodayHost .pl-today-progress i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#a78bfa,#6366f1);transition:width .3s ease;}
+#plTodayHost .pl-today-progress span{position:absolute;inset-inline-end:8px;top:0;bottom:0;display:flex;align-items:center;font-size:9.6px;font-weight:800;color:#4c1d95;font-variant-numeric:tabular-nums;}
+
+/* execution box */
+#plTodayHost .pl-today-row.is-bundle{background:#fdfbff;border:1px solid #f3e8ff;border-radius:12px;padding:8px;margin:3px 0;}
+#plTodayHost .pl-today-box{margin-top:5px;border:1px solid #ede9fe;background:#fff;border-radius:10px;padding:6px 8px;}
+#plTodayHost .pl-today-box-top{display:flex;align-items:center;gap:6px;font-size:9.8px;font-weight:800;color:#7c3aed;}
+#plTodayHost .pl-today-box-count{margin-inline-start:auto;color:#6d28d9;background:#f5f3ff;border-radius:999px;padding:0 7px;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-box-bar{height:4px;border-radius:999px;background:#f1edfa;margin:4px 0 5px;overflow:hidden;}
+#plTodayHost .pl-today-box-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c084fc,#818cf8);}
+#plTodayHost .pl-today-box-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px;}
+#plTodayHost .pl-today-box-list li{display:flex;align-items:flex-start;gap:5px;font-size:10.6px;font-weight:700;color:#4b4470;line-height:1.6;}
+#plTodayHost .pl-today-box-list li i{font-size:9px;color:#c4b5fd;margin-top:3px;flex:none;}
+#plTodayHost .pl-today-box-list li.is-done{color:#94a3b8;}
+#plTodayHost .pl-today-box-list li.is-done i{color:#10b981;}
+#plTodayHost .pl-today-box-list li.is-done span{text-decoration:line-through;text-decoration-color:#d1fae5;}
+#plTodayHost .pl-today-box-more{color:#a29bbb;font-weight:800;}
+
+/* box editor */
+#plTodayHost .pl-today-box-edit{display:flex;flex-direction:column;gap:1px;max-height:190px;overflow:auto;margin-top:4px;}
+#plTodayHost .pl-today-box-edit-row{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:#4b4470;padding:4px 3px;border-radius:6px;cursor:pointer;}
+#plTodayHost .pl-today-box-edit-row:hover{background:#f7f5ff;}
+#plTodayHost .pl-today-box-edit-row input{width:15px;height:15px;accent-color:#6d28d9;flex:none;}
+#plTodayHost .pl-today-box-add{margin-top:7px;border-top:1px dashed #ede9fe;padding-top:6px;}
+#plTodayHost .pl-today-box-add-title{display:block;font-size:9.8px;font-weight:800;color:#8b84a8;margin-bottom:3px;}
+#plTodayHost .pl-today-form-wide{flex-basis:100%;}
+#plTodayHost .pl-today-form textarea{min-height:54px;resize:vertical;width:100%;}
+#plTodayHost .pl-today-group-add{width:auto;height:24px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;gap:4px;}
+#plTodayAdd .pl-qa-select{min-height:40px;font-weight:700;color:#312e81;}
+#plTodayHost .pl-today-group-add-label{font-size:10px;font-weight:800;}
+#plTodayHost .pl-today-group-count{white-space:nowrap;}
+
 /* accessibility */
 #plTodayHost button:focus-visible,#plTodayHost a:focus-visible,#plTodayHost select:focus-visible,#plTodayHost input:focus-visible,#plTodayHost textarea:focus-visible,#plTodayHost summary:focus-visible{outline:2px solid #7c3aed;outline-offset:2px;}
 @media (prefers-reduced-motion: reduce){#plTodayHost *{animation:none!important;transition:none!important;}}
@@ -275,5 +309,6 @@
   #plTodayHost .pl-today-head-sub{display:none;}
   #plTodayHost .pl-today-nn-title{max-width:24ch;}
   #plTodayHost .pl-today-closebar{inset-inline:12px;bottom:12px;}
+  #plTodayHost .pl-today-group-add-label{display:none;}
 }
 </style>

@@ -28,6 +28,10 @@
         : ($taskId ? route('tasks.show', $taskId) : null);
     $canDrag = in_array($kind, ['task', 'plan', 'bundle', 'workout', 'standalone'], true)
         && (!empty($payload['task_id']) || !empty($payload['plan_item_id']));
+    $boxMembers = $kind === 'bundle' ? array_values($meta['members'] ?? []) : [];
+    $boxTotal = count($boxMembers);
+    $boxDone = count(array_filter($boxMembers, fn ($m) => ($m['status'] ?? '') === 'done'));
+    $boxPct = $boxTotal > 0 ? (int) round($boxDone / $boxTotal * 100) : 0;
 @endphp
 <div class="pl-today-row is-{{ $kind }} is-{{ $state }}"
      data-row-key="{{ $row['key'] }}"
@@ -45,6 +49,28 @@
                 <span class="pl-today-sub">{{ $row['subtitle'] }}</span>
             @endif
         </div>
+        @if($boxTotal > 0)
+            <div class="pl-today-box">
+                <div class="pl-today-box-top">
+                    <span class="pl-today-box-label">{{ __('Execution box') }}</span>
+                    <span class="pl-today-box-count">{{ app_num($boxDone) }}/{{ app_num($boxTotal) }}</span>
+                </div>
+                <div class="pl-today-box-bar" role="progressbar" aria-valuenow="{{ $boxPct }}"
+                     aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $boxPct }}%"></i></div>
+                <ul class="pl-today-box-list">
+                    @foreach(array_slice($boxMembers, 0, 6) as $member)
+                        @php $memberDone = ($member['status'] ?? '') === 'done'; @endphp
+                        <li class="{{ $memberDone ? 'is-done' : '' }}">
+                            <i class="bi {{ $memberDone ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i>
+                            <span>{{ $member['title'] }}</span>
+                        </li>
+                    @endforeach
+                    @if($boxTotal > 6)
+                        <li class="pl-today-box-more">+{{ app_num($boxTotal - 6) }}</li>
+                    @endif
+                </ul>
+            </div>
+        @endif
         @if($chips)
             <div class="pl-today-chips">
                 @foreach($chips as $chip)

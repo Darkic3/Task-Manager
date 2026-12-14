@@ -255,6 +255,30 @@ final class BundleSessionService
                     ProjectRateStatsService::markStaleForTask($t);
                 }
             }
+            /* Optional note: one record per box keeps the project history and
+               the speed average fed by the same numbers (minutes + pages). */
+            $note = isset($payload['note']) ? trim((string) $payload['note']) : '';
+            if ($note !== '') {
+                $guardMinutes = (int) round(((int) $fresh->sum('duration_seconds')) / 60);
+                \App\Models\DayLog::updateOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'plan_item_id' => $locked->id,
+                        'kind' => \App\Models\DayLog::KIND_ACTIVITY,
+                    ],
+                    [
+                        'date' => $locked->date->toDateString(),
+                        'title' => $locked->title ?: __('Study session'),
+                        'note' => $note,
+                        'period' => $locked->period,
+                        'duration_seconds' => $guardMinutes > 0 ? $guardMinutes * 60 : null,
+                        'amount' => $totalPages > 0 ? $totalPages : null,
+                        'amount_unit' => $totalPages > 0 ? 'page' : null,
+                        'logged_at' => now()->format('H:i'),
+                    ]
+                );
+            }
+
             $locked->update(['session_closed_at' => now(), 'execution_status' => PlanItem::EXEC_PARTIAL]);
             $doneCount = count(array_filter($states, fn ($s) => $s === 'done'));
             if ($doneCount === count($states)) {

@@ -2499,6 +2499,7 @@ class PlannerController extends Controller
             'priority' => 'nullable|in:low,medium,high',
             'estimated_minutes' => 'nullable|integer|in:5,10,15,20,30,45,60,90,120',
             'date' => 'nullable|date',
+            'day_zone_id' => ['nullable', 'integer', Rule::exists('day_zones', 'id')->where('user_id', $user->id)],
         ]);
 
         $date = ! empty($data['date']) ? Carbon::parse($data['date'])->startOfDay() : now()->startOfDay();
@@ -2525,6 +2526,7 @@ class PlannerController extends Controller
                 'period' => $data['time_period'] ?? null,
                 'dueTime' => isset($data['due_time']) && $data['due_time'] !== '' ? $data['due_time'] : null,
                 'minutes' => isset($data['estimated_minutes']) ? (int) $data['estimated_minutes'] : null,
+                'zoneId' => isset($data['day_zone_id']) ? (int) $data['day_zone_id'] : null,
                 'source' => 'planner.quickAdd',
             ]
         );

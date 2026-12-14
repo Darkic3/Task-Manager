@@ -6,10 +6,14 @@
      Used only inside #plTodayHost (today_view=today). Other views keep their boxes. --}}
 @php
     $dayZones = [];
+    $projectOptions = [];
     if (auth()->check()) {
         $zoneService = app(\App\Services\DayZoneService::class);
         $zoneService->ensureDefaults(auth()->user());
         $dayZones = $zoneService->resolveForDate(auth()->user(), $date);
+        $projectOptions = \App\Models\Project::where('user_id', auth()->id())
+            ->orderBy('name')
+            ->get(['id', 'name', 'parent_id']);
     }
 @endphp
 <div class="pl-qa" id="plTodayAdd" hidden
@@ -132,7 +136,26 @@
                     <input type="text" name="title" class="pl-qa-input pl-qa-title-input" maxlength="255"
                            autocomplete="off" placeholder="{{ __('What needs to be done?') }}">
                     <div class="pl-qa-error" data-pta-error hidden></div>
-                    <span class="pl-qa-label">{{ __('Time box') }}</span>
+                    <div class="pl-qa-field">
+                        <span class="pl-qa-label">{{ __('Project') }}</span>
+                        <select name="project_id" class="pl-qa-input pl-qa-select">
+                            <option value="">{{ __('No project') }}</option>
+                            @foreach($projectOptions as $projectOption)
+                                <option value="{{ $projectOption->id }}">{{ $projectOption->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <span class="pl-qa-label">{{ __('Day zone') }}</span>
+                    <div class="pta-zones" data-pta-new-zones>
+                        @foreach($dayZones as $zoneRow)
+                            <button type="button" class="pta-zone" data-pta-new-zone="{{ $zoneRow['zone']->id }}">
+                                <span class="pta-zone-dot" style="background:{{ $zoneRow['zone']->color ?: '#8b5cf6' }}"></span>
+                                <span class="pta-zone-name">{{ __($zoneRow['name']) }}</span>
+                            </button>
+                        @endforeach
+                        <button type="button" class="pta-zone is-clear" data-pta-new-zone="">{{ __('No zone') }}</button>
+                    </div>
+                    <span class="pl-qa-label">{{ __('Exact time (optional)') }}</span>
                     <div class="pl-qa-row">
                         <div class="pl-qa-field">
                             <span class="pl-qa-label">{{ __('Start') }}</span>
@@ -143,7 +166,7 @@
                             <input type="time" name="end_time" id="plTodayAddNewEnd">
                         </div>
                     </div>
-                    <p class="pta-hint">{{ __('Leave the hours empty if you do not know them yet.') }}</p>
+                    <p class="pta-hint">{{ __('Pick a zone, exact hours, or leave the time empty.') }}</p>
                     <div class="pl-qa-actions pl-qa-actions-split">
                         <button type="button" class="pl-qa-secondary" data-pta-close>{{ __('Cancel') }}</button>
                         <button type="submit" class="pta-submit">{{ __('Add task') }}</button>

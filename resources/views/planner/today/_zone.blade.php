@@ -35,7 +35,7 @@
             @if($pct !== null)
                 <span class="pl-today-group-cap" dir="ltr">{{ app_num($hm($planned)) }} / {{ app_num($hm($cap)) }}</span>
             @endif
-            <span class="pl-today-group-count">{{ app_num($count) }}</span>
+            <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}</span>
             <i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>
         </button>
         @if($isZone)
@@ -46,7 +46,7 @@
                     data-zone-name="{{ $zone['name'] ?? '' }}"
                     data-start="{{ $zone['start_time'] ?? '' }}"
                     data-end="{{ $zone['end_time'] ?? '' }}"
-                    aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}">+</button>
+                    aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}"><span aria-hidden="true">+</span><span class="pl-today-group-add-label">{{ __('Add') }}</span></button>
         @endif
     </header>
     @if($pct !== null)

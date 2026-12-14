@@ -141,6 +141,9 @@
                 @endforeach
             @endif
             @if(in_array('bundle_members', $menu, true) && !empty($meta['members']))
+                <button type="button" data-plt-form-toggle="{{ $formId('box') }}">
+                    <i class="bi bi-collection"></i> {{ __('Edit box topics') }}
+                </button>
                 <span class="pl-today-menu-cap">{{ __('Members') }}</span>
                 @foreach($meta['members'] as $member)
                     <button type="button" data-plt-action="bundle-member"

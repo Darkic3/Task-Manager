@@ -478,6 +478,8 @@ Route::patch('/time/entries/{entry}/duration', [TimeTrackingController::class, '
     Route::post('/plans/bundles/preview', [PlanBundleController::class, 'preview'])->name('plans.bundles.preview');
     Route::post('/plans/bundles', [PlanBundleController::class, 'store'])->name('plans.bundles.store');
     Route::put('/plans/bundles/{item}', [PlanBundleController::class, 'update'])->name('plans.bundles.update');
+    Route::post('/plans/bundles/{item}/members', [PlanBundleController::class, 'syncMembers'])->name('plans.bundles.members.sync');
+    Route::get('/plans/bundles/{item}/candidates', [PlanBundleController::class, 'candidates'])->name('plans.bundles.candidates');
     Route::patch('/plans/bundles/{item}/members/{task}', [PlanBundleController::class, 'updateMember'])->name('plans.bundles.members.update');
     Route::post('/plans/bundles/{item}/finish', [PlanBundleController::class, 'finish'])->name('plans.bundles.finish');
     Route::get('/plans/bundles/{item}/finish-sheet', [PlanBundleController::class, 'finishSheet'])->name('plans.bundles.finish-sheet');

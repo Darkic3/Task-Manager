@@ -100,10 +100,37 @@
             <div class="pl-today-form-grid">
                 <label>{{ __('Duration (minutes)') }}<input type="number" name="duration_minutes" min="1" max="1440" inputmode="numeric"></label>
                 <label>{{ __('Total pages read') }}<input type="number" name="total_pages" min="0" step="0.5" inputmode="decimal"></label>
+                <label class="pl-today-form-wide">{{ __('Note (optional)') }}<textarea name="note" rows="2" maxlength="2000" placeholder="{{ __('Headings or a short note about this session') }}"></textarea></label>
             </div>
+            <p class="pl-today-form-hint">{{ __('Time and pages build the speed average of this project.') }}</p>
             <div class="pl-today-form-foot">
                 <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
                 <button type="submit">{{ __('Record result') }}</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if($itemId && in_array('bundle_members', $actions, true) && !empty($meta['members']))
+    <div class="pl-today-form" id="{{ $formId('box') }}" hidden>
+        <form data-plt-form data-plt-form-kind="box" data-plt-method="POST"
+              action="{{ route('plans.bundles.members.sync', $itemId) }}"
+              data-box-candidates-url="{{ route('plans.bundles.candidates', $itemId) }}">
+            <p class="pl-today-form-hint">{{ __('Uncheck a topic to remove it. All topics stay in one project and section.') }}</p>
+            <div class="pl-today-box-edit">
+                @foreach($meta['members'] as $member)
+                    <label class="pl-today-box-edit-row">
+                        <input type="checkbox" data-box-keep value="{{ $member['task_id'] }}" checked>
+                        <span>{{ $member['title'] }}</span>
+                    </label>
+                @endforeach
+            </div>
+            <div class="pl-today-box-add" data-box-candidates hidden>
+                <span class="pl-today-box-add-title">{{ __('Add topics from this section') }}</span>
+                <div data-box-candidate-list></div>
+            </div>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Save box') }}</button>
             </div>
         </form>
     </div>

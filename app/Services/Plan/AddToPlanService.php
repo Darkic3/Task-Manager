@@ -145,6 +145,50 @@ final class AddToPlanService
             $allLeafIds = array_merge($allLeafIds, $g['member_ids']);
         }
         $allLeafIds = array_values(array_unique($allLeafIds));
+
+        /* Duplicates: a leaf that is already on today must not get a second
+           row. Its untouched single item is folded into the new item/box.
+           A leaf with recorded actuals stays as it is and is skipped here. */
+        $kept = [];
+        $fold = [];
+        if ($allLeafIds !== []) {
+            $existing = PlanItem::forUser($user->id)
+                ->whereDate('date', $dateKey)
+                ->whereIn('task_id', $allLeafIds)
+                ->whereNull('workout_day_id')
+                ->where(function ($w) {
+                    $w->whereNull('is_bundle')->orWhere('is_bundle', false);
+                })
+                ->whereNotIn('decision_status', [PlanItem::DECISION_CANCELLED, PlanItem::DECISION_BACKLOG])
+                ->withCount(['timeEntries', 'dayLogs'])
+                ->get();
+            foreach ($existing as $old) {
+                $hasActuals = (int) $old->time_entries_count > 0
+                    || (int) $old->day_logs_count > 0
+                    || ($old->execution_status !== null && $old->execution_status !== PlanItem::EXEC_NOT_STARTED);
+                if ($hasActuals) {
+                    $kept[(int) $old->task_id] = true;
+                } else {
+                    $fold[] = (int) $old->id;
+                }
+            }
+        }
+        if ($kept !== []) {
+            foreach ($groups as $key => $group) {
+                $groups[$key]['member_ids'] = array_values(array_filter(
+                    $group['member_ids'],
+                    fn ($id) => ! isset($kept[(int) $id])
+                ));
+            }
+            $groups = array_filter($groups, fn ($group) => $group['member_ids'] !== []);
+            $order = array_values(array_filter($order, fn ($key) => isset($groups[$key])));
+            $allLeafIds = [];
+            foreach ($groups as $group) {
+                $allLeafIds = array_merge($allLeafIds, $group['member_ids']);
+            }
+            $allLeafIds = array_values(array_unique($allLeafIds));
+        }
+
         $leafTasks = collect($allLeafIds)->map(fn ($id) => $byId->get($id))->filter()->values();
         $estimates = $leafTasks->isEmpty() ? [] : TaskEstimatorMany::estimateMany($user, $leafTasks);
 
@@ -191,8 +235,12 @@ final class AddToPlanService
             return BundleService::create($user, $dateKey, $period, $start, $end, $zoneId, $title ?: BundleService::defaultTitle($memberTasks), $members);
         };
 
-        return DB::transaction(function () use ($mode, $groups, $order, $allLeafIds, $byId, $makeSingle, $makeBundle) {
+        return DB::transaction(function () use ($mode, $groups, $order, $allLeafIds, $byId, $makeSingle, $makeBundle, $fold) {
             $items = [];
+
+            if ($fold !== []) {
+                PlanItem::whereIn('id', $fold)->delete();
+            }
 
             if ($mode === 'bundle' && count($allLeafIds) >= 2) {
                 $parentIds = collect($allLeafIds)->map(fn ($id) => $byId->get($id)?->parent_id)->filter()->unique()->values();

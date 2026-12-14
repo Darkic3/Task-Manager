@@ -477,6 +477,47 @@
     }
   }
 
+  /* Box editor: load the topics that may still join this box. */
+  function loadBoxCandidates(form) {
+    var box = form.querySelector('[data-box-candidates]');
+    var url = form.getAttribute('data-box-candidates-url');
+    if (!box || !url || box.getAttribute('data-loaded') === '1') return;
+    box.hidden = false;
+    box.setAttribute('data-loaded', '1');
+    var list = box.querySelector('[data-box-candidate-list]');
+    if (list) list.textContent = i18n.loading || '…';
+    fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (json) {
+        if (!list) return;
+        list.innerHTML = '';
+        var rows = (json && json.candidates) || [];
+        if (!rows.length) {
+          var p = document.createElement('p');
+          p.className = 'pl-today-form-hint';
+          p.textContent = i18n.noTopics || '';
+          list.appendChild(p);
+          return;
+        }
+        rows.forEach(function (topic) {
+          var label = document.createElement('label');
+          label.className = 'pl-today-box-edit-row';
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.setAttribute('data-box-add', '');
+          cb.value = String(topic.id);
+          var span = document.createElement('span');
+          span.textContent = topic.title + (topic.parent_title ? ' · ' + topic.parent_title : '');
+          label.appendChild(cb);
+          label.appendChild(span);
+          list.appendChild(label);
+        });
+      })
+      .catch(function () {
+        if (list) list.textContent = i18n.generic;
+      });
+  }
+
   /* ── Delegated events ──────────────────────────────────────── */
   host.addEventListener('click', function (e) {
     if (!e.target.closest) return;
@@ -533,6 +574,7 @@
         host.querySelectorAll('.pl-today-form').forEach(function (box) { if (box !== formBox) box.hidden = true; });
         formBox.hidden = !willOpen;
         if (willOpen) {
+          loadBoxCandidates(formBox);
           var first = formBox.querySelector('input,select,textarea');
           if (first) first.focus();
         }
@@ -636,6 +678,12 @@
           task_id: Number(rowEl.getAttribute('data-task')),
           state: stateEl ? stateEl.value : 'done',
         });
+      });
+    }
+    if (form.getAttribute('data-plt-form-kind') === 'box') {
+      data.task_ids = [];
+      form.querySelectorAll('[data-box-keep]:checked, [data-box-add]:checked').forEach(function (el) {
+        data.task_ids.push(Number(el.value));
       });
     }
 

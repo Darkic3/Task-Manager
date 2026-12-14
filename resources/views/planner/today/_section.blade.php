@@ -45,6 +45,9 @@
             'timerError' => __('Could not start the timer'),
             'studySaved' => __('Study session saved ✓'),
             'reviewSaved' => __('Day review saved'),
+            'loading' => __('Loading…'),
+            'noTopics' => __('No other topics in this section.'),
+            'boxSaved' => __('Box saved'),
         ];
     @endphp
     <script type="application/json" id="plTodayI18n">{!! json_encode($plTodayI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
