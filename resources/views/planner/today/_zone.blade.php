@@ -46,6 +46,13 @@
          data-zone-id="{{ $zoneId ?? '' }}"
          @if($isZone) style="{{ $toneStyle }}" data-start="{{ $zone['start_time'] ?? '' }}" data-end="{{ $zone['end_time'] ?? '' }}" @endif>
     <header class="pl-today-group-head">
+        @if($hasClock)
+            <span class="pl-today-zone-clock" dir="ltr" title="{{ $startLabel }}–{{ $endLabel }}">
+                <b>{{ $startLabel }}</b>
+                <i class="bi bi-arrow-down-short" aria-hidden="true"></i>
+                <span>{{ $endLabel }}</span>
+            </span>
+        @endif
         <span class="pl-today-group-dot" aria-hidden="true"></span>
         <button type="button" class="pl-today-group-toggle"
                 aria-expanded="{{ $isEmpty ? 'false' : 'true' }}" aria-controls="{{ $bodyId }}"
@@ -53,12 +60,10 @@
             <span class="pl-today-group-names">
                 <span class="pl-today-group-name">{{ $label }}</span>
                 <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}</span>
+                @if(!empty($hint))
+                    <span class="pl-today-group-hint">{{ $hint }}</span>
+                @endif
             </span>
-            @if($hasClock)
-                <span class="pl-today-group-time" dir="ltr" title="{{ __('Duration') }}">
-                    {{ $startLabel }}<i class="bi bi-arrow-left-short" aria-hidden="true"></i>{{ $endLabel }}
-                </span>
-            @endif
             <i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>
         </button>
         @if($isZone)
@@ -74,7 +79,6 @@
     </header>
     @if($hasClock)
         <div class="pl-today-zone-span">
-            <span class="pl-today-zone-span-time" dir="ltr">{{ $startLabel }} — {{ $endLabel }}</span>
             @if($spanMinutes > 0)
                 <span class="pl-today-zone-span-dur">{{ __('Duration') }} {{ app_num($hm($spanMinutes)) }}</span>
             @endif
@@ -130,7 +134,7 @@
     @if($hasClock)
         <div class="pl-today-zone-end" aria-hidden="true">
             <span class="pl-today-zone-end-line"></span>
-            <span class="pl-today-zone-end-label" dir="ltr">{{ $endLabel }}</span>
+            <span class="pl-today-zone-end-label" dir="ltr">{{ __('Ends') }} {{ $endLabel }}</span>
         </div>
     @endif
 </section>

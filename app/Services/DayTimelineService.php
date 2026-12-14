@@ -632,7 +632,11 @@ class DayTimelineService
         foreach ($byZone as $zid => $bucket) {
             $planned = array_sum(array_column($bucket['rows'], 'planned_minutes'));
             $actual = array_sum(array_column($bucket['rows'], 'actual_minutes'));
+            /* Keep the flat meta keys and also expose the same array under
+               `zone`: older readers (board, now/next, ramp, week) read the
+               nested shape. Without it every zone lost its id and clock. */
             $zoneOut[] = $bucket['zone'] + [
+                'zone' => $bucket['zone'],
                 'rows' => $bucket['rows'],
                 'planned_minutes' => $planned,
                 'actual_minutes' => $actual,

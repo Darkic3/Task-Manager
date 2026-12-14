@@ -86,7 +86,32 @@
 #plTodayHost .pl-today-group-empty{padding:6px 8px;color:#b8b1d1;font-size:10.8px;font-weight:700;}
 #plTodayHost .pl-today-zone-end{display:flex;align-items:center;gap:6px;padding:2px 12px 7px;}
 #plTodayHost .pl-today-zone-end-line{flex:1;border-top:1px dashed #f0ecfa;}
-#plTodayHost .pl-today-zone-end-label{font-size:9px;font-weight:800;color:#c3bdd8;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-zone-end-label{font-size:9.4px;font-weight:800;color:#a9a2c4;font-variant-numeric:tabular-nums;background:#fff;border:1px solid #f2eefb;border-radius:999px;padding:0 8px;line-height:1.9;}
+
+/* zone identity — the clock is the anchor of every section */
+#plTodayHost .pl-today-group.is-zone{border-top:2px solid color-mix(in srgb,var(--zone-c,#a78bfa) 30%,#fff);}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-head{flex-wrap:wrap;}
+#plTodayHost .pl-today-group.is-zone.is-empty .pl-today-zone-clock{opacity:.72;}
+#plTodayHost .pl-today-group.is-now .pl-today-group-head{background:linear-gradient(135deg,#ecfdf5,#f7fffb);}
+#plTodayHost .pl-today-group.is-now .pl-today-zone-clock{border-color:#bbf7d0;background:#f0fdf4;}
+#plTodayHost .pl-today-group.is-now .pl-today-zone-clock b{color:#047857;}
+#plTodayHost .pl-today-zone-clock{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;padding:3px 6px;border-radius:9px;background:#fff;border:1px solid var(--zone-line,#ece7fb);line-height:1.15;flex:none;}
+#plTodayHost .pl-today-zone-clock b{font-size:13px;font-weight:900;color:var(--zone-c,#6d28d9);font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
+#plTodayHost .pl-today-zone-clock i{font-size:10px;line-height:1;color:var(--zone-line,#c4b5fd);}
+#plTodayHost .pl-today-zone-clock span{font-size:9.4px;font-weight:800;color:#a9a2c4;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-group-hint{flex-basis:100%;font-size:9.6px;font-weight:700;color:#b0a9c9;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-names{flex:1;}
+
+/* colour legend of the day timeline */
+#plTodayHost .pl-today-legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 9px;font-size:9.6px;font-weight:700;color:#8b84a8;}
+#plTodayHost .pl-today-legend-item{display:inline-flex;align-items:center;gap:4px;}
+#plTodayHost .pl-today-legend-item i{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex:none;}
+#plTodayHost .pl-today-legend-item.is-task i{background:#93c5fd;}
+#plTodayHost .pl-today-legend-item.is-bundle i{background:#f0abfc;}
+#plTodayHost .pl-today-legend-item.is-workout i{background:#fb7185;}
+#plTodayHost .pl-today-legend-item.is-routine i{background:#a78bfa;}
+#plTodayHost .pl-today-legend-time{margin-inline-start:auto;color:#b0a9c9;}
+@media (max-width:640px){#plTodayHost .pl-today-legend-time{display:none;}}
 
 /* real clock rail — the zone body becomes a time line: one continuous rail
    in the inline-start gutter, a node per row and the clock of each row. */

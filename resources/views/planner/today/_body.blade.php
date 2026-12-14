@@ -32,6 +32,20 @@
         </div>
     @endif
 
+    @php
+        $hasRows = !empty($unzoned) || !empty($routines)
+            || collect($zones ?? [])->sum(fn ($zone) => (int) ($zone['item_count'] ?? 0)) > 0;
+    @endphp
+    @if($hasRows)
+        <div class="pl-today-legend" role="note">
+            <span class="pl-today-legend-item is-task"><i aria-hidden="true"></i>{{ __('Task') }}</span>
+            <span class="pl-today-legend-item is-bundle"><i aria-hidden="true"></i>{{ __('Box') }}</span>
+            <span class="pl-today-legend-item is-workout"><i aria-hidden="true"></i>{{ __('Workout') }}</span>
+            <span class="pl-today-legend-item is-routine"><i aria-hidden="true"></i>{{ __('Routine') }}</span>
+            <span class="pl-today-legend-time">{{ __('Each item shows its clock next to the time line.') }}</span>
+        </div>
+    @endif
+
     @php $decisionQueue = $decision_queue ?? ['total' => 0]; @endphp
     @if((int) ($decisionQueue['total'] ?? 0) > 0)
         <div class="pl-today-queue">
@@ -49,10 +63,6 @@
 
     @include('planner.today._goal', ['goalData' => $goalData])
 
-    @php
-        $hasRows = !empty($unzoned) || !empty($routines)
-            || collect($zones ?? [])->sum(fn ($zone) => (int) ($zone['item_count'] ?? 0)) > 0;
-    @endphp
     @if($hasRows)
         @foreach($zones ?? [] as $zone)
             @include('planner.today._zone', [
@@ -69,6 +79,7 @@
                 'variant' => 'unzoned',
                 'label' => __('No time slot'),
                 'groupKey' => 'unzoned',
+                'hint' => __('Tasks without a time'),
             ])
         @endif
 
@@ -78,6 +89,7 @@
                 'variant' => 'routines',
                 'label' => __('Routines'),
                 'groupKey' => 'routines',
+                'hint' => __('Repeating habits'),
             ])
         @endif
     @else
