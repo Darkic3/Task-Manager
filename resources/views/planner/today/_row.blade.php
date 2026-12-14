@@ -5,6 +5,7 @@
     $payload = $row['payload'] ?? [];
     $meta = $row['meta'] ?? [];
     $taskId = $payload['task_id'] ?? null;
+    $itemId = $payload['plan_item_id'] ?? null;
     $actions = $row['actions'] ?? [];
     $formId = fn (string $name) => 'plt-'.$name.'-'.preg_replace('/[^a-z0-9]+/i', '-', (string) $row['key']);
     $workoutHref = null;
@@ -15,10 +16,11 @@
             ? route('workouts.sessions.show', $sessionId)
             : ($workoutDayId ? route('workouts.days.show', $workoutDayId) : null);
     }
+    $isDone = $state === 'completed';
     $stateIcon = match (true) {
-        $state === 'completed' => 'bi-check-lg',
-        in_array($state, ['skipped', 'cancelled', 'violated'], true) => 'bi-x-lg',
-        in_array($state, ['in_progress', 'partial'], true) => 'bi-play-fill',
+        $isDone => 'bi-check-circle-fill',
+        in_array($state, ['skipped', 'cancelled', 'violated'], true) => 'bi-x-circle-fill',
+        in_array($state, ['in_progress', 'partial'], true) => 'bi-play-circle-fill',
         $kind === 'routine' => 'bi-arrow-repeat',
         $kind === 'workout' => 'bi-heart-pulse',
         default => 'bi-circle',
@@ -32,12 +34,13 @@
     $boxTotal = count($boxMembers);
     $boxDone = count(array_filter($boxMembers, fn ($m) => ($m['status'] ?? '') === 'done'));
     $boxPct = $boxTotal > 0 ? (int) round($boxDone / $boxTotal * 100) : 0;
+    $boxComplete = $boxTotal > 0 && $boxDone === $boxTotal;
 @endphp
 <div class="pl-today-row is-{{ $kind }} is-{{ $state }}"
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
-     data-plt-task="{{ $payload['task_id'] ?? '' }}"
-     data-plt-item="{{ $payload['plan_item_id'] ?? '' }}"
+     data-plt-task="{{ $taskId ?? '' }}"
+     data-plt-item="{{ $itemId ?? '' }}"
      data-actions="{{ implode(',', $actions) }}"
      @if($canDrag) draggable="true" @endif>
     <span class="pl-today-rail" aria-hidden="true"></span>
@@ -45,30 +48,54 @@
     <div class="pl-today-main">
         <div class="pl-today-title-line">
             <span class="pl-today-title">{{ $row['title'] }}</span>
+            @if($isDone)
+                <span class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ __('Done') }}</span>
+            @endif
             @if(!empty($row['subtitle']))
                 <span class="pl-today-sub">{{ $row['subtitle'] }}</span>
             @endif
         </div>
         @if($boxTotal > 0)
-            <div class="pl-today-box">
+            <div class="pl-today-box {{ $boxComplete ? 'is-done' : '' }}">
                 <div class="pl-today-box-top">
-                    <span class="pl-today-box-label">{{ __('Execution box') }}</span>
+                    <span class="pl-today-box-label"><i class="bi bi-collection" aria-hidden="true"></i>{{ __('Execution box') }}</span>
                     <span class="pl-today-box-count">{{ app_num($boxDone) }}/{{ app_num($boxTotal) }}</span>
                 </div>
                 <div class="pl-today-box-bar" role="progressbar" aria-valuenow="{{ $boxPct }}"
                      aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $boxPct }}%"></i></div>
                 <ul class="pl-today-box-list">
-                    @foreach(array_slice($boxMembers, 0, 6) as $member)
+                    @foreach($boxMembers as $member)
                         @php $memberDone = ($member['status'] ?? '') === 'done'; @endphp
-                        <li class="{{ $memberDone ? 'is-done' : '' }}">
-                            <i class="bi {{ $memberDone ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i>
-                            <span>{{ $member['title'] }}</span>
+                        <li>
+                            <button type="button" class="pl-today-box-item {{ $memberDone ? 'is-done' : '' }}"
+                                    @if($itemId)
+                                        data-plt-action="bundle-member"
+                                        data-plt-url="{{ route('plans.bundles.members.update', ['item' => $itemId, 'task' => $member['task_id']]) }}"
+                                        data-plt-status="{{ $memberDone ? 'pending' : 'done' }}"
+                                    @else
+                                        disabled
+                                    @endif
+                                    title="{{ $memberDone ? __('Mark as not done') : __('Done') }}">
+                                <i class="bi {{ $memberDone ? 'bi-check-square-fill' : 'bi-square' }}" aria-hidden="true"></i>
+                                <span>{{ $member['title'] }}</span>
+                            </button>
                         </li>
                     @endforeach
-                    @if($boxTotal > 6)
-                        <li class="pl-today-box-more">+{{ app_num($boxTotal - 6) }}</li>
-                    @endif
                 </ul>
+                @if($itemId && (in_array('bundle_finish', $actions, true) || in_array('bundle_members', $actions, true)))
+                    <div class="pl-today-box-foot">
+                        @if(in_array('bundle_finish', $actions, true))
+                            <button type="button" class="pl-today-box-btn is-primary" data-plt-form-toggle="{{ $formId('bundle') }}">
+                                <i class="bi bi-flag" aria-hidden="true"></i>{{ __('Record result') }}
+                            </button>
+                        @endif
+                        @if(in_array('bundle_members', $actions, true))
+                            <button type="button" class="pl-today-box-btn" data-plt-form-toggle="{{ $formId('box') }}">
+                                <i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit box topics') }}
+                            </button>
+                        @endif
+                    </div>
+                @endif
             </div>
         @endif
         @if($chips)

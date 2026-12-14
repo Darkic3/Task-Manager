@@ -3100,5 +3100,8 @@
     "All topics of a box must belong to one project.": "همهٔ موضوع‌های باکس باید به یک پروژه تعلق داشته باشند.",
     "All topics of a box must belong to one section.": "همهٔ موضوع‌های باکس باید به یک بخش تعلق داشته باشند.",
     "This box has no project or section to look in.": "این باکس پروژه یا بخشی برای جست‌وجو ندارد.",
-    "Study session": "جلسهٔ مطالعه"
+    "Study session": "جلسهٔ مطالعه",
+    "More": "بیشتر",
+    "Run": "اجرا",
+    "Time & effort": "زمان و مقدار"
 }

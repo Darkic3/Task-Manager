@@ -116,4 +116,34 @@ class BundleBoxMembersTest extends TestCase
         $this->assertNotContains($d->id, $ids);
         $this->assertNotContains($a->id, $ids);
     }
+
+    /**
+     * A due task that already sits inside a box must not get a second row.
+     */
+    public function test_box_topics_with_a_due_date_show_once_on_the_board(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $project = Project::create(['user_id' => $user->id, 'name' => 'Habits']);
+        $date = today()->toDateString();
+        $a = Task::create(['user_id' => $user->id, 'project_id' => $project->id, 'title' => 'Topic A', 'status' => 'to_do', 'due_date' => $date]);
+        $b = Task::create(['user_id' => $user->id, 'project_id' => $project->id, 'title' => 'Topic B', 'status' => 'to_do', 'due_date' => $date]);
+
+        $this->bundle($user, [$a, $b], $date);
+
+        $board = app(\App\Services\Plan\TodayBoardService::class)->forDay($user, today(), false);
+        $rows = collect($board['zones'])->flatMap(fn ($z) => $z['rows'])
+            ->merge($board['unzoned'])
+            ->merge($board['routines'])
+            ->values();
+
+        $tasksOfA = $rows->filter(fn ($r) => (int) ($r['payload']['task_id'] ?? 0) === $a->id);
+        $tasksOfB = $rows->filter(fn ($r) => (int) ($r['payload']['task_id'] ?? 0) === $b->id);
+        $this->assertCount(0, $tasksOfA, 'the topic of a box must not get its own row');
+        $this->assertCount(0, $tasksOfB, 'the topic of a box must not get its own row');
+
+        $boxes = $rows->where('kind', 'bundle');
+        $this->assertCount(1, $boxes);
+        $this->assertCount(2, $boxes->first()['meta']['members']);
+    }
 }

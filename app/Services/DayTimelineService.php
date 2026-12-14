@@ -179,9 +179,22 @@ class DayTimelineService
         }
 
         // H2: due tasks with no PlanItem on this day join the same list.
-        $scheduledTaskIds = $items
-            ->filter(fn ($i) => empty($i->is_bundle) && $i->task_id)
-            ->pluck('task_id')->map(fn ($v) => (int) $v)->flip();
+        // A task already inside a box counts as scheduled: the box shows it.
+        $scheduledTaskIds = [];
+        foreach ($items as $item) {
+            if (! empty($item->is_bundle)) {
+                foreach (($item->members ?? collect()) as $member) {
+                    if ($member->task_id) {
+                        $scheduledTaskIds[(int) $member->task_id] = true;
+                    }
+                }
+
+                continue;
+            }
+            if ($item->task_id) {
+                $scheduledTaskIds[(int) $item->task_id] = true;
+            }
+        }
         $entriesByTask = $freeEntries->groupBy(fn ($e) => $e->task_id !== null ? (int) $e->task_id : '__none');
         foreach (($bundle['dueTasks'] ?? collect()) as $dueTask) {
             if (! $dueTask->due_date || $dueTask->due_date->toDateString() !== $dayKey) {

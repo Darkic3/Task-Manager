@@ -132,7 +132,7 @@ class TodayBoardService
             ->flip()
             ->all();
         if ($bundleMemberIds !== []) {
-            $keep = fn (TodayRow $row) => ! ($row->kind === TodayRow::KIND_TASK
+            $keep = fn (TodayRow $row) => ! (in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN], true)
                 && isset($bundleMemberIds[(int) ($row->payload['task_id'] ?? 0)]));
             $all = array_values(array_filter($all, $keep));
             foreach ($zones as &$zone) {
@@ -145,17 +145,17 @@ class TodayBoardService
         }
 
         /* Safety net: one row per identity. A plan item is one row, and a task
-           is one row even if both a task row and a plan row exist. */
+           is one row even if both a task row and a plan row exist. Several
+           plan items of the same task on one day also fold into one row. */
         $seen = [];
         $dedupe = function (array $rows) use (&$seen): array {
             return array_values(array_filter($rows, function (TodayRow $row) use (&$seen): bool {
                 $taskId = (int) ($row->payload['task_id'] ?? 0);
                 $itemId = (int) ($row->payload['plan_item_id'] ?? 0);
-                $key = match (true) {
-                    $itemId > 0 => 'item:'.$itemId,
-                    $taskId > 0 && in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN], true) => 'task:'.$taskId,
-                    default => $row->key,
-                };
+                $byTask = in_array($row->kind, [TodayRow::KIND_TASK, TodayRow::KIND_PLAN], true) && $taskId > 0;
+                $key = $byTask
+                    ? 'task:'.$taskId
+                    : ($itemId > 0 ? 'item:'.$itemId : $row->key);
                 if (isset($seen[$key])) {
                     return false;
                 }
