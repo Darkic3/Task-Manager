@@ -287,7 +287,7 @@ class TodayRowFactory
         $actions = [];
 
         if ($kind === TodayRow::KIND_TASK) {
-            $actions = ['toggle', 'timer', 'focus', 'study', 'postpone', 'clear_day', 'open', 'rename', 'estimate', 'assign_zone'];
+            $actions = ['toggle', 'timer', 'focus', 'study', 'postpone', 'clear_day', 'open', 'rename', 'estimate', 'assign_zone', 'destroy'];
             $actions[] = ! empty($raw['is_failed']) ? 'unfail' : 'fail';
 
             return $actions;
@@ -326,6 +326,7 @@ class TodayRowFactory
         }
         if (! empty($ids['task_id'])) {
             $actions[] = 'replace';
+            $actions[] = 'destroy';
         }
 
         return $actions;

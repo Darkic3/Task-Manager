@@ -8,7 +8,7 @@
     $blockIcon = ['auto' => 'bi-square', 'block' => 'bi-square-fill', 'skip' => 'bi-slash-circle'][$blockOverride] ?? 'bi-square';
     $menu = array_values(array_intersect($actions, [
         'postpone', 'clear_day', 'fail', 'unfail', 'rename', 'estimate', 'assign_zone',
-        'focus', 'study', 'edit_actuals', 'set_time', 'carry', 'skip', 'replace',
+        'focus', 'study', 'edit_actuals', 'set_time', 'carry', 'skip', 'replace', 'destroy',
         'bundle_members', 'bundle_finish', 'block', 'goal_class',
         'routine_log', 'routine_slip', 'routine_skip', 'routine_postpone',
     ]));
@@ -20,12 +20,8 @@
         || (in_array('estimate', $menu, true) && $taskId)
         || (in_array('rename', $menu, true) && $taskId);
     $hasMove = (in_array('postpone', $menu, true) && $taskId)
-        || (in_array('clear_day', $menu, true) && $taskId)
-        || (in_array('carry', $menu, true) && $itemId)
         || (in_array('assign_zone', $menu, true) && $taskId && !empty($zones));
-    $hasClose = (in_array('skip', $menu, true) && $itemId)
-        || (in_array('replace', $menu, true) && $itemId)
-        || (in_array('fail', $menu, true) && $taskId)
+    $hasClose = (in_array('replace', $menu, true) && $itemId)
         || (in_array('unfail', $menu, true) && $taskId)
         || (in_array('block', $menu, true) && $blockEntryId)
         || (in_array('routine_skip', $menu, true))
@@ -128,21 +124,8 @@
             @if($hasMove)
                 <span class="pl-today-menu-cap">{{ __('Move') }}</span>
                 @if(in_array('postpone', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-postpone" data-plt-mode="tomorrow" data-plt-url="{{ route('planner.tasks.postpone', $taskId) }}">
-                        <i class="bi bi-arrow-90deg-down" aria-hidden="true"></i> {{ __('Postpone to tomorrow') }}
-                    </button>
                     <button type="button" data-plt-form-toggle="{{ $formId('task-date') }}">
                         <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ __('Move to date') }}
-                    </button>
-                @endif
-                @if(in_array('carry', $menu, true) && $itemId)
-                    <button type="button" data-plt-action="plan-carry" data-plt-url="{{ route('plans.items.carry', $itemId) }}">
-                        <i class="bi bi-arrow-right" aria-hidden="true"></i> {{ __('Tomorrow') }}
-                    </button>
-                @endif
-                @if(in_array('clear_day', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-postpone" data-plt-mode="clear" data-plt-url="{{ route('planner.tasks.postpone', $taskId) }}">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i> {{ __('Remove from My Day') }}
                     </button>
                 @endif
                 @if(in_array('assign_zone', $menu, true) && $taskId && !empty($zones))
@@ -161,19 +144,9 @@
             @endif
             @if($hasClose)
                 <span class="pl-today-menu-cap">{{ __('Close') }}</span>
-                @if(in_array('skip', $menu, true) && $itemId)
-                    <button type="button" class="danger" data-plt-action="plan-cancel" data-plt-url="{{ route('plans.items.cancel', $itemId) }}">
-                        <i class="bi bi-slash-circle" aria-hidden="true"></i> {{ __('Skip') }}
-                    </button>
-                @endif
                 @if(in_array('replace', $menu, true) && $itemId)
                     <button type="button" data-plt-form-toggle="{{ $formId('replace') }}">
                         <i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{ __('What did you do instead?') }}
-                    </button>
-                @endif
-                @if(in_array('fail', $menu, true) && $taskId)
-                    <button type="button" class="danger" data-plt-action="task-fail" data-plt-url="{{ route('planner.tasks.fail', $taskId) }}">
-                        <i class="bi bi-x-octagon" aria-hidden="true"></i> {{ __('Mark as failed') }}
                     </button>
                 @endif
                 @if(in_array('unfail', $menu, true) && $taskId)

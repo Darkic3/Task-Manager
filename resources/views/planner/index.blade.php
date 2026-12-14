@@ -3068,7 +3068,7 @@ body:has(.pl-task-menu.is-open)::before {
         </nav>
 
         {{-- H2: the legacy NextUp hero is gone while the Today-plan fragment is on. --}}
-        @if(! empty($nextUp ?? null) && empty($tlxEnabled))
+        @if(! empty($nextUp ?? null) && empty($tlxEnabled) && ($todayView ?? 'timeline') !== 'timeline')
         <div class="pl-hero">
             @include('planner._next-up', ['nextUp' => $nextUp ?? null, 'date' => $date])
         </div>

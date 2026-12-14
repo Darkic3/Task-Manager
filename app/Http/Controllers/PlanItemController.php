@@ -1149,10 +1149,18 @@ class PlanItemController extends Controller
         }
 
         $week = $item->plan->week_start->toDateString();
+        $linkedTask = $item->task_id
+            ? \App\Models\Task::where('id', $item->task_id)->where('user_id', Auth::id())->first()
+            : null;
         // Deleting an allocation never deletes the task (FK is nullOnDelete
         // in the other direction). Linked time entries and day logs survive
         // too — their plan_item_id is nulled, preserving the actuals.
         $item->delete();
+        // The task's execution day follows its remaining allocations; with
+        // none left the due date no longer pulls it into this day.
+        if ($linkedTask) {
+            \App\Services\Plan\TaskSchedulingService::syncDueDateFromItems(Auth::user(), $linkedTask);
+        }
         $this->forgetGoalWeekCard(Auth::user(), $week);
 
         if ($request->expectsJson()) {

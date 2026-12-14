@@ -462,6 +462,8 @@
       case 'plan-carry':
       case 'plan-cancel':
         return send(actionUrl, 'POST', {}).then(after);
+      case 'plan-remove':
+        return send(actionUrl, 'DELETE', {}).then(after);
       case 'block':
         return send(actionUrl, 'PATCH', { state: btn.getAttribute('data-plt-next') }).then(after);
       case 'goal-class':
@@ -472,6 +474,19 @@
         return send(actionUrl + (actionUrl.indexOf('?') >= 0 ? '&' : '?') + 'date=' + encodeURIComponent(actionDate), 'POST', {}).then(after);
       case 'bundle-member':
         return send(actionUrl, 'PATCH', { status: btn.getAttribute('data-plt-status') }).then(after);
+      case 'task-destroy': {
+        var confirmText = (i18n.deleteTask || 'Delete this task? This cannot be undone.');
+        var askDelete;
+        if (typeof window.confirmSwal === 'function') {
+          askDelete = window.confirmSwal(confirmText, { isDelete: true });
+        } else {
+          askDelete = Promise.resolve(window.confirm(confirmText));
+        }
+        return askDelete.then(function (ok) {
+          if (!ok) return;
+          return send(actionUrl, 'DELETE', {}).then(after);
+        });
+      }
       default:
         return;
     }

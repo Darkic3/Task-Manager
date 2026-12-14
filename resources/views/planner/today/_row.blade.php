@@ -58,14 +58,23 @@
         @if($boxTotal > 0)
             <div class="pl-today-box {{ $boxComplete ? 'is-done' : '' }}">
                 <div class="pl-today-box-top">
-                    <span class="pl-today-box-label"><i class="bi bi-collection" aria-hidden="true"></i>{{ __('Execution box') }}</span>
-                    <span class="pl-today-box-count">{{ app_num($boxDone) }}/{{ app_num($boxTotal) }}</span>
+                    <span class="pl-today-box-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>
+                    <span class="pl-today-box-head">
+                        <span class="pl-today-box-label">{{ __('Execution box') }}</span>
+                        <span class="pl-today-box-sub">{{ app_num($boxDone) }} / {{ app_num($boxTotal) }} {{ __('topics') }}{{ $boxComplete ? ' · '.__('Done') : '' }}</span>
+                    </span>
+                    <span class="pl-today-box-count">{{ app_num($boxPct) }}%</span>
                 </div>
                 <div class="pl-today-box-bar" role="progressbar" aria-valuenow="{{ $boxPct }}"
                      aria-valuemin="0" aria-valuemax="100"><i style="width:{{ $boxPct }}%"></i></div>
                 <ul class="pl-today-box-list">
                     @foreach($boxMembers as $member)
-                        @php $memberDone = ($member['status'] ?? '') === 'done'; @endphp
+                        @php
+                            $memberDone = ($member['status'] ?? '') === 'done';
+                            $memberMeta = [];
+                            if (!empty($member['minutes'])) { $memberMeta[] = app_num((int) $member['minutes']).' '.__('min'); }
+                            if (!empty($member['quantity'])) { $memberMeta[] = app_num($member['quantity']).(($member['unit'] ?? null) ? ' '.$member['unit'] : ''); }
+                        @endphp
                         <li>
                             <button type="button" class="pl-today-box-item {{ $memberDone ? 'is-done' : '' }}"
                                     @if($itemId)
@@ -76,8 +85,11 @@
                                         disabled
                                     @endif
                                     title="{{ $memberDone ? __('Mark as not done') : __('Done') }}">
-                                <i class="bi {{ $memberDone ? 'bi-check-square-fill' : 'bi-square' }}" aria-hidden="true"></i>
-                                <span>{{ $member['title'] }}</span>
+                                <i class="bi {{ $memberDone ? 'bi-check-circle-fill' : 'bi-circle' }}" aria-hidden="true"></i>
+                                <span class="pl-today-box-item-title">{{ $member['title'] }}</span>
+                                @if($memberMeta)
+                                    <span class="pl-today-box-item-meta" dir="ltr">{{ implode(' · ', $memberMeta) }}</span>
+                                @endif
                             </button>
                         </li>
                     @endforeach
@@ -120,6 +132,34 @@
     </div>
     @if($openHref)
         <a class="pl-today-open" href="{{ $openHref }}" aria-label="{{ __('Open') }}"><i class="bi bi-arrow-up-right"></i></a>
+    @endif
+    @php
+        $dayPlanActs = [];
+        if ($taskId && $kind === 'task') {
+            $dayPlanActs[] = ['act' => 'task-postpone', 'mode' => 'clear', 'url' => route('planner.tasks.postpone', $taskId), 'icon' => 'bi-box-arrow-up', 'label' => __('Remove from today')];
+            $dayPlanActs[] = ['act' => 'task-fail', 'url' => route('planner.tasks.fail', $taskId), 'icon' => 'bi-x-octagon', 'label' => __('Not done'), 'danger' => true];
+            $dayPlanActs[] = ['act' => 'task-postpone', 'mode' => 'tomorrow', 'url' => route('planner.tasks.postpone', $taskId), 'icon' => 'bi-arrow-right', 'label' => __('Tomorrow')];
+            $dayPlanActs[] = ['act' => 'task-destroy', 'url' => route('tasks.destroy', $taskId), 'icon' => 'bi-trash3', 'label' => __('Delete task'), 'danger' => true, 'title' => $row['title']];
+        } elseif ($itemId && in_array($kind, ['plan', 'bundle', 'standalone'], true)) {
+            $dayPlanActs[] = ['act' => 'plan-remove', 'url' => route('plans.items.destroy', $itemId), 'icon' => 'bi-box-arrow-up', 'label' => __('Remove from today')];
+            $dayPlanActs[] = ['act' => 'plan-cancel', 'url' => route('plans.items.cancel', $itemId), 'icon' => 'bi-x-octagon', 'label' => __('Not done'), 'danger' => true];
+            $dayPlanActs[] = ['act' => 'plan-carry', 'url' => route('plans.items.carry', $itemId), 'icon' => 'bi-arrow-right', 'label' => __('Tomorrow')];
+        }
+    @endphp
+    @if($dayPlanActs)
+        <div class="pl-today-daybar" role="group" aria-label="{{ __('Day plan') }}">
+            <span class="pl-today-daybar-label"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ __('Day plan') }}</span>
+            @foreach($dayPlanActs as $planAct)
+                <button type="button" class="pl-today-daybar-btn {{ !empty($planAct['danger']) ? 'is-danger' : '' }}"
+                        data-plt-action="{{ $planAct['act'] }}"
+                        data-plt-url="{{ $planAct['url'] }}"
+                        @if(!empty($planAct['mode'])) data-plt-mode="{{ $planAct['mode'] }}" @endif
+                        @if(!empty($planAct['title'])) data-plt-title="{{ $planAct['title'] }}" @endif
+                        title="{{ $planAct['label'] }}">
+                    <i class="bi {{ $planAct['icon'] }}" aria-hidden="true"></i>{{ $planAct['label'] }}
+                </button>
+            @endforeach
+        </div>
     @endif
     <div class="pl-today-forms">
         @include('planner.today._forms', [

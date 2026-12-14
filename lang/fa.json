@@ -3103,5 +3103,12 @@
     "Study session": "جلسهٔ مطالعه",
     "More": "بیشتر",
     "Run": "اجرا",
-    "Time & effort": "زمان و مقدار"
+    "Time & effort": "زمان و مقدار",
+    "Delete task": "حذف تسک",
+    "Delete this task? This cannot be undone.": "این تسک حذف شود؟ این کار برگشت‌پذیر نیست.",
+    "Left": "باقی‌مانده",
+    "Free": "بازهٔ آزاد",
+    "Duration": "مدت",
+    "Day plan": "برنامهٔ این روز",
+    "Remove from today": "حذف از امروز"
 }
