@@ -2,7 +2,16 @@
      box and the existing-task picker into one place: browse projects → chapters
      → sections, tick the tasks (or a whole parent), then give the whole
      selection ONE time box on today's timeline.
+     The time box is flexible: a day zone, exact hours, or no time at all.
      Used only inside #plTodayHost (today_view=today). Other views keep their boxes. --}}
+@php
+    $dayZones = [];
+    if (auth()->check()) {
+        $zoneService = app(\App\Services\DayZoneService::class);
+        $zoneService->ensureDefaults(auth()->user());
+        $dayZones = $zoneService->resolveForDate(auth()->user(), $date);
+    }
+@endphp
 <div class="pl-qa" id="plTodayAdd" hidden
      data-date="{{ $date->toDateString() }}"
      data-add-url="{{ route('plans.add') }}"
@@ -63,9 +72,35 @@
             <div class="pta-list" id="plTodayAddList" role="listbox" aria-multiselectable="true"
                  aria-label="{{ __('Tasks') }}"></div>
             <div class="pta-picked" id="plTodayAddPicked" hidden></div>
+
             <div class="pta-box">
                 <span class="pl-qa-label">{{ __('Time box') }}</span>
-                <div class="pl-qa-row">
+                <div class="pta-modes" role="group" aria-label="{{ __('Time box') }}">
+                    <button type="button" class="pta-mode active" data-pta-mode="zone">
+                        <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> {{ __('Day zone') }}
+                    </button>
+                    <button type="button" class="pta-mode" data-pta-mode="clock">
+                        <i class="bi bi-clock" aria-hidden="true"></i> {{ __('Exact time') }}
+                    </button>
+                    <button type="button" class="pta-mode" data-pta-mode="none">
+                        <i class="bi bi-dash-circle" aria-hidden="true"></i> {{ __('No time box') }}
+                    </button>
+                </div>
+
+                <div class="pta-zones" data-pta-mode-panel="zone" id="plTodayAddZones">
+                    @foreach($dayZones as $zoneRow)
+                        <button type="button" class="pta-zone" data-pta-zone="{{ $zoneRow['zone']->id }}">
+                            <span class="pta-zone-dot" style="background:{{ $zoneRow['zone']->color ?: '#8b5cf6' }}"></span>
+                            <span class="pta-zone-name">{{ __($zoneRow['name']) }}</span>
+                            @if(!empty($zoneRow['start_time']) && !empty($zoneRow['end_time']))
+                                <small dir="ltr">{{ app_num($zoneRow['start_time']) }}–{{ app_num($zoneRow['end_time']) }}</small>
+                            @endif
+                        </button>
+                    @endforeach
+                    <button type="button" class="pta-zone is-clear" data-pta-zone="">{{ __('No zone') }}</button>
+                </div>
+
+                <div class="pl-qa-row" data-pta-mode-panel="clock" hidden>
                     <div class="pl-qa-field">
                         <span class="pl-qa-label">{{ __('Start') }}</span>
                         <input type="time" id="plTodayAddStart">
@@ -79,8 +114,11 @@
                         <input type="text" id="plTodayAddDuration" readonly value="—">
                     </div>
                 </div>
-                <p class="pta-hint">{{ __('Every selected task sits in this one time box on the timeline.') }}</p>
+
+                <p class="pta-hint" data-pta-mode-panel="none" hidden>{{ __('No time: the task stays in the “No time slot” group.') }}</p>
+                <p class="pta-hint">{{ __('Time is optional. Pick a zone, or type exact hours.') }}</p>
             </div>
+
             <div class="pl-qa-actions pl-qa-actions-split">
                 <button type="button" class="pl-qa-secondary" data-pta-close>{{ __('Cancel') }}</button>
                 <button type="button" class="pta-submit" id="plTodayAddSubmit" disabled>{{ __('Add to today') }}</button>
@@ -105,6 +143,7 @@
                             <input type="time" name="end_time" id="plTodayAddNewEnd">
                         </div>
                     </div>
+                    <p class="pta-hint">{{ __('Leave the hours empty if you do not know them yet.') }}</p>
                     <div class="pl-qa-actions pl-qa-actions-split">
                         <button type="button" class="pl-qa-secondary" data-pta-close>{{ __('Cancel') }}</button>
                         <button type="submit" class="pta-submit">{{ __('Add task') }}</button>
@@ -158,7 +197,7 @@
 #plTodayAdd .pta-crumb-sep{color:#cbd5e1;font-size:10px;}
 #plTodayAdd .pta-selectall{border:1px solid #ddd6fe;background:#fff;color:#6d28d9;border-radius:8px;padding:4px 10px;font-size:10.8px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;}
 #plTodayAdd .pta-selectall:hover{background:#f5f3ff;}
-#plTodayAdd .pta-list{max-height:min(44vh,380px);overflow:auto;padding:6px 12px 8px;display:flex;flex-direction:column;gap:4px;}
+#plTodayAdd .pta-list{max-height:min(40vh,340px);overflow:auto;padding:6px 12px 8px;display:flex;flex-direction:column;gap:4px;}
 #plTodayAdd .pta-folder{display:flex;align-items:center;gap:8px;border:1.5px solid #e2e8f0;background:#fafbfc;border-radius:11px;padding:8px 11px;cursor:pointer;font-family:inherit;text-align:start;width:100%;color:#334155;}
 #plTodayAdd .pta-folder:hover{background:#f5f3ff;border-color:#c4b5fd;color:#5b21b6;}
 #plTodayAdd .pta-folder>i{color:#7c3aed;font-size:13px;}
@@ -178,11 +217,11 @@
 #plTodayAdd .pta-chip button{border:0;background:none;color:#94a3b8;cursor:pointer;font-size:11px;padding:0;line-height:1;}
 #plTodayAdd .pta-chip button:hover{color:#b91c1c;}
 #plTodayAdd .pta-box{padding:4px 16px 12px;border-top:1px solid #f1f5f9;margin-top:2px;}
-#plTodayAdd .pta-box .pl-qa-row{display:flex;gap:8px;}
+#plTodayAdd .pta-box .pl-qa-row{display:flex;gap:8px;margin-top:8px;}
 #plTodayAdd .pta-box input[type="time"],#plTodayAdd .pta-box input[type="text"]{flex:1;min-width:0;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:12.5px;color:#334155;outline:none;background:#fafbfc;min-height:40px;font-family:inherit;}
 #plTodayAdd .pta-box input[readonly]{color:#64748b;background:#f1f5f9;}
 #plTodayAdd .pta-box input:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.12);background:#fff;}
-#plTodayAdd .pta-hint{margin:6px 0 0;font-size:10.5px;font-weight:700;color:#94a3b8;}
+#plTodayAdd .pta-hint{margin:6px 0 0;font-size:10.5px;font-weight:700;color:#94a3b8;line-height:1.7;}
 #plTodayAdd .pta-select{min-height:42px;border:1.5px solid #e2e8f0;border-radius:12px;padding:9px 12px;font:inherit;font-size:12.5px;color:#334155;background:#fafbfc;width:100%;}
 #plTodayAdd .pta-submit{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#7c3aed 0%,#6d28d9 100%);color:#fff;border:none;border-radius:12px;padding:11px 24px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 6px 18px -6px rgba(124,58,237,.55);transition:all .18s;}
 #plTodayAdd .pta-submit:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 22px -6px rgba(124,58,237,.65);}
@@ -191,9 +230,28 @@
 #plTodayAdd [data-pta-panel]{display:flex;flex-direction:column;min-height:0;}
 #plTodayAdd [data-pta-panel][hidden]{display:none;}
 #plTodayAdd [data-pta-panel="existing"]{max-height:min(78vh,760px);}
+#plTodayAdd .pta-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#f1f5f9;border-radius:12px;padding:4px;margin-top:6px;}
+#plTodayAdd .pta-mode{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:transparent;border-radius:9px;min-height:34px;font:inherit;font-size:11.5px;font-weight:800;color:#64748b;cursor:pointer;transition:all .16s;}
+#plTodayAdd .pta-mode:hover{background:rgba(255,255,255,.6);}
+#plTodayAdd .pta-mode.active{background:#fff;color:#5b21b6;border-color:#ddd6fe;box-shadow:0 3px 10px rgba(124,58,237,.12);}
+#plTodayAdd .pta-mode.active>i{color:#7c3aed;}
+#plTodayAdd [data-pta-mode-panel][hidden]{display:none;}
+#plTodayAdd .pta-zones{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+#plTodayAdd .pta-zones[hidden]{display:none;}
+#plTodayAdd .pta-zone{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #e2e8f0;background:#fafbfc;color:#475569;border-radius:999px;padding:5px 11px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;transition:all .16s;}
+#plTodayAdd .pta-zone:hover{border-color:#c4b5fd;color:#6d28d9;background:#faf5ff;}
+#plTodayAdd .pta-zone.is-active{background:linear-gradient(135deg,#ede9fe,#e0e7ff);border-color:#a78bfa;color:#5b21b6;}
+#plTodayAdd .pta-zone.is-clear{border-style:dashed;color:#94a3b8;}
+#plTodayAdd .pta-zone-dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #fff;}
+#plTodayAdd .pta-zone small{font-size:10px;font-weight:700;color:#94a3b8;font-variant-numeric:tabular-nums;}
+#plTodayAdd .pta-zone.is-active small{color:#7c3aed;}
+html[dir="rtl"] #plTodayAdd .pta-folder>i:last-child{transform:rotate(180deg);}
+html[dir="rtl"] #plTodayAdd .pta-crumb-sep{transform:rotate(180deg);display:inline-block;}
+html[dir="rtl"] #plTodayAdd .pta-crumb,html[dir="rtl"] #plTodayAdd .pta-task-title,html[dir="rtl"] #plTodayAdd .pta-folder-name{letter-spacing:0;}
 @media (max-width:575.98px){
-  #plTodayAdd .pta-list{max-height:36vh;}
+  #plTodayAdd .pta-list{max-height:32vh;}
   #plTodayAdd .pta-box .pl-qa-row{flex-wrap:wrap;}
   #plTodayAdd .pta-box .pl-qa-field{min-width:calc(50% - 4px);}
+  #plTodayAdd .pta-mode{font-size:10.5px;padding:0 4px;}
 }
 </style>

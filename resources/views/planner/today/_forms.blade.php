@@ -8,6 +8,24 @@
         default => 'not_started',
     };
 @endphp
+@if($itemId)
+    <div class="pl-today-form" id="{{ $formId('done') }}" hidden>
+        <form data-plt-form data-plt-done data-plt-method="POST"
+              action="{{ route('plans.items.execution', $itemId) }}"
+              @if($taskId) data-plt-task-toggle="{{ route('planner.tasks.toggle', $taskId) }}" @endif>
+            <div class="pl-today-form-grid">
+                <label>{{ __('Duration (minutes)') }}<input type="number" name="actual_minutes" min="1" max="1440" inputmode="numeric"></label>
+                <label>{{ __('Start') }}<input type="time" name="done_start"></label>
+                <label>{{ __('End') }}<input type="time" name="done_end"></label>
+            </div>
+            <p class="pl-today-form-hint">{{ __('Leave it empty to record the planned time.') }}</p>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Record done') }}</button>
+            </div>
+        </form>
+    </div>
+@endif
 @if($itemId && in_array('edit_actuals', $actions, true))
     <div class="pl-today-form" id="{{ $formId('actuals') }}" hidden>
         <form data-plt-form data-plt-method="POST" action="{{ route('plans.items.execution', $itemId) }}">

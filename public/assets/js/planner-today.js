@@ -589,6 +589,40 @@
     if (!form) return;
     e.preventDefault();
 
+    /* ✓ with time: minutes, or start/end, then complete the task as well. */
+    if (form.hasAttribute('data-plt-done')) {
+      var fd = new FormData(form);
+      var minutes = fd.get('actual_minutes');
+      var dStart = fd.get('done_start');
+      var dEnd = fd.get('done_end');
+      if ((!minutes || minutes === '') && dStart && dEnd) {
+        var sa = String(dStart).split(':').map(Number);
+        var ea = String(dEnd).split(':').map(Number);
+        var calc = (ea[0] * 60 + ea[1]) - (sa[0] * 60 + sa[1]);
+        if (calc > 0) minutes = String(calc);
+      }
+      var donePayload = { execution_status: 'completed' };
+      if (minutes) donePayload.actual_minutes = Number(minutes);
+      var taskToggleUrl = form.getAttribute('data-plt-task-toggle');
+      var doneBtn = form.querySelector('[type="submit"]');
+      if (doneBtn) doneBtn.disabled = true;
+      send(form.action, 'POST', donePayload)
+        .then(function (json) {
+          if (taskToggleUrl) {
+            return send(taskToggleUrl, 'POST', {}).then(function () { return json; });
+          }
+          return json;
+        })
+        .then(function (json) {
+          var box = form.closest('.pl-today-form');
+          if (box) box.hidden = true;
+          return after(json);
+        })
+        .catch(function (err) { showToast(err.message || i18n.generic); })
+        .finally(function () { if (doneBtn) doneBtn.disabled = false; });
+      return;
+    }
+
     var method = (form.getAttribute('data-plt-method') || 'POST').toUpperCase();
     var data = {};
     new FormData(form).forEach(function (value, key) {

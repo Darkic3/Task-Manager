@@ -1,6 +1,6 @@
 /* Today-only combined add box.
  * Merges: browse projects → chapters → sections → tasks, multi-select,
- * one shared time box, new task, day log.
+ * one shared time box (day zone / exact hours / no time), new task, day log.
  * Scoped to #plTodayAdd; exposed as window.PlannerTodayAdd.
  */
 (function () {
@@ -27,10 +27,13 @@
   var startEl = document.getElementById('plTodayAddStart');
   var endEl = document.getElementById('plTodayAddEnd');
   var durationEl = document.getElementById('plTodayAddDuration');
+  var zonesEl = document.getElementById('plTodayAddZones');
 
   var picked = new Map();   // task id -> { title, minutes }
   var shown = [];           // task rows of the current list
   var current = '';         // '' = roots, '0' = no project, else project id
+  var mode = 'zone';        // zone | clock | none
+  var zoneId = '';          // '' = no zone
   var browsing = false;
   var busy = false;
 
@@ -55,6 +58,9 @@
         return { ok: res.ok, status: res.status, body: body };
       });
     });
+  }
+  function post(url, data) {
+    return jsonFetch(url, { method: 'POST', body: JSON.stringify(data || {}) });
   }
   function note(text) {
     listEl.innerHTML = '';
@@ -90,11 +96,33 @@
     if (durationEl) durationEl.value = m ? fmtMinutes(m) : '—';
   }
 
+  /* ── Time box mode ─────────────────────────────────────────── */
+  function syncMode() {
+    root.querySelectorAll('[data-pta-mode]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-pta-mode') === mode);
+    });
+    root.querySelectorAll('[data-pta-mode-panel]').forEach(function (p) {
+      p.hidden = p.getAttribute('data-pta-mode-panel') !== mode;
+    });
+    if (zonesEl) {
+      zonesEl.querySelectorAll('[data-pta-zone]').forEach(function (b) {
+        var val = b.getAttribute('data-pta-zone') || '';
+        b.classList.toggle('is-active', mode === 'zone' && val !== '' && val === zoneId);
+      });
+    }
+  }
+  function setMode(next) {
+    mode = next || 'zone';
+    syncMode();
+  }
+  function setZone(id) {
+    zoneId = id == null ? '' : String(id);
+    syncMode();
+  }
+
   /* ── Selection summary ─────────────────────────────────────── */
   function syncPicked() {
     var n = picked.size;
-    var total = 0;
-    picked.forEach(function (t) { total += t.minutes || 0; });
     pickedEl.innerHTML = '';
     pickedEl.hidden = n === 0;
     picked.forEach(function (t, id) {
@@ -219,6 +247,7 @@
 
   function renderCrumbs(payload) {
     crumbsEl.innerHTML = '';
+    var sepChar = document.documentElement.getAttribute('dir') === 'rtl' ? '‹' : '›';
     var makeBtn = function (label, target, isCurrent) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -238,7 +267,7 @@
     var sep = function () {
       var s = document.createElement('span');
       s.className = 'pta-crumb-sep';
-      s.textContent = '›';
+      s.textContent = sepChar;
       return s;
     };
     crumbsEl.appendChild(makeBtn(L('all', 'All projects'), '', current === ''));
@@ -306,19 +335,17 @@
     });
   }
 
-  function fillTimes(start, end) {
-    start = start || '';
-    end = end || '';
-    startEl.value = start;
-    endEl.value = end;
+  function setClock(start, end) {
+    startEl.value = start || '';
+    endEl.value = end || '';
     var ns = document.getElementById('plTodayAddNewStart');
     var ne = document.getElementById('plTodayAddNewEnd');
     var ls = document.getElementById('plTodayAddLogStart');
     var le = document.getElementById('plTodayAddLogEnd');
-    if (ns) ns.value = start;
-    if (ls) ls.value = start;
-    if (ne) ne.value = end;
-    if (le) le.value = end;
+    if (ns) ns.value = start || '';
+    if (ls) ls.value = start || '';
+    if (ne) ne.value = end || '';
+    if (le) le.value = end || '';
     syncDuration();
   }
 
@@ -327,7 +354,14 @@
     root.hidden = false;
     document.body.classList.add('pl-modal-open');
     switchTab(tab || 'existing');
-    if ('start' in opts || 'end' in opts) fillTimes(opts.start, opts.end);
+    if (opts.zoneId !== undefined && opts.zoneId !== null && opts.zoneId !== '') {
+      setZone(opts.zoneId);
+      setMode('zone');
+      if (opts.start || opts.end) setClock(opts.start, opts.end);
+    } else if ('start' in opts || 'end' in opts) {
+      if (opts.start || opts.end) { setMode('clock'); setClock(opts.start, opts.end); }
+      else setClock('', '');
+    }
     if ((tab || 'existing') === 'existing') {
       if (!browsing && !listEl.children.length) loadBrowse(current);
       setTimeout(function () { if (searchEl) searchEl.focus(); }, 40);
@@ -342,6 +376,7 @@
         if (inp) inp.focus();
       }, 40);
     }
+    syncMode();
     syncPicked();
   }
   function close() {
@@ -372,18 +407,25 @@
     busy = true;
     submitEl.classList.add('is-loading');
     syncPicked();
-    jsonFetch(addUrl, {
-      method: 'POST',
-      body: JSON.stringify({
-        task_ids: Array.from(picked.keys()),
-        date: date,
-        start_time: startEl.value || null,
-        end_time: endEl.value || null,
-        // One shared time box: 2+ tasks become ONE bundle card, a single task
-        // stays a single item. Never two timed rows on top of each other.
-        mode: picked.size >= 2 ? 'bundle' : 'single',
-      }),
-    }).then(function (res) {
+
+    var payload = {
+      task_ids: Array.from(picked.keys()),
+      date: date,
+      start_time: null,
+      end_time: null,
+      day_zone_id: null,
+      // 2+ tasks become ONE bundle card with this time box, a single task
+      // stays a single item. Never two timed rows on top of each other.
+      mode: picked.size >= 2 ? 'bundle' : 'single',
+    };
+    if (mode === 'clock') {
+      payload.start_time = startEl.value || null;
+      payload.end_time = endEl.value || null;
+    } else if (mode === 'zone' && zoneId) {
+      payload.day_zone_id = Number(zoneId);
+    }
+
+    post(addUrl, payload).then(function (res) {
       busy = false;
       submitEl.classList.remove('is-loading');
       if (!res.ok || res.body.ok === false) throw new Error(res.body.message || L('error', 'Something went wrong.'));
@@ -415,17 +457,11 @@
     var end = form.querySelector('[name="end_time"]').value || null;
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    jsonFetch(quickUrl, {
-      method: 'POST',
-      body: JSON.stringify({ title: title, date: date, priority: 'medium' }),
-    }).then(function (res) {
+    post(quickUrl, { title: title, date: date, priority: 'medium' }).then(function (res) {
       if (!res.ok || !res.body.task || !res.body.task.id) throw new Error(res.body.message || L('error', 'Something went wrong.'));
       var taskId = Number(res.body.task.id);
       if (!start && !end) return null;
-      return jsonFetch(addUrl, {
-        method: 'POST',
-        body: JSON.stringify({ task_ids: [taskId], date: date, start_time: start, end_time: end, mode: 'single' }),
-      });
+      return post(addUrl, { task_ids: [taskId], date: date, start_time: start, end_time: end, mode: 'single' });
     }).then(function (second) {
       if (second && (!second.ok || second.body.ok === false)) throw new Error(L('error', 'Something went wrong.'));
       btn.disabled = false;
@@ -445,15 +481,12 @@
     if (!title) return;
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    jsonFetch(logUrl, {
-      method: 'POST',
-      body: JSON.stringify({
-        title: title,
-        date: date,
-        start_time: form.querySelector('[name="start_time"]').value || null,
-        end_time: form.querySelector('[name="end_time"]').value || null,
-        goal_class: form.querySelector('[name="goal_class"]').value || null,
-      }),
+    post(logUrl, {
+      title: title,
+      date: date,
+      start_time: form.querySelector('[name="start_time"]').value || null,
+      end_time: form.querySelector('[name="end_time"]').value || null,
+      goal_class: form.querySelector('[name="goal_class"]').value || null,
     }).then(function (res) {
       btn.disabled = false;
       if (!res.ok || res.body.ok === false) throw new Error(res.body.message || L('error', 'Something went wrong.'));
@@ -471,6 +504,14 @@
     if (e.target.closest('[data-pta-close]')) { close(); return; }
     var tabBtn = e.target.closest('[data-pta-tab]');
     if (tabBtn) { open(tabBtn.getAttribute('data-pta-tab')); return; }
+    var modeBtn = e.target.closest('[data-pta-mode]');
+    if (modeBtn) { setMode(modeBtn.getAttribute('data-pta-mode')); return; }
+    var zoneBtn = e.target.closest('[data-pta-zone]');
+    if (zoneBtn) {
+      var next = zoneBtn.getAttribute('data-pta-zone') || '';
+      setZone(next === zoneId ? '' : next);
+      return;
+    }
     if (e.target.closest('#plTodayAddSubmit')) { submitSelection(); return; }
     if (e.target.closest('#plTodayAddSelectAll')) {
       var allOn = shown.length > 0 && shown.every(function (t) { return picked.has(Number(t.id)); });
@@ -527,8 +568,11 @@
     open(opener.getAttribute('data-pltoday-add') || 'existing', {
       start: opener.getAttribute('data-start') || '',
       end: opener.getAttribute('data-end') || '',
+      zoneId: opener.getAttribute('data-zone-id') || '',
     });
   }, true);
+
+  syncMode();
 
   window.PlannerTodayAdd = {
     open: open,

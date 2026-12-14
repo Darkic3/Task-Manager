@@ -41,10 +41,15 @@
     <a class="pl-today-act is-primary" href="{{ $workoutHref }}"
        title="{{ __('Start') }}" aria-label="{{ __('Start') }}"><i class="bi bi-play-fill"></i></a>
 @endif
-@if(count($menu))
+@if(count($menu) || $itemId)
     <details class="pl-today-menu">
         <summary class="pl-today-act" aria-label="{{ __('More actions') }}" title="{{ __('More actions') }}"><i class="bi bi-three-dots"></i></summary>
         <div class="pl-today-menu-list">
+            @if($itemId)
+                <button type="button" data-plt-form-toggle="{{ $formId('done') }}">
+                    <i class="bi bi-check2-circle"></i> {{ __('Done with time') }}
+                </button>
+            @endif
             @if(in_array('focus', $menu, true) && $taskId)
                 <button type="button" data-plt-action="task-focus" data-plt-task="{{ $taskId }}"
                         data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">

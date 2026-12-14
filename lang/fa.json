@@ -3063,5 +3063,21 @@
     "Edit time/quantity": "ویرایش زمان/مقدار",
     "Approximate": "تقریبی",
     "Log work": "ثبت کار",
-    "Recent": "اخیراً"
+    "Recent": "اخیراً",
+    "Day zone": "زون روز",
+    "No time box": "بدون بازه",
+    "Add to today": "افزودن به امروز",
+    "Existing tasks": "تسک‌های موجود",
+    "Time box": "بازهٔ انجام",
+    "Pick tasks, then give them one time box": "تسک‌ها را انتخاب کن، بعد یک بازهٔ انجام به آن‌ها بده",
+    "Select all here": "انتخاب همه در این بخش",
+    "bundle": "بسته",
+    "Added to today.": "به امروز اضافه شد.",
+    "No tasks here. Pick another folder.": "اینجا تسکی نیست. پوشهٔ دیگری را باز کن.",
+    "Time is optional. Pick a zone, or type exact hours.": "زمان اختیاری است. یک زون انتخاب کن یا ساعت دقیق بنویس.",
+    "Leave the hours empty if you do not know them yet.": "اگر ساعت را نمی‌دانی، خالی بگذار.",
+    "No time: the task stays in the “No time slot” group.": "بدون زمان: تسک در گروه «بدون بازه» می‌ماند.",
+    "Done with time": "ثبت انجام با زمان",
+    "Leave it empty to record the planned time.": "خالی بگذار تا زمان برنامه‌ریزی‌شده ثبت شود.",
+    "Record done": "ثبت انجام"
 }
