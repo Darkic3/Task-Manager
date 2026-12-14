@@ -7,30 +7,12 @@
 <div id="plTodayRoot" class="pl-today" data-date="{{ $date }}">
     @include('planner.today._nownext', ['nowNext' => $now_next ?? []])
 
-    <div class="pl-today-summary" role="status">
-        <span>{{ __('Planned') }} <b dir="ltr">{{ app_num($hm($summary['planned_minutes'] ?? 0)) }}</b></span>
-        <span class="pl-today-dot" aria-hidden="true">·</span>
-        <span>{{ __('Done') }} <b dir="ltr">{{ app_num($hm($summary['done_minutes'] ?? 0)) }}</b></span>
-        <span class="pl-today-dot" aria-hidden="true">·</span>
-        <span>{{ __('Unplanned') }} <b dir="ltr">{{ app_num($hm($summary['unplanned_minutes'] ?? 0)) }}</b></span>
-        <span class="pl-today-dot" aria-hidden="true">·</span>
-        <span>{{ __('Routines') }} <b dir="ltr">{{ app_num($counts['routines_done'] ?? 0) }}/{{ app_num($counts['routines_total'] ?? 0) }}</b></span>
-        <span class="pl-today-dot" aria-hidden="true">·</span>
-        <span>{{ __('Open') }} <b>{{ app_num($counts['open'] ?? 0) }}</b></span>
-    </div>
-
-    @php
-        $plannedMinutes = (int) ($summary['planned_minutes'] ?? 0);
-        $doneMinutes = (int) ($summary['done_minutes'] ?? 0);
-        $dayPct = $plannedMinutes > 0 ? min(100, (int) round($doneMinutes / $plannedMinutes * 100)) : 0;
-    @endphp
-    @if($plannedMinutes > 0)
-        <div class="pl-today-progress" role="progressbar" aria-valuenow="{{ $dayPct }}"
-             aria-valuemin="0" aria-valuemax="100" aria-label="{{ __('Day progress') }}">
-            <i style="width:{{ $dayPct }}%"></i>
-            <span>{{ app_num($dayPct) }}%</span>
-        </div>
-    @endif
+    @include('planner.today._daypath', [
+        'zones' => $zones ?? [],
+        'summary' => $summary,
+        'counts' => $counts,
+        'date' => $date,
+    ])
 
     @php
         $hasRows = !empty($unzoned) || !empty($routines)
@@ -45,6 +27,7 @@
             <span class="pl-today-legend-time">{{ __('Each item shows its clock next to the time line.') }}</span>
         </div>
     @endif
+
 
     @php $decisionQueue = $decision_queue ?? ['total' => 0]; @endphp
     @if((int) ($decisionQueue['total'] ?? 0) > 0)

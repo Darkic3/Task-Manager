@@ -314,6 +314,57 @@
     });
   }
 
+  /* ── Day path: live clock head and jumps to a zone ───────────── */
+  function paintDayPath() {
+    if (!body) return;
+    var path = body.querySelector('[data-plt-daypath]');
+    if (!path) return;
+    var start = toMinutes(path.getAttribute('data-start'));
+    var end = toMinutes(path.getAttribute('data-end'));
+    if (start === null || end === null || end <= start) return;
+    var now = new Date();
+    var mins = now.getHours() * 60 + now.getMinutes();
+    var inside = mins >= start && mins <= end;
+    var pct = Math.max(0, Math.min(100, (mins - start) / (end - start) * 100));
+    path.style.setProperty('--now', pct.toFixed(2) + '%');
+    var past = path.querySelector('[data-plt-daypath-past]');
+    if (past) past.style.width = pct.toFixed(2) + '%';
+    var head = path.querySelector('[data-plt-daypath-now]');
+    if (head) {
+      head.hidden = !inside;
+      var clock = head.querySelector('b');
+      if (clock) {
+        clock.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      }
+    }
+  }
+
+  /* Opens the day at the zone that holds the current clock — once per date. */
+  var nowScrolledFor = null;
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function focusNowZone() {
+    if (!body || nowScrolledFor === date) return;
+    var zone = body.querySelector('.pl-today-group.is-zone.is-now');
+    if (!zone) return;
+    nowScrolledFor = date;
+    var toggle = zone.querySelector('.pl-today-group-toggle');
+    if (zone.classList.contains('is-collapsed') && toggle) toggle.click();
+    zone.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  function jumpToZone(id) {
+    if (!body || !id) return;
+    var zone = body.querySelector('.pl-today-group[data-zone-id="' + String(id) + '"]');
+    if (!zone) return;
+    var toggle = zone.querySelector('.pl-today-group-toggle');
+    if (zone.classList.contains('is-collapsed') && toggle) toggle.click();
+    zone.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    zone.classList.add('is-jump');
+    window.setTimeout(function () { zone.classList.remove('is-jump'); }, 1200);
+  }
+
   /* ── Load / refresh ─────────────────────────────────────────── */
   function errorBox() {
     var box = document.createElement('div');
@@ -351,6 +402,8 @@
         if (countEl) countEl.textContent = json.counts ? String(json.counts.items || '') : '';
         applyZoneStates(body);
         paintNow();
+        paintDayPath();
+        focusNowZone();
         paintCloseBar();
         body.removeAttribute('aria-busy');
         document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: json.date } }));
@@ -563,6 +616,11 @@
     }
     if (e.target.closest('[data-plt-close-bar]')) {
       dismissCloseBar();
+      return;
+    }
+    var zoneJump = e.target.closest('[data-plt-goto-zone]');
+    if (zoneJump) {
+      jumpToZone(zoneJump.getAttribute('data-plt-goto-zone'));
       return;
     }
     var gapBtn = e.target.closest('[data-plt-gap-log]');
@@ -860,10 +918,12 @@
   }
   setInterval(refreshNowNext, 60000);
   setInterval(paintCloseBar, 60000);
+  setInterval(paintDayPath, 60000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
       refreshNowNext();
       paintCloseBar();
+      paintDayPath();
     }
   });
 
