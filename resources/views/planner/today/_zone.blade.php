@@ -40,7 +40,7 @@
         </button>
         @if($isZone)
             <button type="button" class="pl-today-group-add"
-                    data-plans-add
+                    data-pltoday-add="existing"
                     data-date="{{ $date }}"
                     data-zone-id="{{ $zoneId ?? '' }}"
                     data-zone-name="{{ $zone['name'] ?? '' }}"

@@ -23,7 +23,8 @@
                     aria-label="{{ __('Day review') }}" title="{{ __('Day review') }}">
                 <i class="bi bi-moon-stars" aria-hidden="true"></i>
             </button>
-            <button type="button" class="pl-today-add" data-plans-add data-date="{{ $date->toDateString() }}"
+            <button type="button" class="pl-today-add" data-pltoday-add="existing"
+                    data-date="{{ $date->toDateString() }}"
                     aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
             </button>
@@ -75,6 +76,7 @@
         <button type="button" data-plt-close-bar aria-label="{{ __('Dismiss') }}">✕</button>
     </div>
 
+    @include('planner.today._add-modal', ['date' => $date])
     @include('plans._add-sheet', ['addSheetDay' => $date])
     @include('plans.bundles._picker-modal')
 </section>

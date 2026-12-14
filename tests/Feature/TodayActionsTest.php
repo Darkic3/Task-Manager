@@ -100,7 +100,7 @@ class TodayActionsTest extends TestCase
         $this->assertStringContainsString('data-plt-action="task-toggle"', $html);
         $this->assertStringContainsString('data-plt-action="routine-toggle"', $html);
         $this->assertStringContainsString('data-plt-form-toggle', $html);
-        $this->assertStringContainsString('data-plans-add', $html);
+        $this->assertStringContainsString('data-pltoday-add', $html);
     }
 
     public function test_nownext_endpoint_returns_the_live_strip(): void
@@ -134,6 +134,7 @@ class TodayActionsTest extends TestCase
             ->assertOk()->getContent();
 
         $this->assertStringContainsString('id="plTodayHost"', $html);
+        $this->assertStringContainsString('id="plTodayAdd"', $html);
         $this->assertStringContainsString('id="plansAddSheet"', $html);
         $this->assertStringContainsString('id="bundlePickerBackdrop"', $html);
     }

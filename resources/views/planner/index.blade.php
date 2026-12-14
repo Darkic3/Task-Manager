@@ -2953,12 +2953,22 @@ body:has(.pl-task-menu.is-open)::before {
                     <i class="bi {{ $isFa ? 'bi-chevron-left' : 'bi-chevron-right' }}"></i>
                 </a>
             </div>
+                @if(($todayView ?? 'timeline') === 'today')
+                {{-- Today filter: both buttons open the merged Today add box. --}}
+                <button type="button" class="pl-add-btn" data-pltoday-add="log">
+                    <i class="bi bi-journal-plus"></i> {{ __('Log work') }}
+                </button>
+                <button type="button" class="pl-add-btn" data-pltoday-add="new">
+                    <i class="bi bi-plus-lg"></i> {{ __('Add') }}
+                </button>
+                @else
                 <button type="button" class="pl-add-btn" data-pl-daylog-open>
                     <i class="bi bi-journal-plus"></i> {{ __('Log work') }}
                 </button>
                 <button type="button" class="pl-add-btn" onclick="openTaskAddModal('new')">
                     <i class="bi bi-plus-lg"></i> {{ __('Add') }}
                 </button>
+                @endif
                 <details class="pl-more-menu">
                     <summary class="pl-more-btn" aria-label="⋯">⋯</summary>
                     <div class="pl-more-pop">
@@ -6949,6 +6959,7 @@ body:has(.pl-task-menu.is-open)::before {
 @push('scripts')
 <script src="{{ asset('assets/js/tlx.js') }}" defer></script>
 <script src="{{ asset('assets/js/planner-today.js') }}?v={{ filemtime(public_path('assets/js/planner-today.js')) }}" defer></script>
+<script src="{{ asset('assets/js/planner-today-add.js') }}?v={{ filemtime(public_path('assets/js/planner-today-add.js')) }}" defer></script>
 <script src="{{ asset('assets/js/plans-add-sheet.js') }}" defer></script>
 @endpush
 @push('scripts')

@@ -44,6 +44,22 @@
   }
   var lastPayload = null;
 
+  /* The Today filter has one merged add box (browse + select + time box).
+     It replaces the shared sheet here only; other views keep their own boxes. */
+  function openAddBox(tab, opts) {
+    var map = { task: 'existing', existing: 'existing', plan: 'new', new: 'new', log: 'log' };
+    if (window.PlannerTodayAdd) {
+      window.PlannerTodayAdd.open(map[tab] || 'existing', opts || null);
+      return;
+    }
+    if (window.openPlansAddSheet) {
+      window.openPlansAddSheet({ date: date, start: (opts || {}).start || '', end: (opts || {}).end || '' }, tab === 'log' ? 'log' : (tab === 'plan' ? 'plan' : 'task'));
+      return;
+    }
+    var opener = host.querySelector('[data-pltoday-add], [data-plans-add]');
+    if (opener) opener.click();
+  }
+
   function csrf() {
     var m = document.querySelector('meta[name="csrf-token"]');
     return m ? m.getAttribute('content') : '';
@@ -496,9 +512,10 @@
     var gapBtn = e.target.closest('[data-plt-gap-log]');
     if (gapBtn) {
       closeReview();
-      if (window.openPlansAddSheet) {
-        window.openPlansAddSheet({ date: date, start: gapBtn.getAttribute('data-start'), end: gapBtn.getAttribute('data-end') }, 'log');
-      }
+      openAddBox('log', {
+        start: gapBtn.getAttribute('data-start') || '',
+        end: gapBtn.getAttribute('data-end') || '',
+      });
       return;
     }
     var reviewBackdrop = e.target.closest('[data-plt-review-backdrop]');
@@ -534,13 +551,7 @@
 
     var addTab = e.target.closest('[data-plt-add-tab]');
     if (addTab) {
-      var tabName = addTab.getAttribute('data-plt-add-tab') || 'task';
-      if (window.openPlansAddSheet) {
-        window.openPlansAddSheet({ date: date }, tabName);
-      } else {
-        var opener = host.querySelector('[data-plans-add]');
-        if (opener) opener.click();
-      }
+      openAddBox(addTab.getAttribute('data-plt-add-tab') || 'task');
       return;
     }
 
