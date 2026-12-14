@@ -346,6 +346,33 @@
     setTimeout(function () { NS.refresh(); }, 800);
   });
 
+  /* H2: day-log bottom sheet. Kept out of bindHost so it also works in
+     views without the "Today plan" host (e.g. the merged Today board). */
+  function bindDayLogSheet() {
+    var lgBody = document.getElementById('plDayLogSheetBody');
+    var lgSection = document.getElementById('lgSection');
+    if (lgSection && lgBody) lgBody.appendChild(lgSection);
+    var lgSheet = document.getElementById('plDayLogSheet');
+    if (!lgSheet || lgSheet.dataset.plBound) return;
+    lgSheet.dataset.plBound = '1';
+    document.querySelectorAll('[data-pl-daylog-open]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        lgSheet.hidden = false;
+        loadDayLogRecent();
+        var inp = document.getElementById('lgInput');
+        if (inp) inp.focus();
+      });
+    });
+    lgSheet.querySelectorAll('[data-pl-daylog-close]').forEach(function (b) {
+      b.addEventListener('click', function () { lgSheet.hidden = true; });
+    });
+    lgSheet.addEventListener('click', function (e) { if (e.target === lgSheet) lgSheet.hidden = true; });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !lgSheet.hidden) lgSheet.hidden = true;
+    });
+    enhanceDayLogSheet();
+  }
+
   function bindHost() {
     var host = document.getElementById('tlxHost');
     if (!host) return;
@@ -412,29 +439,6 @@
             rb.hidden = !rb.hidden;
           });
         }
-      }
-
-      var lgSection = document.getElementById('lgSection');
-      var lgBody = document.getElementById('plDayLogSheetBody');
-      if (lgSection && lgBody) lgBody.appendChild(lgSection);
-      var lgSheet = document.getElementById('plDayLogSheet');
-      if (lgSheet) {
-        document.querySelectorAll('[data-pl-daylog-open]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            lgSheet.hidden = false;
-            loadDayLogRecent();
-            var inp = document.getElementById('lgInput');
-            if (inp) inp.focus();
-          });
-        });
-        lgSheet.querySelectorAll('[data-pl-daylog-close]').forEach(function (b) {
-          b.addEventListener('click', function () { lgSheet.hidden = true; });
-        });
-        lgSheet.addEventListener('click', function (e) { if (e.target === lgSheet) lgSheet.hidden = true; });
-        document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape' && !lgSheet.hidden) lgSheet.hidden = true;
-        });
-        enhanceDayLogSheet();
       }
     })();
     var toggle = host.querySelector('#tlxToggle');
@@ -1097,8 +1101,12 @@
   document.addEventListener('visibilitychange', function () { paintCloseBar(); });
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindHost);
+    document.addEventListener('DOMContentLoaded', function () {
+      bindDayLogSheet();
+      bindHost();
+    });
   } else {
+    bindDayLogSheet();
     bindHost();
   }
 })();
