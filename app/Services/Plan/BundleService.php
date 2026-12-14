@@ -24,8 +24,9 @@ final class BundleService
     /**
      * Expand selection: leaf = itself (unless completed), parent = all open
      * leaves underneath in DFS (sort_order,id). No duplicates, cap 40.
+     * A selected parent is never a member; `parent_id` carries it instead.
      *
-     * @return array{member_ids:int[],already_done:int[]}
+     * @return array{member_ids:int[],already_done:int[],parent_id:?int}
      */
     public static function expandSelection(User $user, array $taskIds): array
     {
@@ -83,7 +84,13 @@ final class BundleService
         $done = array_values(array_unique($done));
         abort_if(count($out) > self::MAX_MEMBERS, 422, __('Too many topics in one bundle (max :n).', ['n' => self::MAX_MEMBERS]));
 
-        return ['member_ids' => $out, 'already_done' => $done];
+        $parentId = null;
+        if ($out !== []) {
+            $memberTasks = collect($out)->map(fn ($id) => $byId->get($id))->filter()->values();
+            $parentId = self::dominantParentId($memberTasks);
+        }
+
+        return ['member_ids' => $out, 'already_done' => $done, 'parent_id' => $parentId];
     }
 
     /**
@@ -169,7 +176,7 @@ final class BundleService
     }
 
     /** @param array<int,array{task_id:int,planned_quantity?:?float,planned_minutes?:?int}> $members */
-    public static function create(User $user, string $date, ?string $period, ?string $start, ?string $end, ?int $zoneId, ?string $title, array $members, ?int $totalMinutes = null, ?string $weekStart = null): PlanItem
+    public static function create(User $user, string $date, ?string $period, ?string $start, ?string $end, ?int $zoneId, ?string $title, array $members, ?int $totalMinutes = null, ?string $weekStart = null, ?int $parentTaskId = null): PlanItem
     {
         abort_if($members === [], 422, __('A bundle needs at least one topic.'));
         abort_if(count($members) > self::MAX_MEMBERS, 422, __('Too many topics in one bundle (max :n).', ['n' => self::MAX_MEMBERS]));
@@ -183,8 +190,11 @@ final class BundleService
             abort_if(! $t, 403);
         }
 
-        return DB::transaction(function () use ($user, $date, $period, $start, $end, $zoneId, $title, $members, $tasks, $totalMinutes, $weekStart) {
+        return DB::transaction(function () use ($user, $date, $period, $start, $end, $zoneId, $title, $members, $tasks, $totalMinutes, $weekStart, $parentTaskId) {
             $weekStart ??= WeeklyPlan::weekStartFor($date)->toDateString();
+            // The box stands for one section: its parent task, never a member.
+            $parentTaskId ??= self::dominantParentId($tasks->values());
+            $title = $title ?: self::defaultTitle($tasks->values(), $parentTaskId);
             $plan = WeeklyPlan::firstOrCreate(
                 ['user_id' => $user->id, 'week_start' => $weekStart],
                 ['status' => WeeklyPlan::STATUS_DRAFT]
@@ -205,7 +215,8 @@ final class BundleService
             $item = $plan->items()->create([
                 'user_id' => $user->id,
                 'task_id' => null,
-                'title' => $title ?: self::defaultTitle($tasks->values()),
+                'parent_task_id' => $parentTaskId,
+                'title' => $title,
                 'date' => $date,
                 'period' => $period,
                 'start_time' => $start,
@@ -343,6 +354,7 @@ final class BundleService
             $members = $item->members()->get();
             $units = $members->pluck('quantity_unit')->filter()->unique();
             $item->update([
+                'parent_task_id' => self::dominantParentId($tasks->values()),
                 'expected_minutes' => (int) $members->sum('planned_minutes') ?: null,
                 'expected_quantity' => $units->count() === 1 ? round((float) $members->sum('planned_quantity'), 1) : null,
                 'quantity_unit' => $units->count() === 1 ? $units->first() : null,
@@ -391,22 +403,75 @@ final class BundleService
         ])->values()->all();
     }
 
-    public static function defaultTitle(Collection $tasks): string
+    /**
+     * Default box name: the shared parent task, else the dominant project.
+     * The topic count stays out of the title — the card subtitle shows it.
+     *
+     * @param  Collection  $tasks  member tasks with id, parent_id, project_id
+     */
+    public static function defaultTitle(Collection $tasks, ?int $parentTaskId = null): string
     {
-        $parents = $tasks->pluck('parent_id')->filter()->unique()->values();
-        if ($parents->count() === 1) {
-            $parent = Task::find($parents->first(), ['id', 'title']);
-            if ($parent) {
-                return $parent->title.' ('.$tasks->count().' '.__('topics').')';
+        $parentTaskId ??= self::dominantParentId($tasks);
+        if ($parentTaskId !== null) {
+            $title = Task::where('id', $parentTaskId)->value('title');
+            if (is_string($title) && trim($title) !== '') {
+                return $title;
             }
         }
-        $proj = $tasks->pluck('project_id')->filter()->unique()->values();
-        $pname = null;
-        if ($proj->count() === 1) {
-            $pname = Project::where('id', $proj->first())->value('name');
+        $projectId = self::dominantProjectId($tasks);
+        if ($projectId !== null) {
+            $name = Project::where('id', $projectId)->value('name');
+            if (is_string($name) && trim($name) !== '') {
+                return $name;
+            }
         }
 
-        return $tasks->count().' '.__('topics').($pname ? ' · '.$pname : '');
+        return __('Study bundle');
+    }
+
+    /**
+     * Parent task shared by most members. Unique winner only; a tie is null.
+     *
+     * @param  Collection  $tasks  tasks with id, parent_id
+     */
+    public static function dominantParentId(Collection $tasks): ?int
+    {
+        $counts = [];
+        foreach ($tasks as $t) {
+            if ($t->parent_id === null) {
+                continue;
+            }
+            $pid = (int) $t->parent_id;
+            $counts[$pid] = ($counts[$pid] ?? 0) + 1;
+        }
+
+        return self::uniqueTop($counts);
+    }
+
+    /** Project shared by most members. Unique winner only; a tie is null. */
+    private static function dominantProjectId(Collection $tasks): ?int
+    {
+        $counts = [];
+        foreach ($tasks as $t) {
+            if ($t->project_id === null) {
+                continue;
+            }
+            $pid = (int) $t->project_id;
+            $counts[$pid] = ($counts[$pid] ?? 0) + 1;
+        }
+
+        return self::uniqueTop($counts);
+    }
+
+    /** @param  array<int,int>  $counts */
+    private static function uniqueTop(array $counts): ?int
+    {
+        if ($counts === []) {
+            return null;
+        }
+        $top = array_keys($counts, max($counts), true);
+
+        return count($top) === 1 ? (int) $top[0] : null;
     }
 
     private static function nextSortOrder(int $planId, string $date, ?string $period): int

@@ -129,6 +129,19 @@ class PlanBundleController extends Controller
         ]);
     }
 
+    /** Inline rename from the card's ⋯ menu. Closed boxes may still be renamed. */
+    public function updateTitle(Request $request, PlanItem $item)
+    {
+        abort_if((int) $item->user_id !== (int) Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+        $data = $request->validate(['title' => 'required|string|max:120']);
+
+        $item->update(['title' => trim($data['title'])]);
+        $this->forgetGoal($request->user(), $item->date);
+
+        return response()->json(['ok' => true, 'id' => (int) $item->id, 'title' => $item->title]);
+    }
+
     public function show(PlanItem $item)
     {
         abort_if($item->user_id !== Auth::id(), 403);

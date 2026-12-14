@@ -142,6 +142,7 @@
                 <summary class="pw-mini-btn" aria-label="{{ __('More actions') }}"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
                 <div class="pw-item-menu-list" role="menu">
                     <button type="button" data-action="history" role="menuitem"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('History') }}</button>
+                    <button type="button" data-action="rename" role="menuitem"><i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename bundle') }}</button>
                     <button type="button" data-action="edit" data-bundle="1" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Edit bundle') }}</button>
                     <button type="button" class="danger" data-action="delete" role="menuitem"><i class="bi bi-trash" aria-hidden="true"></i> {{ __('Delete') }}</button>
                 </div>

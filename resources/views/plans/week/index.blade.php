@@ -1002,6 +1002,69 @@ document.addEventListener('DOMContentLoaded', function () {
         }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
     }
 
+    function patch(url, data) {
+        return fetch(url, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(data),
+        }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
+    }
+
+    /* Inline rename of a box: the ⋯ menu swaps the title for an input. */
+    function startBundleRename(card, id) {
+        var titleEl = card.querySelector('.pw-item-title');
+        if (!titleEl || titleEl.dataset.editing === '1') return;
+        var old = (card.dataset.title || titleEl.textContent || '').trim();
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 120;
+        input.value = old;
+        input.className = 'pw-item-title';
+        input.setAttribute('aria-label', @json(__('Rename bundle')));
+        input.style.cssText = 'width:100%;font:inherit;padding:2px 6px;border:1px solid #94a3b8;border-radius:6px;';
+        titleEl.dataset.editing = '1';
+        titleEl.replaceWith(input);
+        input.focus();
+        input.select();
+        var settled = false;
+        function restore() {
+            delete titleEl.dataset.editing;
+            if (input.parentNode) input.replaceWith(titleEl);
+        }
+        function finish(save) {
+            if (settled) return;
+            settled = true;
+            var value = (input.value || '').trim();
+            if (!save || value === '' || value === old) { restore(); return; }
+            patch(@json(route('plans.bundles.title', ['item' => '__ID__'])).replace('__ID__', id), { title: value })
+                .then(function (res) {
+                    if (res.status >= 400 || !res.body.ok) {
+                        showPwError(@json(__('Could not rename.')));
+                        restore();
+                        return;
+                    }
+                    titleEl.textContent = res.body.title;
+                    card.dataset.title = res.body.title;
+                    restore();
+                    pwToast(@json(__('Saved.')));
+                })
+                .catch(function () {
+                    showPwError(@json(__('Could not rename.')));
+                    restore();
+                });
+        }
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        });
+        input.addEventListener('blur', function () { finish(true); });
+    }
+
     function del(url) {
         return fetch(url, {
             method: 'DELETE',
@@ -2061,6 +2124,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 historyModal.hidden = false;
             });
+            return;
+        }
+
+        if (btn.dataset.action === 'rename') {
+            startBundleRename(card, id);
             return;
         }
 

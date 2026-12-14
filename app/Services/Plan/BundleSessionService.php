@@ -235,12 +235,15 @@ final class BundleSessionService
             }
 
             // Complete done tasks via canonical path (no separate study entries).
+            // Then walk up: a section whose children are all completed closes
+            // here too, in the same transaction.
             foreach ($activeIds as $tid) {
                 if ($states[$tid] !== 'done') {
                     continue;
                 }
                 $task = Task::where('id', $tid)->where('user_id', $user->id)->firstOrFail();
                 TaskCompletionService::complete($task->fresh());
+                TaskCompletionService::completeReadyAncestors($task->fresh());
             }
             foreach ($members as $m) {
                 $tid = (int) $m->task_id;
@@ -314,14 +317,22 @@ final class BundleSessionService
                             'planned_minutes' => null,
                         ];
                     }
+                    // The remainder keeps the same section, so the next
+                    // session can finish the parent by the same rule.
+                    $continueBase = $locked->parent_task_id
+                        ? (Task::where('id', $locked->parent_task_id)->where('user_id', $user->id)->value('title') ?: $locked->title)
+                        : $locked->title;
                     $new = BundleService::create(
                         $user, $date,
                         $rem['action'] === 'tomorrow_same_zone' ? $locked->period : ($payload['remainder']['period'] ?? $locked->period),
                         $rem['action'] === 'tomorrow_same_zone' ? ($locked->start_time ? substr((string) $locked->start_time, 0, 5) : null) : ($rem['start_time'] ?? null),
                         $rem['action'] === 'tomorrow_same_zone' ? ($locked->end_time ? substr((string) $locked->end_time, 0, 5) : null) : ($rem['end_time'] ?? null),
                         $rem['action'] === 'tomorrow_same_zone' ? $locked->day_zone_id : ($rem['day_zone_id'] ?? null),
-                        'ادامه: '.($locked->title ?? ''),
-                        $rm
+                        'ادامه: '.($continueBase ?? ''),
+                        $rm,
+                        null,
+                        null,
+                        $locked->parent_task_id
                     );
                     $new->update(['continued_from_id' => $locked->id]);
                     $new->moves()->create([

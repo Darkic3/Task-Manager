@@ -51,6 +51,7 @@ class PlanItem extends Model
         'weekly_plan_id',
         'user_id',
         'task_id',
+        'parent_task_id',
         'title',
         'date',
         'period',
@@ -92,6 +93,16 @@ class PlanItem extends Model
                 }
             } elseif ($item->task_id === null && trim((string) $item->title) === '' && $item->workout_day_id === null) {
                 throw new \InvalidArgumentException('A plan item requires either a task, a title, or a workout day.');
+            }
+
+            // The section a box stands for must belong to the plan owner.
+            if ($item->parent_task_id !== null && $item->user_id !== null) {
+                $owned = Task::where('id', $item->parent_task_id)
+                    ->where('user_id', $item->user_id)
+                    ->exists();
+                if (! $owned) {
+                    throw new \InvalidArgumentException('The parent task does not belong to the plan owner.');
+                }
             }
 
             // A task from another user can never be allocated here.
@@ -143,6 +154,12 @@ class PlanItem extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    /** Section a study box stands for (never a member of the box). */
+    public function parentTask(): BelongsTo
+    {
+        return $this->belongsTo(Task::class, 'parent_task_id');
     }
 
     public function moves(): HasMany
