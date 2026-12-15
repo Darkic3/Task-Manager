@@ -184,5 +184,28 @@ class TodayVueContractTest extends TestCase
         $this->assertStringContainsString('data-vue="0"', $off);
         $this->assertStringNotContainsString('assets/js/planner-today-vue.js', $off);
         $this->assertStringContainsString('assets/js/planner-today.js', $off);
+
+        /* URLs in the section carry the date once, not twice. */
+        foreach (['data-url', 'data-nownext-url', 'data-row-url', 'data-review-url'] as $attr) {
+            $this->assertMatchesRegularExpression('/' . $attr . '="[^"]*\?date=' . $this->day() . '"/', $on);
+            $this->assertDoesNotMatchRegularExpression('/' . $attr . '="[^"]*\?date=[^"]*\?/', $on);
+        }
+    }
+
+    public function test_fragment_accepts_a_single_date_query_with_and_without_vue(): void
+    {
+        $user = User::factory()->create();
+        $this->boxWithParent($user);
+
+        $url = route('planner.today.fragment', ['date' => $this->day()]);
+        $this->assertSame(1, substr_count($url, 'date='));
+
+        $this->actingAs($user)->getJson($url)
+            ->assertOk()->assertJson(['ok' => true, 'date' => $this->day()]);
+        $this->actingAs($user)->getJson($url . '&vue=0')
+            ->assertOk()->assertJson(['ok' => true, 'date' => $this->day()]);
+
+        $this->actingAs($user)->getJson(route('planner.today.nownext', ['date' => $this->day()]))->assertOk();
+        $this->actingAs($user)->getJson(route('planner.today.review', ['date' => $this->day()]))->assertOk();
     }
 }

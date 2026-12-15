@@ -66,6 +66,19 @@
     if (opener) opener.click();
   }
 
+  /* Single URL builder for this view: replaces an existing query key instead
+     of appending a second one (e.g. data-url already carries ?date=...). */
+  function buildUrl(base, params) {
+    if (!base) return '';
+    var u = new URL(base, window.location.origin);
+    Object.keys(params || {}).forEach(function (k) {
+      if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+        u.searchParams.set(k, String(params[k]));
+      }
+    });
+    return u.pathname + u.search + u.hash;
+  }
+
   function csrf() {
     var m = document.querySelector('meta[name="csrf-token"]');
     return m ? m.getAttribute('content') : '';
@@ -629,7 +642,7 @@
       case 'routine-toggle':
       case 'routine-skip':
       case 'routine-postpone':
-        return send(actionUrl + (actionUrl.indexOf('?') >= 0 ? '&' : '?') + 'date=' + encodeURIComponent(actionDate), 'POST', {}).then(after);
+        return send(buildUrl(actionUrl, { date: actionDate }), 'POST', {}).then(after);
       case 'bundle-member':
         return send(actionUrl, 'PATCH', { status: btn.getAttribute('data-plt-status') }).then(after);
       case 'task-destroy': {
@@ -1074,6 +1087,7 @@
   }, 1000);
 
   window.PlannerToday = {
+    url: buildUrl,
     refresh: refresh,
     payload: function () { return lastPayload; },
     get date() { return date; },

@@ -567,16 +567,20 @@
     if (res.now_next) state.now_next = res.now_next;
   }
 
+  function urlFor(base, params) {
+    return window.PlannerToday && window.PlannerToday.url ? window.PlannerToday.url(base, params) : base;
+  }
+
   function refreshRow(key) {
     if (!rowUrl || !key) return Promise.resolve(null);
-    return api(rowUrl + '?date=' + encodeURIComponent(date) + '&key=' + encodeURIComponent(key)).then(function (res) {
+    return api(urlFor(rowUrl, { date: date, key: key })).then(function (res) {
       applyRowPatch(res);
       return res;
     });
   }
   function refreshZone(zoneId) {
     if (!rowUrl || !zoneId) return refresh();
-    return api(rowUrl + '?date=' + encodeURIComponent(date) + '&zone=' + encodeURIComponent(zoneId)).then(function (res) {
+    return api(urlFor(rowUrl, { date: date, zone: zoneId })).then(function (res) {
       applyZonePatch(res);
       return res;
     });
@@ -609,7 +613,7 @@
     state.loading = true;
     body.setAttribute('aria-busy', 'true');
     var menus = openMenuSnapshot();
-    return api(url + '?date=' + encodeURIComponent(date)).then(function (json) {
+    return api(urlFor(url, { date: date })).then(function (json) {
       applyPayload(json);
       mountApp();
       restoreOpenMenus(menus);
@@ -748,9 +752,15 @@
   if (body.querySelector('#plTodayRoot')) {
     body.setAttribute('aria-busy', 'true');
   }
-  refresh().then(function (json) {
-    if (!json) return;
-    /* First paint of the island: default collapsed zones from storage. */
-    syncCollapsedFromStorage();
-  });
+  function boot() {
+    refresh().then(function (json) {
+      if (!json) return;
+      /* First paint of the island: default collapsed zones from storage. */
+      syncCollapsedFromStorage();
+    });
+  }
+  /* planner-today.js loads as a later deferred script and provides the URL
+     builder; wait for it before the first request. */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
