@@ -4,15 +4,15 @@
 
 @push('styles')
 <style>
-    .pl-lab { max-width: 760px; margin: 0 auto; padding: 18px 16px 60px; }
+    .pl-lab { max-width: 880px; margin: 0 auto; padding: 18px 16px 60px; }
     .pl-lab-note {
         display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-        margin-bottom: 14px; padding: 10px 14px;
-        border: 1px dashed #c7d2fe; border-radius: 12px;
-        background: #f5f7ff; color: #4338ca;
-        font-size: 12.5px; font-weight: 600;
+        margin-bottom: 14px; padding: 8px 12px;
+        border: 1px solid #ececf1; border-radius: 10px;
+        background: #fafafb; color: #5c6270;
+        font-size: 12.5px; font-weight: 500;
     }
-    .pl-lab-note a { color: #4338ca; text-decoration: underline; }
+    .pl-lab-note a { color: #4f5bd5; text-decoration: underline; }
 </style>
 @endpush
 

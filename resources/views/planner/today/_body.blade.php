@@ -24,10 +24,9 @@
                 🎯
                 @if($goalRow)
                     @if($goalTarget > 0)
-                        <b dir="ltr">{{ app_num((int) $goalToday) }}/{{ app_num((int) $goalTarget) }}</b>
-                        <i class="pl-today-cmd-goalbar"><b style="width:{{ $goalPct }}%"></b></i>
+                        <b>{{ app_num((int) $goalTarget) }}</b> {{ __('min') }}
                     @else
-                        <b>{{ app_num((int) $goalToday) }} {{ __('min') }}</b>
+                        <b>{{ app_num((int) $goalToday) }}</b> {{ __('min') }}
                     @endif
                 @else
                     <b>{{ __('Set up your goal') }}</b>
@@ -37,7 +36,7 @@
             @if($queueTotal > 0)
                 <button type="button" class="pl-today-cmd-chip is-decision" data-plt-toggle-panel="queue">
                     <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                    {{ __('Decisions') }} {{ app_num($queueTotal) }}
+                    {{ __('Decisions') }} <b>{{ app_num($queueTotal) }}</b>
                 </button>
             @endif
             @if(!empty($now_next['timer']) && ($now_next['timer']['status'] ?? '') === 'running')
@@ -48,12 +47,11 @@
                     <button type="button" class="pl-today-cmd-stop" data-plt-action="timer-stop" aria-label="Stop"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>
                 </span>
             @endif
-            <span class="pl-today-cmd-chip is-pct" dir="ltr"
+            <span class="pl-today-cmd-chip is-pct"
                   title="{{ __('Planned') }} {{ app_num($hm($plannedMin)) }} · {{ __('Done') }} {{ app_num($hm($doneMin)) }} · {{ __('Unplanned') }} {{ app_num($hm((int) ($summary['unplanned_minutes'] ?? 0))) }}">
-                {{ app_num($dayPct) }}%
+                {{ app_num($dayPct) }}{{ app()->getLocale() === 'fa' ? '٪' : '%' }}
             </span>
         </div>
-        <div class="pl-today-dayline" aria-hidden="true"><i style="width:{{ $dayPct }}%"></i></div>
     </div>
 
     <div class="pl-today-panel" data-plt-panel="goal" hidden>

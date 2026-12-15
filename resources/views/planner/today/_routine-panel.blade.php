@@ -9,31 +9,8 @@
     $formId = $formId ?? fn (string $name) => 'plt-'.$name.'-'.preg_replace('/[^a-z0-9]+/i', '-', (string) $row['key']);
 @endphp
 @if($routineId)
-<details class="pl-today-routine-panel">
-    <summary><i class="bi bi-chevron-down" aria-hidden="true"></i>{{ __('Details') }}</summary>
-    <div class="pl-today-routine-acts">
-        @if(! $isAvoid && in_array('toggle', $actions, true))
-            <button type="button" class="pl-today-routine-btn {{ $isDone ? 'is-on' : '' }}"
-                    data-plt-action="routine-toggle" data-plt-date="{{ $date }}"
-                    data-plt-url="{{ route('planner.routines.toggle', $routineId) }}">
-                <i class="bi bi-check2" aria-hidden="true"></i>{{ __('Done') }}
-            </button>
-        @endif
-        @if(in_array('routine_skip', $actions, true))
-            <button type="button" class="pl-today-routine-btn {{ $isSkipped ? 'is-on' : '' }}"
-                    data-plt-action="routine-skip" data-plt-date="{{ $date }}"
-                    data-plt-url="{{ route('planner.routines.skip', $routineId) }}">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>{{ __('Not done') }}
-            </button>
-        @endif
-        @if(! empty($payload['can_postpone']) && in_array('routine_postpone', $actions, true))
-            <button type="button" class="pl-today-routine-btn"
-                    data-plt-action="routine-postpone" data-plt-date="{{ $date }}"
-                    data-plt-url="{{ route('planner.routines.postpone', $routineId) }}">
-                <i class="bi bi-arrow-right" aria-hidden="true"></i>{{ __('Tomorrow') }}
-            </button>
-        @endif
-    </div>
+<div class="pl-today-form pl-today-routine-panel" id="{{ $formId('routine-details') }}" hidden>
+    <div class="pl-today-routine-panel-head"><i class="bi bi-list-check" aria-hidden="true"></i>{{ __('Details') }}</div>
 
     @if(! $isAvoid && ! empty($steps))
         <ul class="pl-today-routine-steps">
@@ -105,5 +82,5 @@
             <button type="submit" class="pl-today-routine-btn">{{ __('Save') }}</button>
         </form>
     @endif
-</details>
+</div>
 @endif

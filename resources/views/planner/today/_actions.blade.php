@@ -1,7 +1,9 @@
 @php
     $taskId = $payload['task_id'] ?? null;
     $itemId = $payload['plan_item_id'] ?? null;
+    $routineId = $payload['routine_id'] ?? null;
     $isRoutine = $kind === 'routine';
+    $isDone = ($row['state'] ?? 'pending') === 'completed';
     $blockEntryId = $payload['single_entry']['id'] ?? $payload['time_entry_id'] ?? null;
     $blockOverride = $meta['block_override'] ?? ($payload['single_entry']['override'] ?? 'auto');
     $blockNext = ['auto' => 'block', 'block' => 'skip', 'skip' => 'auto'][$blockOverride] ?? 'block';
@@ -28,167 +30,197 @@
         || (in_array('routine_postpone', $menu, true));
     $hasLog = (in_array('routine_log', $menu, true) && ($payload['tracking_mode'] ?? 'none') === 'value')
         || (in_array('routine_slip', $menu, true) && !empty($payload['is_avoid']));
+    $hasGoal = in_array('goal_class', $menu, true) && !empty($payload['daylog_id']);
+    $hasTimer = in_array('timer', $actions, true);
+    $hasDaybar = ($taskId && $kind === 'task')
+        || ($itemId && in_array($kind, ['plan', 'bundle', 'standalone'], true));
+
+    /* One primary tick per row: square for tasks/plans, ring for routines. */
+    $tick = null;
+    if ($canToggle) {
+        $tick = [
+            'act' => $isRoutine ? 'routine-toggle' : 'task-toggle',
+            'url' => $isRoutine ? route('planner.routines.toggle', $payload['routine_id']) : route('planner.tasks.toggle', $taskId),
+            'date' => $isRoutine ? $date : null,
+        ];
+    } elseif ($canComplete) {
+        $tick = [
+            'act' => 'plan-complete',
+            'url' => route('plans.items.execution', $itemId),
+            'date' => null,
+        ];
+    }
+    $routineSteps = $isRoutine ? ($meta['steps'] ?? []) : [];
+    $routineTotal = count($routineSteps);
+    $routineDone = $routineTotal ? collect($routineSteps)->where('completed', true)->count() : 0;
+    $routinePct = $routineTotal ? (int) round($routineDone / $routineTotal * 100) : 0;
 @endphp
-@if($canToggle)
-    <button type="button" class="pl-today-act is-done"
-            data-plt-action="{{ $isRoutine ? 'routine-toggle' : 'task-toggle' }}"
-            data-plt-url="{{ $isRoutine ? route('planner.routines.toggle', $payload['routine_id']) : route('planner.tasks.toggle', $taskId) }}"
-            @if($isRoutine) data-plt-date="{{ $date }}" @endif
+@if($tick)
+    <button type="button" class="pl-today-act is-tick {{ $isRoutine ? 'is-ring' : 'is-box' }} {{ $isDone ? 'is-on' : '' }}"
+            data-plt-action="{{ $tick['act'] }}"
+            data-plt-url="{{ $tick['url'] }}"
+            @if($tick['date']) data-plt-date="{{ $tick['date'] }}" @endif
+            @if($isRoutine && $routineTotal) style="--pt-ring:{{ $routinePct }}%" @endif
             title="{{ __('Done') }}" aria-label="{{ __('Done') }}">
-        <i class="bi bi-check2" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('Done') }}</span>
+        <i class="bi bi-check-lg" aria-hidden="true"></i>
     </button>
-@endif
-@if($canComplete)
-    <button type="button" class="pl-today-act is-done"
-            data-plt-action="plan-complete" data-plt-url="{{ route('plans.items.execution', $itemId) }}"
-            title="{{ __('Done') }}" aria-label="{{ __('Done') }}">
-        <i class="bi bi-check2" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('Done') }}</span>
-    </button>
-@endif
-@if(in_array('timer', $actions, true))
-    @if($itemId)
-        <button type="button" class="pl-today-act is-icon"
-                data-plt-action="plan-timer" data-plt-item="{{ $itemId }}" data-plt-task="{{ $taskId ?? '' }}"
-                title="{{ __('Start timer') }}" aria-label="{{ __('Start timer') }}"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-    @elseif($taskId)
-        <button type="button" class="pl-today-act is-icon"
-                data-plt-action="task-timer" data-plt-task="{{ $taskId }}"
-                data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}"
-                title="{{ __('Start Timer') }}" aria-label="{{ __('Start Timer') }}"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-    @endif
 @endif
 @if(in_array('workout_start', $actions, true) && $workoutHref)
-    <a class="pl-today-act is-done" href="{{ $workoutHref }}"
+    <a class="pl-today-act is-start" href="{{ $workoutHref }}"
        title="{{ __('Start') }}" aria-label="{{ __('Start') }}">
         <i class="bi bi-play-fill" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('Start') }}</span>
     </a>
 @endif
-@if($itemId || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog)
-    <details class="pl-today-menu">
-        <summary class="pl-today-act is-menu" aria-label="{{ __('More actions') }}" title="{{ __('More actions') }}">
-            <i class="bi bi-three-dots" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('More') }}</span>
-        </summary>
-        <div class="pl-today-menu-list">
-            @if($itemId)
-                <button type="button" data-plt-form-toggle="{{ $formId('done') }}">
-                    <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done with time') }}
-                </button>
-            @endif
-            @if($hasRun)
-                <span class="pl-today-menu-cap">{{ __('Run') }}</span>
-                @if(in_array('focus', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-focus" data-plt-task="{{ $taskId }}"
-                            data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">
-                        <i class="bi bi-bullseye" aria-hidden="true"></i> {{ __('Focus Mode • Workstation') }}
+<div class="pl-today-actions-rest">
+    @if($itemId || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)
+        <details class="pl-today-menu" name="plt-row-open">
+            <summary class="pl-today-act is-menu" aria-label="{{ __('More actions') }}" title="{{ __('More actions') }}">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </summary>
+            <div class="pl-today-menu-list">
+                @if($itemId)
+                    <button type="button" data-plt-form-toggle="{{ $formId('done') }}">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done with time') }}
                     </button>
                 @endif
-                @if(in_array('study', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-study" data-plt-task="{{ $taskId }}">
-                        <i class="bi bi-mortarboard" aria-hidden="true"></i> {{ __('Finish study session') }}
-                    </button>
+                @if($hasTimer)
+                    <span class="pl-today-menu-cap">{{ __('Run') }}</span>
+                    @if($itemId)
+                        <button type="button" data-plt-action="plan-timer" data-plt-item="{{ $itemId }}" data-plt-task="{{ $taskId ?? '' }}">
+                            <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start timer') }}
+                        </button>
+                    @elseif($taskId)
+                        <button type="button" data-plt-action="task-timer" data-plt-task="{{ $taskId }}"
+                                data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">
+                            <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start Timer') }}
+                        </button>
+                    @endif
                 @endif
-                @if(in_array('routine_log', $menu, true) && ($payload['tracking_mode'] ?? 'none') === 'value')
-                    <button type="button" data-plt-form-toggle="{{ $formId('routine-log') }}">
-                        <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ __('Log') }}
-                    </button>
+                @if($hasRun)
+                    @if(! $hasTimer)<span class="pl-today-menu-cap">{{ __('Run') }}</span>@endif
+                    @if(in_array('focus', $menu, true) && $taskId)
+                        <button type="button" data-plt-action="task-focus" data-plt-task="{{ $taskId }}"
+                                data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">
+                            <i class="bi bi-bullseye" aria-hidden="true"></i> {{ __('Focus Mode • Workstation') }}
+                        </button>
+                    @endif
+                    @if(in_array('study', $menu, true) && $taskId)
+                        <button type="button" data-plt-action="task-study" data-plt-task="{{ $taskId }}">
+                            <i class="bi bi-mortarboard" aria-hidden="true"></i> {{ __('Finish study session') }}
+                        </button>
+                    @endif
+                    @if(in_array('routine_log', $menu, true) && ($payload['tracking_mode'] ?? 'none') === 'value')
+                        <button type="button" data-plt-form-toggle="{{ $formId('routine-log') }}">
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i> {{ __('Log') }}
+                        </button>
+                    @endif
+                    @if(in_array('routine_slip', $menu, true) && !empty($payload['is_avoid']))
+                        <button type="button" data-plt-form-toggle="{{ $formId('routine-slip') }}">
+                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ __('Log Slip') }}
+                        </button>
+                    @endif
+                    @if($isRoutine && $routineId)
+                        <button type="button" data-plt-form-toggle="{{ $formId('routine-details') }}">
+                            <i class="bi bi-list-check" aria-hidden="true"></i> {{ __('Details') }}
+                        </button>
+                    @endif
                 @endif
-                @if(in_array('routine_slip', $menu, true) && !empty($payload['is_avoid']))
-                    <button type="button" data-plt-form-toggle="{{ $formId('routine-slip') }}">
-                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ __('Log Slip') }}
-                    </button>
-                @endif
-            @endif
-            @if($kind === 'bundle' && !empty($payload['parent_task_id']))
-                <span class="pl-today-menu-cap">{{ __('Bundle') }}</span>
-                <button type="button" data-plt-action="task-rename" data-plt-task="{{ $payload['parent_task_id'] }}" data-plt-value="{{ $row['title'] }}">
-                    <i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename') }}
-                </button>
-            @endif
-            @if($hasTime)
-                <span class="pl-today-menu-cap">{{ __('Time & effort') }}</span>
-                @if(in_array('set_time', $menu, true) && $itemId)
-                    <button type="button" data-plt-form-toggle="{{ $formId('time') }}">
-                        <i class="bi bi-clock" aria-hidden="true"></i> {{ __('Set time') }}
-                    </button>
-                @endif
-                @if(in_array('edit_actuals', $menu, true) && $itemId)
-                    <button type="button" data-plt-form-toggle="{{ $formId('actuals') }}">
-                        <i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Edit time/quantity') }}
-                    </button>
-                @endif
-                @if(in_array('estimate', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-estimate" data-plt-task="{{ $taskId }}">
-                        <i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ __('Estimated Time') }}
-                    </button>
-                @endif
-                @if(in_array('rename', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-rename" data-plt-task="{{ $taskId }}" data-plt-value="{{ $row['title'] }}">
+                @if($kind === 'bundle' && !empty($payload['parent_task_id']))
+                    <span class="pl-today-menu-cap">{{ __('Bundle') }}</span>
+                    <button type="button" data-plt-action="task-rename" data-plt-task="{{ $payload['parent_task_id'] }}" data-plt-value="{{ $row['title'] }}">
                         <i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename') }}
                     </button>
                 @endif
-            @endif
-            @if($hasMove)
-                <span class="pl-today-menu-cap">{{ __('Move') }}</span>
-                @if(in_array('postpone', $menu, true) && $taskId)
-                    <button type="button" data-plt-form-toggle="{{ $formId('task-date') }}">
-                        <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ __('Move to date') }}
-                    </button>
+                @if($hasTime)
+                    <span class="pl-today-menu-cap">{{ __('Time & effort') }}</span>
+                    @if(in_array('set_time', $menu, true) && $itemId)
+                        <button type="button" data-plt-form-toggle="{{ $formId('time') }}">
+                            <i class="bi bi-clock" aria-hidden="true"></i> {{ __('Set time') }}
+                        </button>
+                    @endif
+                    @if(in_array('edit_actuals', $menu, true) && $itemId)
+                        <button type="button" data-plt-form-toggle="{{ $formId('actuals') }}">
+                            <i class="bi bi-pencil" aria-hidden="true"></i> {{ __('Edit time/quantity') }}
+                        </button>
+                    @endif
+                    @if(in_array('estimate', $menu, true) && $taskId)
+                        <button type="button" data-plt-action="task-estimate" data-plt-task="{{ $taskId }}">
+                            <i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ __('Estimated Time') }}
+                        </button>
+                    @endif
+                    @if(in_array('rename', $menu, true) && $taskId)
+                        <button type="button" data-plt-action="task-rename" data-plt-task="{{ $taskId }}" data-plt-value="{{ $row['title'] }}">
+                            <i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename') }}
+                        </button>
+                    @endif
                 @endif
-                @if(in_array('assign_zone', $menu, true) && $taskId && !empty($zones))
-                    <span class="pl-today-menu-cap">{{ __('Add to zone') }}</span>
-                    @foreach($zones as $zoneOption)
-                        <button type="button" data-plt-action="assign-zone"
-                                data-plt-task="{{ $taskId }}" data-plt-zone="{{ $zoneOption['id'] ?? '' }}"
-                                data-plt-url="{{ route('plans.add') }}">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __($zoneOption['name'] ?? '') }}
-                            @if(!empty($zoneOption['start_time']))
-                                <small dir="ltr">{{ app_num($zoneOption['start_time']) }}–{{ app_num($zoneOption['end_time'] ?? '') }}</small>
-                            @endif
+                @if($hasMove)
+                    <span class="pl-today-menu-cap">{{ __('Move') }}</span>
+                    @if(in_array('postpone', $menu, true) && $taskId)
+                        <button type="button" data-plt-form-toggle="{{ $formId('task-date') }}">
+                            <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ __('Move to date') }}
+                        </button>
+                    @endif
+                    @if(in_array('assign_zone', $menu, true) && $taskId && !empty($zones))
+                        <span class="pl-today-menu-cap">{{ __('Add to zone') }}</span>
+                        @foreach($zones as $zoneOption)
+                            <button type="button" data-plt-action="assign-zone"
+                                    data-plt-task="{{ $taskId }}" data-plt-zone="{{ $zoneOption['id'] ?? '' }}"
+                                    data-plt-url="{{ route('plans.add') }}">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __($zoneOption['name'] ?? '') }}
+                                @if(!empty($zoneOption['start_time']))
+                                    <small dir="ltr">{{ app_num(substr($zoneOption['start_time'], 0, 5)) }}–{{ app_num(substr($zoneOption['end_time'] ?? '', 0, 5)) }}</small>
+                                @endif
+                            </button>
+                        @endforeach
+                    @endif
+                @endif
+                @if($hasClose)
+                    <span class="pl-today-menu-cap">{{ __('Close') }}</span>
+                    @if(in_array('replace', $menu, true) && $itemId)
+                        <button type="button" data-plt-form-toggle="{{ $formId('replace') }}">
+                            <i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{ __('What did you do instead?') }}
+                        </button>
+                    @endif
+                    @if(in_array('unfail', $menu, true) && $taskId)
+                        <button type="button" data-plt-action="task-unfail" data-plt-url="{{ route('planner.tasks.unfail', $taskId) }}">
+                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{ __('Undo fail') }}
+                        </button>
+                    @endif
+                    @if(in_array('block', $menu, true) && $blockEntryId)
+                        <button type="button" data-plt-action="block"
+                                data-plt-url="{{ route('time.entries.block', $blockEntryId) }}"
+                                data-plt-next="{{ $blockNext }}" data-plt-override="{{ $blockOverride }}">
+                            <i class="bi {{ $blockIcon }}" aria-hidden="true"></i> {{ __('Count as block') }}
+                        </button>
+                    @endif
+                    @if(in_array('routine_skip', $menu, true))
+                        <button type="button" data-plt-action="routine-skip" data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.skip', $payload['routine_id']) }}">
+                            <i class="bi bi-x-lg" aria-hidden="true"></i> {{ __('Mark as not done') }}
+                        </button>
+                    @endif
+                    @if(in_array('routine_postpone', $menu, true))
+                        <button type="button" data-plt-action="routine-postpone" data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.postpone', $payload['routine_id']) }}">
+                            <i class="bi bi-arrow-right" aria-hidden="true"></i> {{ __('Tomorrow') }}
+                        </button>
+                    @endif
+                @endif
+                @if($hasGoal)
+                    <span class="pl-today-menu-cap">{{ __('Category') }}</span>
+                    @foreach(['aligned' => 'On track', 'neutral' => 'Neutral', 'leak' => 'Off track'] as $goalKey => $goalLabel)
+                        <button type="button" class="{{ ($meta['goal_class'] ?? null) === $goalKey ? 'is-on' : '' }}"
+                                data-plt-action="goal-class"
+                                data-plt-url="{{ route('plans.daylogs.goal-class', $payload['daylog_id']) }}"
+                                data-plt-goal="{{ $goalKey }}">
+                            <i class="bi bi-circle-fill" aria-hidden="true"></i> {{ __($goalLabel) }}
                         </button>
                     @endforeach
                 @endif
-            @endif
-            @if($hasClose)
-                <span class="pl-today-menu-cap">{{ __('Close') }}</span>
-                @if(in_array('replace', $menu, true) && $itemId)
-                    <button type="button" data-plt-form-toggle="{{ $formId('replace') }}">
-                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i> {{ __('What did you do instead?') }}
-                    </button>
-                @endif
-                @if(in_array('unfail', $menu, true) && $taskId)
-                    <button type="button" data-plt-action="task-unfail" data-plt-url="{{ route('planner.tasks.unfail', $taskId) }}">
-                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> {{ __('Undo fail') }}
-                    </button>
-                @endif
-                @if(in_array('block', $menu, true) && $blockEntryId)
-                    <button type="button" data-plt-action="block"
-                            data-plt-url="{{ route('time.entries.block', $blockEntryId) }}"
-                            data-plt-next="{{ $blockNext }}" data-plt-override="{{ $blockOverride }}">
-                        <i class="bi {{ $blockIcon }}" aria-hidden="true"></i> {{ __('Count as block') }}
-                    </button>
-                @endif
-                @if(in_array('routine_skip', $menu, true))
-                    <button type="button" data-plt-action="routine-skip" data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.skip', $payload['routine_id']) }}">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i> {{ __('Mark as not done') }}
-                    </button>
-                @endif
-                @if(in_array('routine_postpone', $menu, true))
-                    <button type="button" data-plt-action="routine-postpone" data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.postpone', $payload['routine_id']) }}">
-                        <i class="bi bi-arrow-right" aria-hidden="true"></i> {{ __('Tomorrow') }}
-                    </button>
-                @endif
-            @endif
-            @if(in_array('goal_class', $menu, true) && !empty($payload['daylog_id']))
-                <span class="pl-today-menu-cap">{{ __('Category') }}</span>
-                @foreach(['aligned' => 'On track', 'neutral' => 'Neutral', 'leak' => 'Off track'] as $goalKey => $goalLabel)
-                    <button type="button" class="{{ ($meta['goal_class'] ?? null) === $goalKey ? 'is-on' : '' }}"
-                            data-plt-action="goal-class"
-                            data-plt-url="{{ route('plans.daylogs.goal-class', $payload['daylog_id']) }}"
-                            data-plt-goal="{{ $goalKey }}">
-                        <i class="bi bi-circle-fill" style="color:{{ ['aligned' => '#65a30d', 'neutral' => '#94a3b8', 'leak' => '#d9a441'][$goalKey] }}" aria-hidden="true"></i> {{ __($goalLabel) }}
-                    </button>
-                @endforeach
-            @endif
-        </div>
-    </details>
-@endif
+                @include('planner.today._daybar', [
+                    'row' => $row, 'kind' => $kind, 'payload' => $payload,
+                    'date' => $date, 'formId' => $formId,
+                ])
+            </div>
+        </details>
+    @endif
+</div>

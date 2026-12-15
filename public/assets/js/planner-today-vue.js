@@ -59,6 +59,41 @@
   function writeStored(key, val) { try { localStorage.setItem(zoneKey(key), val ? '1' : '0'); } catch (_) {} }
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 
+  /* Display helpers only: Persian digits and tabular numerals for text nodes.
+     data-* attributes stay Latin because the action code reads them. */
+  var FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  function isFa() { return String(document.documentElement.lang || '').indexOf('fa') === 0; }
+  function num(v) {
+    var s = String(v == null ? '' : v);
+    return isFa() ? s.replace(/\d/g, function (d) { return FA_DIGITS[+d]; }) : s;
+  }
+  function pct(v) { return num(v) + (isFa() ? '٪' : '%'); }
+  function hmLabel(minutes) {
+    var m = Math.max(0, parseInt(minutes, 10) || 0);
+    return num(Math.floor(m / 60) + ':' + pad2(m % 60));
+  }
+  function shortClock(v) { return String(v || '').slice(0, 5); }
+  function isUntimedRoutine(r) { return r && r.kind === 'routine' && !r.start; }
+  function chipOk(row, chip) {
+    if (!chip) return false;
+    if (chip.tone === 'time') return false;
+    if (chip.tone === 'streak' && Number((row.meta && row.meta.streak) || 0) < 3) return false;
+    return true;
+  }
+  var rowCommon = {
+    computed: {
+      hasTick: function () {
+        var a = this.row.actions || [];
+        return a.indexOf('toggle') !== -1 || a.indexOf('complete') !== -1;
+      },
+      visibleChips: function () {
+        var row = this.row;
+        return (row.chips || []).filter(function (c) { return chipOk(row, c); }).slice(0, 2);
+      },
+    },
+    methods: { num: num },
+  };
+
   function api(urlToCall, method, payload) {
     return fetch(urlToCall, {
       method: method || 'GET',
@@ -141,168 +176,52 @@
 
   var EMPTY = '<div></div>';
 
-  var RowTask = {
-    props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
-    template:
-      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+  /* One compact row line for every simple kind: [tick/lead] [title + meta]
+     … [⋯]. The tick itself comes from the server-rendered actions HTML so
+     every data-* action attribute stays untouched. */
+  function simpleRowTemplate(withRoutine) {
+    return '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
       ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
       ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-      '<span class="pl-today-rail" aria-hidden="true"></span>' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<span v-if="row.start" class="pl-today-clock" aria-hidden="true">{{ num(row.start) }}</span>' +
+      '<span v-if="!hasTick" class="pl-today-lead" :class="\'is-\' + row.kind" aria-hidden="true">' +
+        '<template v-if="row.kind === \'workout\'">🏋️</template>' +
+        '<template v-else-if="row.kind === \'time\' || row.kind === \'daylog\'"><i class="pl-today-lead-dash"></i></template>' +
+        '<i v-else class="bi" :class="row.state === \'completed\' ? \'bi-check-lg\' : \'bi-circle\'"></i>' +
+      '</span>' +
       '<div class="pl-today-main">' +
         '<div class="pl-today-title-line">' +
-          '<span class="pl-today-title">{{ row.title }}</span>' +
-          '<span v-if="row.kind === \'routine\'" class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
-          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+          '<a v-if="row.open_href && row.kind !== \'routine\'" class="pl-today-title pl-today-open" :href="row.open_href">{{ row.title }}</a>' +
+          '<span v-else class="pl-today-title">{{ row.title }}</span>' +
         '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+        '<div v-if="row.subtitle || visibleChips.length" class="pl-today-subline">' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+          '<span v-if="visibleChips.length" class="pl-today-chips">' +
+            '<span v-for="(chip, i) in visibleChips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+            ' :dir="chip.numeric ? \'ltr\' : null">' +
+              '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+            '</span>' +
           '</span>' +
         '</div>' +
       '</div>' +
       '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
       '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
-      '</div>',
-  };
+      (withRoutine ? '<div v-if="row.html.routine" class="pl-today-routine-slot" v-html="row.html.routine"></div>' : '') +
+      '</div>';
+  }
 
-  var RowRoutine = {
-    props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
-    template: null,
-  };
-  var _rowRoutineTemplate = (
-    '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
-    ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
-    ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
-    ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-    '<span class="pl-today-rail" aria-hidden="true"></span>' +
-    '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
-    '<div class="pl-today-main">' +
-      '<div class="pl-today-title-line">' +
-        '<span class="pl-today-title">{{ row.title }}</span>' +
-        '<span class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
-        '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-        '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
-      '</div>' +
-      '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-        '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-        ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-          '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
-        '</span>' +
-      '</div>' +
-    '</div>' +
-    '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-    '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-    '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
-    '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
-    '<div v-if="row.html.routine" class="pl-today-routine-slot" v-html="row.html.routine"></div>' +
-    '</div>'
-  );
-  RowRoutine.template = _rowRoutineTemplate;
+  var RowTask = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(false) };
 
-  var _unusedRowRoutine = {
-    props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
-    template:
-      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
-      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
-      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
-      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-      '<span class="pl-today-rail" aria-hidden="true"></span>' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
-      '<div class="pl-today-main">' +
-        '<div class="pl-today-title-line">' +
-          '<span class="pl-today-title">{{ row.title }}</span>' +
-          '<span class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
-          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
-        '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
-          '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
-      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
-      '</div>',
-  };
+  var RowRoutine = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(true) };
 
-  var RowWorkout = {
-    props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
-    template:
-      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
-      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
-      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
-      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-      '<span class="pl-today-rail" aria-hidden="true"></span>' +
-      '<span class="pl-today-kindmark" aria-hidden="true">🏋️</span>' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
-      '<div class="pl-today-main">' +
-        '<div class="pl-today-title-line">' +
-          '<span class="pl-today-title">{{ row.title }}</span>' +
-          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
-        '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
-          '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
-      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
-      '</div>',
-  };
+  var RowWorkout = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(false) };
 
-  var RowFree = {
-    props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
-    template:
-      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
-      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
-      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
-      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-      '<span class="pl-today-rail" aria-hidden="true"></span>' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
-      '<div class="pl-today-main">' +
-        '<div class="pl-today-title-line">' +
-          '<span class="pl-today-title">{{ row.title }}</span>' +
-          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
-        '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
-          '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
-      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
-      '</div>',
-  };
+  var RowFree = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(false) };
 
   var RowBundle = {
     props: rowProps,
     computed: {
-      stateIcon: function () { return stateIcon(this.row); },
       members: function () { return this.row.members || []; },
       boxDone: function () { return this.members.filter(function (m) { return m.done; }).length; },
       boxPct: function () { return this.members.length ? Math.round(this.boxDone / this.members.length * 100) : 0; },
@@ -310,15 +229,19 @@
       boxMinutes: function () {
         return this.members.reduce(function (sum, m) { return sum + (parseInt(m.minutes, 10) || 0); }, 0);
       },
+      metaLabel: function () {
+        return num(this.boxDone) + '/' + num(this.members.length) + ' · ' + hmLabel(this.boxMinutes);
+      },
       hasFinish: function () { return (this.row.actions || []).indexOf('bundle_finish') !== -1; },
       hasMembers: function () { return (this.row.actions || []).indexOf('bundle_members') !== -1; },
     },
     methods: {
+      num: num,
       formId: function (name) { return 'plt-' + name + '-' + slug(this.row.key); },
-      metaText: function (m) {
+      memberMeta: function (m) {
         var parts = [];
-        if (m.minutes) parts.push(m.minutes + ' ' + (this.labels.min || 'min'));
-        if (m.quantity) parts.push(String(m.quantity) + (m.unit ? ' ' + m.unit : ''));
+        if (m.minutes) parts.push(num(m.minutes) + ' ' + (this.labels.min || 'min'));
+        if (m.quantity) parts.push(num(m.quantity) + (m.unit ? ' ' + m.unit : ''));
         return parts.join(' · ');
       },
       segClass: function (m) {
@@ -327,62 +250,43 @@
       },
     },
     template:
-      '<div class="pl-today-row" :class="[\'is-bundle\', \'is-\' + row.state]"' +
+      '<div class="pl-today-row is-bundle" :class="\'is-\' + row.state"' +
       ' :data-row-key="row.key" data-row-kind="bundle" :data-time="row.start || \'\'"' +
       ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
-      '<span class="pl-today-rail" aria-hidden="true"></span>' +
-      '<span class="pl-today-kindmark" aria-hidden="true">📦</span>' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
-      '<div class="pl-today-main">' +
-        '<div class="pl-today-title-line">' +
-          '<span class="pl-today-title">{{ row.title }}</span>' +
-          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
-          '<span v-if="members.length" class="pl-today-rowsub">{{ members.length }} {{ labels.topics }}' +
-            '<template v-if="boxMinutes > 0"> · {{ boxMinutes }} {{ labels.min }}</template></span>' +
-        '</div>' +
-        '<div v-if="members.length" class="pl-today-segbar" aria-hidden="true">' +
-          '<i v-for="m in members" :key="m.task_id" :class="segClass(m)"></i>' +
-        '</div>' +
-        '<div v-if="members.length" class="pl-today-box" :class="{ \'is-done\': boxComplete }">' +
-          '<div class="pl-today-box-top">' +
-            '<span class="pl-today-box-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>' +
-            '<span class="pl-today-box-head">' +
-              '<span class="pl-today-box-label">{{ labels.execution_box }}</span>' +
-              '<span class="pl-today-box-sub">{{ boxDone }} / {{ members.length }} {{ labels.topics }}' +
-                '<template v-if="boxComplete"> · {{ labels.done }}</template></span>' +
-            '</span>' +
-            '<span class="pl-today-box-count">{{ boxPct }}%</span>' +
-          '</div>' +
-          '<div class="pl-today-box-bar" role="progressbar" :aria-valuenow="boxPct" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: boxPct + \'%\' }"></i></div>' +
-          '<ul class="pl-today-box-list">' +
+      '<span v-if="row.start" class="pl-today-clock" aria-hidden="true">{{ num(row.start) }}</span>' +
+      '<details class="pl-today-bundle" :class="{ \'is-complete\': boxComplete }" name="plt-row-open">' +
+        '<summary class="pl-today-bundle-sum">' +
+          '<span class="pl-today-kindmark" aria-hidden="true">📦</span>' +
+          '<span class="pl-today-bundle-main">' +
+            '<span class="pl-today-bundle-title">{{ row.title }}</span>' +
+            '<span class="pl-today-bundle-meta"><b>{{ metaLabel }}</b></span>' +
+          '</span>' +
+          '<span v-if="members.length" class="pl-today-bundle-steps" aria-hidden="true">' +
+            '<i v-for="m in members" :key="m.task_id" :class="segClass(m)"></i>' +
+          '</span>' +
+          '<i class="bi bi-chevron-down pl-today-bundle-chev" aria-hidden="true"></i>' +
+        '</summary>' +
+        '<div class="pl-today-bundle-body">' +
+          '<ul v-if="members.length" class="pl-today-member-list">' +
             '<li v-for="m in members" :key="m.task_id">' +
-              '<button type="button" class="pl-today-box-item" :class="{ \'is-done\': m.done }"' +
+              '<button type="button" class="pl-today-member" :class="{ \'is-done\': m.done }"' +
               ' data-plt-action="bundle-member" :data-plt-url="m.update_url || null"' +
               ' :data-plt-status="m.done ? \'pending\' : \'done\'" :disabled="!m.update_url"' +
               ' :title="m.done ? labels.not_done : labels.done">' +
-                '<i class="bi" :class="m.done ? \'bi-check-circle-fill\' : \'bi-circle\'" aria-hidden="true"></i>' +
-                '<span class="pl-today-box-item-title">{{ m.title }}</span>' +
-                '<span v-if="m.minutes || m.quantity" class="pl-today-box-item-meta" dir="ltr">{{ metaText(m) }}</span>' +
+                '<span class="pl-today-member-tick" aria-hidden="true"><i class="bi" :class="m.done ? \'bi-check-lg\' : \'bi-circle\'"></i></span>' +
+                '<span class="pl-today-member-title">{{ m.title }}</span>' +
+                '<span v-if="m.minutes || m.quantity" class="pl-today-member-val" dir="ltr">{{ memberMeta(m) }}</span>' +
               '</button>' +
             '</li>' +
           '</ul>' +
-          '<div v-if="hasFinish || hasMembers" class="pl-today-box-foot">' +
-            '<button v-if="hasFinish" type="button" class="pl-today-box-btn is-primary" :data-plt-form-toggle="formId(\'bundle\')"><i class="bi bi-flag" aria-hidden="true"></i>{{ labels.record_result }}</button>' +
-            '<button v-if="hasMembers" type="button" class="pl-today-box-btn" :data-plt-form-toggle="formId(\'box\')"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.edit_box }}</button>' +
+          '<div v-if="hasFinish || hasMembers" class="pl-today-bundle-foot">' +
+            '<button v-if="hasFinish" type="button" class="pl-today-bundle-btn is-primary" :data-plt-form-toggle="formId(\'bundle\')"><i class="bi bi-flag" aria-hidden="true"></i>{{ labels.record_result }}</button>' +
+            '<button v-if="hasMembers" type="button" class="pl-today-bundle-btn" :data-plt-form-toggle="formId(\'box\')"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.edit_box }}</button>' +
           '</div>' +
         '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
-          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
-            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
-          '</span>' +
-        '</div>' +
-      '</div>' +
+      '</details>' +
       '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
-      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
-      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
       '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
       '</div>',
   };
@@ -390,19 +294,22 @@
   /* Simple row for an unknown kind or as the error fallback. */
   var RowGeneric = {
     props: rowProps,
-    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    mixins: [rowCommon],
     template:
       '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
       ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')">' +
-      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<span v-if="row.start" class="pl-today-clock" aria-hidden="true">{{ num(row.start) }}</span>' +
+      '<span class="pl-today-lead" aria-hidden="true"><i class="bi bi-circle"></i></span>' +
       '<div class="pl-today-main">' +
         '<div class="pl-today-title-line">' +
           '<span class="pl-today-title">{{ row.title || row.key }}</span>' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
         '</div>' +
-        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
-          '<span v-for="(chip, i) in row.chips.slice(0, 2)" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')" :dir="chip.numeric ? \'ltr\' : null">{{ chip.text }}</span>' +
+        '<div v-if="row.subtitle || visibleChips.length" class="pl-today-subline">' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+          '<span v-if="visibleChips.length" class="pl-today-chips">' +
+            '<span v-for="(chip, i) in visibleChips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')" :dir="chip.numeric ? \'ltr\' : null">{{ chip.text }}</span>' +
+          '</span>' +
         '</div>' +
       '</div>' +
       '<div class="pl-today-actions" v-html="row.html && row.html.actions"></div>' +
@@ -455,8 +362,15 @@
       },
       rangeLabel: function () {
         if (!this.zone.has_clock) return '';
-        return this.zone.start_label + '–' + this.zone.end_label;
+        return num(shortClock(this.zone.start_time)) + '–' + num(shortClock(this.zone.end_time));
       },
+      zoneDone: function () {
+        return (this.zone.rows || []).filter(function (r) { return r.state === 'completed'; }).length;
+      },
+      untimedRoutines: function () { return (this.zone.rows || []).filter(isUntimedRoutine); },
+      otherRows: function () { return (this.zone.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
+      groupRoutines: function () { return this.untimedRoutines.length >= 3; },
+      routinesDone: function () { return this.untimedRoutines.filter(function (r) { return r.state === 'completed'; }).length; },
       visibleGaps: function () {
         var mins = this.nowMin, isToday = date === todayStr();
         return (this.zone.gaps || []).filter(function (g) {
@@ -466,22 +380,17 @@
           return true;
         });
       },
-      tone: function () {
-        var palette = [['#6366f1', '#f5f6ff', '#e0e4ff'], ['#0ea5e9', '#f3f9ff', '#dbeeff'], ['#10b981', '#f2fdf8', '#d6f5e7'], ['#d97706', '#fffbf3', '#fdeccd'], ['#db2777', '#fff5fa', '#fbdceb'], ['#7c3aed', '#f8f5ff', '#e9defd']];
-        var t = palette[(parseInt(this.zone.id || 0, 10) || 0) % palette.length];
-        return { '--zone-c': t[0], '--zone-soft': t[1], '--zone-line': t[2] };
-      },
     },
+    methods: { num: num },
     template:
-      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-full\': zone.is_full, \'is-now\': isNow }"' +
-      ' :data-group-key="zone.group_key" :data-zone-id="zone.id || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'" :style="tone">' +
+      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-now\': isNow }"' +
+      ' :data-group-key="zone.group_key" :data-zone-id="zone.id || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
       '<header class="pl-today-group-head">' +
-        '<span class="pl-today-group-dot" aria-hidden="true"></span>' +
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
-            '<span v-if="zone.has_clock" class="pl-today-group-range" dir="ltr">{{ rangeLabel }}</span>' +
-            '<span v-if="zone.has_clock && zone.left_label" class="pl-today-group-left">{{ zone.left_label }}</span>' +
+            '<span v-if="zone.has_clock" class="pl-today-group-range">{{ rangeLabel }}</span>' +
+            '<span v-if="!zone.is_empty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(zone.rows.length) }} {{ labels.done }}</span>' +
           '</span>' +
         '</button>' +
         '<button type="button" class="pl-today-group-add" data-pltoday-add="existing" :data-date="date" :data-zone-id="zone.id || \'\'"' +
@@ -491,7 +400,18 @@
       '<div v-if="!zone.is_empty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }"' +
         ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
         '<div v-if="zone.overlap" class="pl-today-overlap" role="note">⚠ {{ labels.overlap }}</div>' +
-        '<row-boundary v-for="row in zone.rows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+        '<details v-if="groupRoutines" class="pl-today-routine-group" name="plt-routine-group">' +
+          '<summary class="pl-today-routine-group-sum">' +
+            '<span class="pl-today-routine-group-ring" aria-hidden="true"></span>' +
+            '<span class="pl-today-routine-group-name">{{ labels.routines }} · {{ zone.label }}</span>' +
+            '<b class="pl-today-routine-group-count">{{ num(routinesDone) }}/{{ num(untimedRoutines.length) }}</b>' +
+            '<i class="bi bi-chevron-down" aria-hidden="true"></i>' +
+          '</summary>' +
+          '<div class="pl-today-routine-grid">' +
+            '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+          '</div>' +
+        '</details>' +
+        '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
         '<div v-for="gap in visibleGaps" :key="gap.start" class="pl-today-gap" :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes">' +
           '<span class="pl-today-gap-line"></span>' +
           '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
@@ -508,20 +428,35 @@
     components: { RowBoundary: RowBoundary },
     computed: {
       bodyId: function () { return 'plTodayGroupBody-' + slug(this.groupKey); },
+      untimedRoutines: function () { return (this.rows || []).filter(isUntimedRoutine); },
+      otherRows: function () { return (this.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
+      groupRoutines: function () { return this.untimedRoutines.length >= 3; },
+      routinesDone: function () { return this.untimedRoutines.filter(function (r) { return r.state === 'completed'; }).length; },
     },
+    methods: { num: num },
     template:
       '<section class="pl-today-group" :class="\'is-\' + variant" :data-group-key="groupKey" :data-zone-id="\'\'">' +
       '<header class="pl-today-group-head">' +
-        '<span class="pl-today-group-dot" aria-hidden="true"></span>' +
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ label }}</span>' +
-            '<span class="pl-today-group-count">{{ rows.length }}</span>' +
+            '<span class="pl-today-group-done">{{ num(rows.length) }}</span>' +
           '</span>' +
         '</button>' +
       '</header>' +
       '<div :id="bodyId" class="pl-today-group-body">' +
-        '<row-boundary v-for="row in rows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+        '<details v-if="groupRoutines" class="pl-today-routine-group" name="plt-routine-group">' +
+          '<summary class="pl-today-routine-group-sum">' +
+            '<span class="pl-today-routine-group-ring" aria-hidden="true"></span>' +
+            '<span class="pl-today-routine-group-name">{{ labels.routines }}</span>' +
+            '<b class="pl-today-routine-group-count">{{ num(routinesDone) }}/{{ num(untimedRoutines.length) }}</b>' +
+            '<i class="bi bi-chevron-down" aria-hidden="true"></i>' +
+          '</summary>' +
+          '<div class="pl-today-routine-grid">' +
+            '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+          '</div>' +
+        '</details>' +
+        '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
       '</div>' +
       '</section>',
   };
@@ -575,6 +510,8 @@
         state.panel = state.panel === name ? null : name;
       },
       todayStr: todayStr,
+      num: num,
+      pctSign: pct,
       fmtElapsed: function (sec) { return formatElapsed(Number(sec || 0)); },
     },
     template:
@@ -583,24 +520,18 @@
           '<div class="pl-today-cmdchips">' +
             '<button type="button" class="pl-today-cmd-chip is-goal" :class="{ \'is-on\': state.panel === \'goal\' }"' +
               ' :title="labels.today_goal" @click="togglePanel(\'goal\')">' +
-              '🎯 <template v-if="goalChip"><template v-if="goalChip.target > 0"><b dir="ltr">{{ goalChip.today }}/{{ goalChip.target }}</b>' +
-              '<i class="pl-today-cmd-goalbar"><b :style="{ width: goalChip.pct + \'%\' }"></b></i></template>' +
-              '<b v-else>{{ goalChip.today }} {{ labels.min }}</b></template>' +
+              '🎯 <template v-if="goalChip"><b>{{ num(goalChip.target > 0 ? goalChip.target : goalChip.today) }}</b> {{ labels.min }}</template>' +
               '<template v-else><b>{{ labels.goal_setup || \'—\' }}</b></template>' +
             '</button>' +
-            '<span class="pl-today-cmd-chip is-open">{{ openCount }} {{ labels.open_word || \'open\' }}</span>' +
+            '<span class="pl-today-cmd-chip is-open"><b>{{ num(openCount) }}</b> {{ labels.open_word || \'open\' }}</span>' +
             '<button v-if="queueTotal > 0" type="button" class="pl-today-cmd-chip is-decision" :class="{ \'is-on\': state.panel === \'queue\' }"' +
-              ' @click="togglePanel(\'queue\')"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ labels.decisions }} {{ queueTotal }}</button>' +
+              ' @click="togglePanel(\'queue\')"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ labels.decisions }} <b>{{ num(queueTotal) }}</b></button>' +
             '<span v-if="timerChip" class="pl-today-cmd-chip is-timer">' +
               '<i class="bi bi-stopwatch" aria-hidden="true"></i><b>{{ timerChip.title }}</b>' +
               '<span class="pl-today-cmd-timer" dir="ltr" :data-plt-elapsed="timerChip.elapsed">{{ fmtElapsed(timerChip.elapsed) }}</span>' +
               '<button type="button" class="pl-today-cmd-stop" data-plt-action="timer-stop" :aria-label="labels.done || \'Stop\'"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>' +
             '</span>' +
-            '<span class="pl-today-cmd-chip is-pct" dir="ltr" :title="labels.day_progress + \' \' + dayPct + \'%\'">{{ dayPct }}%</span>' +
-          '</div>' +
-          '<div class="pl-today-dayline" aria-hidden="true">' +
-            '<i :style="{ width: dayPct + \'%\' }"></i>' +
-            '<b v-if="date === todayStr()" :style="{ insetInlineStart: (state.nowMin / 1440 * 100) + \'%\' }"></b>' +
+            '<span class="pl-today-cmd-chip is-pct" :title="labels.day_progress + \' \' + dayPct + \'%\'">{{ pctSign(dayPct) }}</span>' +
           '</div>' +
         '</div>' +
         '<div v-if="state.panel === \'goal\'" class="pl-today-panel" data-plt-panel="goal">' +
