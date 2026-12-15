@@ -45,6 +45,11 @@
      data-actions="{{ implode(',', $actions) }}"
      @if($canDrag) draggable="true" @endif>
     <span class="pl-today-rail" aria-hidden="true"></span>
+    @if($kind === 'bundle')
+        <span class="pl-today-kindmark" aria-hidden="true">📦</span>
+    @elseif($kind === 'workout')
+        <span class="pl-today-kindmark" aria-hidden="true">🏋️</span>
+    @endif
     <span class="pl-today-state" aria-hidden="true"><i class="bi {{ $stateIcon }}"></i></span>
     <div class="pl-today-main">
         <div class="pl-today-title-line">
@@ -58,7 +63,21 @@
             @if(!empty($row['subtitle']))
                 <span class="pl-today-sub">{{ $row['subtitle'] }}</span>
             @endif
+            @if($kind === 'bundle' && $boxTotal > 0)
+                @php
+                    $boxMinutes = array_sum(array_map(fn ($m) => (int) ($m['minutes'] ?? 0), $boxMembers));
+                @endphp
+                <span class="pl-today-rowsub">{{ app_num($boxTotal) }} {{ __('topics') }}@if($boxMinutes > 0) · {{ app_num($boxMinutes) }} {{ __('min') }}@endif</span>
+            @endif
         </div>
+        @if($kind === 'bundle' && $boxTotal > 0)
+            <div class="pl-today-segbar" aria-hidden="true">
+                @foreach($boxMembers as $member)
+                    @php $ms = $member['status'] ?? ''; @endphp
+                    <i class="{{ $ms === 'done' ? 'is-done' : (in_array($ms, ['partial', 'in_progress'], true) ? 'is-partial' : '') }}"></i>
+                @endforeach
+            </div>
+        @endif
         @if($boxTotal > 0)
             <div class="pl-today-box {{ $boxComplete ? 'is-done' : '' }}">
                 <div class="pl-today-box-top">

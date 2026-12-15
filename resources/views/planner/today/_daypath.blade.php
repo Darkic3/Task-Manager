@@ -33,7 +33,7 @@
         <span class="pl-today-daypath-open">{{ app_num($open) }} {{ __('open') }}</span>
     </div>
 
-    <div class="pl-today-track" role="img" aria-label="{{ __('The shape of the day') }}">
+    <div class="pl-today-track" role="group" aria-label="{{ __('The shape of the day') }}">
         @if($zoned->isEmpty())
             <span class="pl-today-track-seg is-plain" style="inset-inline-start:0;width:100%"></span>
         @else
@@ -48,6 +48,7 @@
                 <button type="button" class="pl-today-track-seg {{ ($zone['item_count'] ?? 0) ? '' : 'is-empty' }}"
                         style="inset-inline-start:{{ round($left, 2) }}%;width:{{ round($width, 2) }}%;--seg:{{ $color }}"
                         data-plt-goto-zone="{{ $zone['id'] ?? '' }}"
+                        aria-label="{{ __($zone['name'] ?? '') }} · {{ app_num($zone['start_time']) }}–{{ app_num($zone['end_time']) }}"
                         title="{{ __($zone['name'] ?? '') }} · {{ app_num($zone['start_time']) }}–{{ app_num($zone['end_time']) }}"></button>
             @endforeach
         @endif

@@ -60,6 +60,9 @@
             <span class="pl-today-group-names">
                 <span class="pl-today-group-name">{{ $label }}</span>
                 <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}</span>
+                @if($hasClock && $pct !== null)
+                    <span class="pl-today-group-cap" dir="ltr">{{ app_num($hm($planned)) }}/{{ app_num($hm($cap)) }}</span>
+                @endif
                 @if(!empty($hint))
                     <span class="pl-today-group-hint">{{ $hint }}</span>
                 @endif
@@ -114,7 +117,7 @@
         @endforeach
         @if($isZone)
             @foreach(($zone['gaps'] ?? []) as $gap)
-                <div class="pl-today-gap">
+                <div class="pl-today-gap" data-plt-gap-start="{{ $gap['start'] }}" data-plt-gap-minutes="{{ (int) ($gap['minutes'] ?? 0) }}">
                     <span class="pl-today-gap-line"></span>
                     <span class="pl-today-gap-time" dir="ltr">{{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}</span>
                     <span class="pl-today-gap-min">{{ app_num($gap['minutes']) }} {{ __('min') }}</span>

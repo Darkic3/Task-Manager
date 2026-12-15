@@ -9,18 +9,19 @@
     $target = (float) ($levels['target'] ?? 0);
     $goalPct = $target > 0 ? min(100, (int) round($todayMinutes / $target * 100)) : 0;
 @endphp
-<div class="pl-today-goal">
-    <div class="pl-today-goal-head">
+<details class="pl-today-goal">
+    <summary>
         <span class="pl-today-goal-ico" aria-hidden="true">🎯</span>
         @if($goal)
             <span class="pl-today-goal-title">{{ data_get($goal, 'title') }}</span>
             @if($rest)<span class="pl-today-rest" style="margin:0;">🌙 {{ __('Rest day') }}</span>@endif
-            <a class="pl-today-goal-link" href="{{ route('goals.edit') }}">{{ __('Goal settings') }}</a>
+            <span class="pl-today-goal-today">{{ __('Today') }}: <b dir="ltr">{{ app_num((int) $todayMinutes) }}</b> {{ __('min') }}</span>
         @else
             <span class="pl-today-goal-title">{{ __('No active goal yet.') }}</span>
-            <a class="pl-today-goal-link" href="{{ route('goals.setup') }}">{{ __('Set up your goal') }}</a>
         @endif
-    </div>
+        <i class="bi bi-chevron-down pl-today-goal-chev" aria-hidden="true"></i>
+    </summary>
+    <div class="pl-today-goal-body">
     @if($goal)
         <div class="pl-today-goal-bar" role="progressbar" aria-valuenow="{{ $goalPct }}" aria-valuemin="0" aria-valuemax="100"
              aria-label="{{ __('Goal progress') }}"><i style="width:{{ $goalPct }}%"></i></div>
@@ -31,6 +32,10 @@
             @else
                 <span class="pl-today-goal-metrics" dir="ltr">{{ app_num($fmt($actual)) }} {{ __('min') }}</span>
             @endif
+            <a class="pl-today-goal-link" href="{{ route('goals.edit') }}">{{ __('Goal settings') }}</a>
         </div>
+    @else
+        <a class="pl-today-goal-link" href="{{ route('goals.setup') }}">{{ __('Set up your goal') }}</a>
     @endif
-</div>
+    </div>
+</details>

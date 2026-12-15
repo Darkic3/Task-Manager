@@ -290,18 +290,28 @@
     return h * 60 + m;
   }
 
-  /* Marks the zone that contains the current clock with a small «الان» badge. */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  /* Marks the zone that contains the current clock, moves the live line on the
+     rail and collapses finished past zones to a one-line summary. Safe to run
+     every minute: the previous marks are cleared first. */
   function paintNow() {
     if (!body) return;
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
-    var clock = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var clock = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    var nowZone = null;
+    body.querySelectorAll('.pl-today-group.is-zone').forEach(function (section) {
+      section.classList.remove('is-now');
+      section.querySelectorAll('.pl-today-zone-now').forEach(function (b) { b.remove(); });
+    });
     body.querySelectorAll('.pl-today-group.is-zone').forEach(function (section) {
       var start = toMinutes(section.getAttribute('data-start'));
       var end = toMinutes(section.getAttribute('data-end'));
       if (start === null || end === null || end < start) return;
       if (mins < start || mins > end) return;
       section.classList.add('is-now');
+      nowZone = section;
       var head = section.querySelector('.pl-today-group-toggle');
       if (!head || head.querySelector('.pl-today-zone-now')) return;
       var badge = document.createElement('span');
@@ -312,6 +322,78 @@
       var chev = head.querySelector('.pl-today-group-chev');
       head.insertBefore(badge, chev || null);
     });
+    paintNowLine(nowZone);
+    paintSettled(mins);
+    paintGaps(mins);
+    paintGotoNow();
+  }
+
+  function paintNowLine(nowZone) {
+    var col = body.querySelector('.pl-today-railcol');
+    if (!col) return;
+    if (!nowZone) { col.style.removeProperty('--plt-now-line'); return; }
+    var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
+    col.style.setProperty('--plt-now-line', top + 'px');
+  }
+
+  /* A past zone whose rows are all settled folds into one «✓ 3/3» line. */
+  function paintSettled(mins) {
+    body.querySelectorAll('.pl-today-group.is-zone').forEach(function (section) {
+      var end = toMinutes(section.getAttribute('data-end'));
+      var rows = section.querySelectorAll('.pl-today-row');
+      var done = 0;
+      var settled = rows.length > 0;
+      rows.forEach(function (row) {
+        if (row.classList.contains('is-completed') || row.classList.contains('is-skipped')
+          || row.classList.contains('is-cancelled') || row.classList.contains('is-violated')) done++;
+        else settled = false;
+      });
+      var should = settled && end !== null && end < mins && !section.classList.contains('is-now');
+      var toggle = section.querySelector('.pl-today-settled');
+      if (!should) {
+        section.classList.remove('is-settled', 'is-open');
+        if (toggle) toggle.remove();
+        return;
+      }
+      section.classList.add('is-settled');
+      if (!toggle) {
+        toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'pl-today-settled';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.dir = 'ltr';
+        toggle.textContent = '✓ ' + done + '/' + rows.length;
+        toggle.addEventListener('click', function () {
+          var open = section.classList.toggle('is-open');
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        var head = section.querySelector('.pl-today-group-head');
+        if (head) head.appendChild(toggle);
+      }
+    });
+  }
+
+  /* Free gaps stay visible only for today/past and only from 30 minutes up. */
+  function paintGaps(mins) {
+    var today = new Date();
+    var todayStr = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+    var isToday = date === todayStr;
+    body.querySelectorAll('.pl-today-gap').forEach(function (gapEl) {
+      var start = toMinutes(gapEl.getAttribute('data-plt-gap-start'));
+      var length = parseInt(gapEl.getAttribute('data-plt-gap-minutes'), 10) || 0;
+      var hide = length < 30 || (isToday && start !== null && start > mins);
+      gapEl.hidden = hide;
+    });
+  }
+
+  function paintGotoNow() {
+    var btn = document.querySelector('[data-plt-goto-now]');
+    if (!btn) return;
+    var zone = body.querySelector('.pl-today-group.is-zone.is-now');
+    if (!zone) { btn.hidden = true; return; }
+    var rect = zone.getBoundingClientRect();
+    var h = window.innerHeight || document.documentElement.clientHeight || 0;
+    btn.hidden = rect.top >= 0 && rect.bottom <= h;
   }
 
   /* ── Day path: live clock head and jumps to a zone ───────────── */
@@ -383,12 +465,19 @@
 
   function refresh() {
     if (!url || !body) return Promise.resolve();
+    var hasContent = body.children.length > 0 && !body.querySelector('.pl-today-skel');
     body.setAttribute('aria-busy', 'true');
-    body.innerHTML = '';
-    var skel = document.createElement('div');
-    skel.className = 'pl-today-skel';
-    skel.textContent = i18n.loading;
-    body.appendChild(skel);
+    if (hasContent) {
+      /* Keep the old body in place while loading: no height jump, no lost scroll. */
+      body.style.minHeight = body.offsetHeight + 'px';
+      body.classList.add('is-busy');
+    } else {
+      body.innerHTML = '';
+      var skel = document.createElement('div');
+      skel.className = 'pl-today-skel';
+      skel.textContent = i18n.loading;
+      body.appendChild(skel);
+    }
 
     return fetch(url, {
       headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -398,6 +487,8 @@
       .then(function (json) {
         if (!json || !json.ok || !json.html) throw new Error('bad payload');
         body.innerHTML = json.html;
+        body.style.minHeight = '';
+        body.classList.remove('is-busy');
         lastPayload = json;
         if (countEl) countEl.textContent = json.counts ? String(json.counts.items || '') : '';
         applyZoneStates(body);
@@ -409,6 +500,8 @@
         document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: json.date } }));
       })
       .catch(function () {
+        body.style.minHeight = '';
+        body.classList.remove('is-busy');
         body.innerHTML = '';
         body.appendChild(errorBox());
         body.removeAttribute('aria-busy');
@@ -912,18 +1005,41 @@
         var tmp = document.createElement('div');
         tmp.innerHTML = json.html;
         var fresh = tmp.querySelector('#plTodayNowNext');
-        if (fresh) current.replaceWith(fresh);
+        if (!fresh) return;
+        /* Patch the content in place and keep the open menu, so a poll never
+           closes a dropdown the user is reading. */
+        var openMenus = [];
+        current.querySelectorAll('details.pl-today-menu[open]').forEach(function (d, i) { openMenus.push(i); });
+        current.innerHTML = fresh.innerHTML;
+        if (openMenus.length) {
+          current.querySelectorAll('details.pl-today-menu').forEach(function (d, i) {
+            if (openMenus.indexOf(i) !== -1) d.open = true;
+          });
+        }
       })
       .catch(function () {});
   }
   setInterval(refreshNowNext, 60000);
   setInterval(paintCloseBar, 60000);
   setInterval(paintDayPath, 60000);
+  setInterval(paintNow, 60000);
+  var gotoNowBtn = document.querySelector('[data-plt-goto-now]');
+  if (gotoNowBtn) {
+    gotoNowBtn.addEventListener('click', function () {
+      var zone = body && body.querySelector('.pl-today-group.is-zone.is-now');
+      if (!zone) return;
+      var toggle = zone.querySelector('.pl-today-group-toggle');
+      if (zone.classList.contains('is-collapsed') && toggle) toggle.click();
+      zone.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    });
+  }
+  window.addEventListener('scroll', paintGotoNow, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
       refreshNowNext();
       paintCloseBar();
       paintDayPath();
+      paintNow();
     }
   });
 
