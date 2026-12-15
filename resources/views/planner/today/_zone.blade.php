@@ -46,25 +46,20 @@
          data-zone-id="{{ $zoneId ?? '' }}"
          @if($isZone) style="{{ $toneStyle }}" data-start="{{ $zone['start_time'] ?? '' }}" data-end="{{ $zone['end_time'] ?? '' }}" @endif>
     <header class="pl-today-group-head">
-        @if($hasClock)
-            <span class="pl-today-zone-clock" dir="ltr" title="{{ $startLabel }}–{{ $endLabel }}">
-                <b>{{ $startLabel }}</b>
-                <i class="bi bi-arrow-down-short" aria-hidden="true"></i>
-                <span>{{ $endLabel }}</span>
-            </span>
-        @endif
         <span class="pl-today-group-dot" aria-hidden="true"></span>
-        <button type="button" class="pl-today-group-toggle"
-                aria-expanded="{{ $isEmpty ? 'false' : 'true' }}" aria-controls="{{ $bodyId }}"
-                data-today-zone-toggle>
+        <button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">
             <span class="pl-today-group-names">
                 <span class="pl-today-group-name">{{ $label }}</span>
-                <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}@if($hasClock && $pct !== null && $left !== null)· {{ app_num($hm($left)) }} {{ __('Left') }}@endif</span>
+                @if($hasClock)
+                    <span class="pl-today-group-range" dir="ltr">{{ $startLabel }}–{{ $endLabel }}</span>
+                @endif
+                @if($hasClock && $pct !== null && $left !== null)
+                    <span class="pl-today-group-left">{{ app_num($hm($left)) }} {{ __('Left') }}</span>
+                @endif
                 @if(!empty($hint))
                     <span class="pl-today-group-hint">{{ $hint }}</span>
                 @endif
             </span>
-            <i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>
         </button>
         @if($isZone)
             <button type="button" class="pl-today-group-add"
@@ -89,16 +84,6 @@
                     <span class="pl-today-zone-span-left">{{ app_num($hm($left)) }} {{ __('Left') }}</span>
                 @endif
             @endif
-        </div>
-    @endif
-    @if($hasClock)
-        <div class="pl-today-group-meter">
-            <div class="pl-today-group-bar" role="progressbar" aria-valuenow="{{ $pct ?? 0 }}" aria-valuemin="0" aria-valuemax="100">
-                <i style="width:{{ $pct ?? 0 }}%"></i>
-                @if($donePct !== null && $donePct > 0)
-                    <b style="width:{{ $donePct }}%"></b>
-                @endif
-            </div>
         </div>
     @endif
     <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty || $isEmpty) hidden @endif

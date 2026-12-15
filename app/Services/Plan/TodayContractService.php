@@ -17,6 +17,16 @@ use Carbon\Carbon;
  */
 class TodayContractService
 {
+    /**
+     * Keys of the day/zone/row contract. Must match CONTRACT_KEYS in
+     * public/assets/js/planner-today-vue.js (checked by TodayVueContractTest).
+     */
+    public const CONTRACT_KEYS = [
+        'day' => ['date', 'zones', 'unzoned', 'routines', 'now_next', 'summary', 'counts', 'goal', 'decision_queue', 'periods', 'labels', 'html_parts', 'html'],
+        'zone' => ['id', 'name', 'label', 'kind', 'start_time', 'end_time', 'has_clock', 'start_label', 'end_label', 'capacity_minutes', 'planned_minutes', 'actual_minutes', 'item_count', 'pct', 'done_pct', 'left_label', 'is_full', 'is_empty', 'count_label', 'cap_label', 'pct_label', 'overlap', 'gaps', 'rows', 'group_key', 'variant'],
+        'row' => ['key', 'kind', 'title', 'subtitle', 'state', 'start', 'end', 'zone_id', 'group', 'chips', 'actions', 'is_bundle', 'members', 'parent_task_id', 'payload', 'meta', 'is_done', 'can_drag', 'open_href', 'html'],
+    ];
+
     public function __construct(private readonly TodayBoardService $board) {}
 
     public function day(User $user, Carbon $day, bool $gaps = true): array
@@ -81,6 +91,7 @@ class TodayContractService
                 'overlap' => __('Two timed activities overlap — consider moving one.'),
                 'now' => __('Now'),
                 'routine' => __('Routine'),
+                'simple_view' => __('Simple view'),
             ],
             'html_parts' => [
                 'nownext' => view('planner.today._nownext', ['nowNext' => $payload['now_next'] ?? [], 'date' => $date])->render(),

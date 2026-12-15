@@ -135,7 +135,7 @@
         @endif
         @if($chips)
             <div class="pl-today-chips">
-                @foreach($chips as $chip)
+                @foreach(array_slice($chips, 0, 2) as $chip)
                     <span class="pl-today-chip is-{{ $chip['tone'] ?? 'muted' }}"
                           @if(!empty($chip['numeric'])) dir="ltr" @endif
                           @if(!empty($chip['color'])) style="--chip-c:{{ $chip['color'] }}" @endif>

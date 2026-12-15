@@ -240,6 +240,13 @@ class TodayBoardService
         }
         $all = array_merge($all, $unzoned, $routineOnly);
 
+        /* T3: inside every zone order by start, then untimed rows by sort. */
+        foreach ($zones as &$zone) {
+            usort($zone['rows'], fn (TodayRow $a, TodayRow $b) => ($a->start ?? '99:99') <=> ($b->start ?? '99:99') ?: ($a->sort <=> $b->sort));
+            $zone['item_count'] = count($zone['rows']);
+        }
+        unset($zone);
+
         $nowNext = NowNextService::forDay($user, $day, $timeline);
 
         $counts = [

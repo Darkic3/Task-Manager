@@ -227,6 +227,88 @@ class TodayVueContractTest extends TestCase
         }
     }
 
+    public function test_rail_json_has_rows_for_task_routine_bundle_and_workout(): void
+    {
+        $user = User::factory()->create();
+        $day = $this->day();
+        $project = Project::factory()->create(['user_id' => $user->id]);
+        \App\Models\DayZone::create([
+            'user_id' => $user->id, 'name' => 'Day', 'kind' => 'focus',
+            'start_time' => '00:00', 'end_time' => '23:59', 'sort_order' => 0, 'is_active' => true,
+        ]);
+
+        $scheduled = Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day, 'title' => 'Scheduled task',
+        ]);
+        $this->actingAs($user)->postJson(route('tasks.add-to-day', $scheduled), [])->assertOk();
+        Task::factory()->create([
+            'user_id' => $user->id, 'project_id' => $project->id, 'due_date' => $day, 'title' => 'Open task',
+        ]);
+        $this->boxWithParent($user);
+        \App\Models\Routine::create(['user_id' => $user->id, 'title' => 'Morning Walk', 'frequency' => 'daily', 'time_period' => 'morning']);
+        \App\Models\Routine::create(['user_id' => $user->id, 'title' => 'Untimed Habit', 'frequency' => 'daily']);
+        $wplan = \App\Models\WorkoutPlan::create(['user_id' => $user->id, 'title' => 'W', 'status' => 'active']);
+        \App\Models\WorkoutDay::create([
+            'workout_plan_id' => $wplan->id, 'weekday' => strtolower(today()->format('l')),
+            'title' => 'Legs', 'type' => 'training',
+        ]);
+
+        $base = route('planner.today.fragment', ['date' => $day]);
+        foreach ([$this->actingAs($user)->getJson($base)->assertOk()->json(),
+                  $this->actingAs($user)->getJson($base.'&part=rail')->assertOk()->json()] as $json) {
+            $zoneRows = collect($json['zones'])->flatMap(fn ($z) => $z['rows']);
+            $all = $zoneRows->merge($json['unzoned'])->merge($json['routines']);
+            foreach (['plan', 'task', 'bundle', 'routine', 'workout'] as $kind) {
+                $this->assertTrue($all->contains(fn ($r) => $r['kind'] === $kind), "the rail JSON must contain a {$kind} row");
+            }
+            $this->assertNotEmpty($json['zones'][0]['rows'], 'zone 1 must carry rows');
+            $this->assertSame(count($json['zones'][0]['rows']), $json['zones'][0]['item_count']);
+            $this->assertContains('Untimed Habit', collect($json['routines'])->pluck('title')->all());
+            $this->assertTrue($zoneRows->contains(fn ($r) => $r['title'] === 'Morning Walk'), 'a routine with a time period sits in a zone');
+        }
+    }
+
+    public function test_contract_keys_match_the_keys_the_vue_island_reads(): void
+    {
+        $js = file_get_contents(public_path('assets/js/planner-today-vue.js'));
+        $this->assertSame(1, preg_match('/var CONTRACT_KEYS = (\{[\s\S]*?\});/', $js, $m), 'CONTRACT_KEYS must exist in the Vue island');
+        $jsKeys = json_decode($m[1], true);
+        $this->assertIsArray($jsKeys);
+        $this->assertSame(\App\Services\Plan\TodayContractService::CONTRACT_KEYS, $jsKeys, 'PHP and JS contract keys must match');
+
+        $user = User::factory()->create();
+        \App\Models\DayZone::create([
+            'user_id' => $user->id, 'name' => 'Day', 'kind' => 'focus',
+            'start_time' => '00:00', 'end_time' => '23:59', 'sort_order' => 0, 'is_active' => true,
+        ]);
+        $this->boxWithParent($user);
+        $json = $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => $this->day()]))
+            ->assertOk()->json();
+
+        $dayKeys = array_values(array_diff(array_keys($json), ['ok']));
+        sort($dayKeys);
+        $expected = $jsKeys['day'];
+        sort($expected);
+        $this->assertSame($expected, $dayKeys, 'day JSON keys must equal CONTRACT_KEYS.day');
+
+        $row = collect($json['zones'])->flatMap(fn ($z) => $z['rows'])
+            ->merge($json['unzoned'])->merge($json['routines'])->first();
+        $this->assertNotNull($row);
+        $rowKeys = array_keys($row);
+        sort($rowKeys);
+        $expectedRow = $jsKeys['row'];
+        sort($expectedRow);
+        $this->assertSame($expectedRow, $rowKeys, 'row JSON keys must equal CONTRACT_KEYS.row');
+
+        $zone = $json['zones'][0];
+        $zoneKeys = array_keys($zone);
+        sort($zoneKeys);
+        $expectedZone = $jsKeys['zone'];
+        sort($expectedZone);
+        $this->assertSame($expectedZone, $zoneKeys, 'zone JSON keys must equal CONTRACT_KEYS.zone');
+    }
+
     public function test_fragment_accepts_a_single_date_query_with_and_without_vue(): void
     {
         $user = User::factory()->create();

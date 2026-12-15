@@ -22,8 +22,10 @@
     </div>
     <div class="pl-today-goal-body">
     @if($goal)
-        <div class="pl-today-goal-bar" role="progressbar" aria-valuenow="{{ $goalPct }}" aria-valuemin="0" aria-valuemax="100"
-             aria-label="{{ __('Goal progress') }}"><i style="width:{{ $goalPct }}%"></i></div>
+        @if($levels && $target > 0)
+            <div class="pl-today-goal-bar" role="progressbar" aria-valuenow="{{ $goalPct }}" aria-valuemin="0" aria-valuemax="100"
+                 aria-label="{{ __('Goal progress') }}"><i style="width:{{ $goalPct }}%"></i></div>
+        @endif
         <div class="pl-today-goal-foot">
             <span class="pl-today-goal-today">{{ __('Today') }}: <b dir="ltr">{{ app_num((int) $todayMinutes) }}</b> {{ __('min') }}</span>
             @if($levels)

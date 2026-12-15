@@ -264,7 +264,6 @@
         closeReview();
         showToast(i18n.reviewSaved);
         refresh();
-        refreshNowNext();
       })
       .catch(function (err) { showToast(err.message || i18n.generic); })
       .finally(function () { if (btn) btn.disabled = false; });
@@ -295,35 +294,10 @@
     if (bar) bar.hidden = true;
   }
 
-  /* ── Zone collapse state ─────────────────────────────────────── */
-  function zoneKey(key) {
-    return 'pltoday.zone.' + key;
-  }
-
-  function setCollapsed(section, head, collapsed, persist) {
-    var groupBody = section.querySelector('.pl-today-group-body');
-    if (groupBody) groupBody.hidden = collapsed;
-    head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    section.classList.toggle('is-collapsed', collapsed);
-    if (persist === false) return;
-    try {
-      localStorage.setItem(zoneKey(section.getAttribute('data-group-key') || ''), collapsed ? '1' : '0');
-    } catch (_) {}
-  }
-
-  function applyZoneStates(scope) {
-    if (!scope || !scope.querySelectorAll) return;
-    scope.querySelectorAll('[data-today-zone-toggle]').forEach(function (head) {
-      var section = head.closest('.pl-today-group');
-      if (!section) return;
-      var stored = null;
-      try {
-        stored = localStorage.getItem(zoneKey(section.getAttribute('data-group-key') || ''));
-      } catch (_) {}
-      if (stored === null) return;
-      setCollapsed(section, head, stored === '1', false);
-    });
-  }
+  /* ── Zones have no accordion (T3) ────────────────────────────────
+     Saved pltoday.zone.* keys are ignored and a zone body is never hidden. */
+  function setCollapsed() { /* no-op */ }
+  function applyZoneStates() { /* no-op */ }
 
   function toMinutes(value) {
     var parts = String(value || '').split(':');
@@ -367,9 +341,7 @@
       head.insertBefore(badge, chev || null);
     });
     paintNowLine(nowZone);
-    paintSettled(mins);
     paintGaps(mins);
-    paintGotoNow();
   }
 
   function paintNowLine(nowZone) {
@@ -378,43 +350,6 @@
     if (!nowZone) { col.style.removeProperty('--plt-now-line'); return; }
     var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
     col.style.setProperty('--plt-now-line', top + 'px');
-  }
-
-  /* A past zone whose rows are all settled folds into one «✓ 3/3» line. */
-  function paintSettled(mins) {
-    body.querySelectorAll('.pl-today-group.is-zone').forEach(function (section) {
-      var end = toMinutes(section.getAttribute('data-end'));
-      var rows = section.querySelectorAll('.pl-today-row');
-      var done = 0;
-      var settled = rows.length > 0;
-      rows.forEach(function (row) {
-        if (row.classList.contains('is-completed') || row.classList.contains('is-skipped')
-          || row.classList.contains('is-cancelled') || row.classList.contains('is-violated')) done++;
-        else settled = false;
-      });
-      var should = settled && end !== null && end < mins && !section.classList.contains('is-now');
-      var toggle = section.querySelector('.pl-today-settled');
-      if (!should) {
-        section.classList.remove('is-settled', 'is-open');
-        if (toggle) toggle.remove();
-        return;
-      }
-      section.classList.add('is-settled');
-      if (!toggle) {
-        toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'pl-today-settled';
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.dir = 'ltr';
-        toggle.textContent = '✓ ' + done + '/' + rows.length;
-        toggle.addEventListener('click', function () {
-          var open = section.classList.toggle('is-open');
-          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        var head = section.querySelector('.pl-today-group-head');
-        if (head) head.appendChild(toggle);
-      }
-    });
   }
 
   /* Free gaps stay visible only for today/past and only from 30 minutes up. */
@@ -428,16 +363,6 @@
       var hide = length < 30 || (isToday && start !== null && start > mins);
       gapEl.hidden = hide;
     });
-  }
-
-  function paintGotoNow() {
-    var btn = document.querySelector('[data-plt-goto-now]');
-    if (!btn) return;
-    var zone = body.querySelector('.pl-today-group.is-zone.is-now');
-    if (!zone) { btn.hidden = true; return; }
-    var rect = zone.getBoundingClientRect();
-    var h = window.innerHeight || document.documentElement.clientHeight || 0;
-    btn.hidden = rect.top >= 0 && rect.bottom <= h;
   }
 
   /* ── Day path: live clock head and jumps to a zone ───────────── */
@@ -815,12 +740,9 @@
       return;
     }
 
+    /* T3: zone headers are not toggles. */
     var head = e.target.closest('[data-today-zone-toggle]');
-    if (head && host.contains(head)) {
-      var section = head.closest('.pl-today-group');
-      if (section) setCollapsed(section, head, head.getAttribute('aria-expanded') !== 'false', true);
-      return;
-    }
+    if (head && host.contains(head)) return;
 
     var actionBtn = e.target.closest('[data-plt-action]');
     if (actionBtn && host.contains(actionBtn)) {
@@ -1050,55 +972,14 @@
     });
   }
 
-  /* ── Live now/next + timer tick ─────────────────────────────── */
-  function refreshNowNext() {
-    if (!nownextUrl || document.hidden || vueActive()) return;
-    fetch(nownextUrl, {
-      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-      credentials: 'same-origin',
-    })
-      .then(function (res) { return res.json(); })
-      .then(function (json) {
-        if (!json || !json.ok || !json.html) return;
-        var current = document.getElementById('plTodayNowNext');
-        if (!current) return;
-        var tmp = document.createElement('div');
-        tmp.innerHTML = json.html;
-        var fresh = tmp.querySelector('#plTodayNowNext');
-        if (!fresh) return;
-        /* Patch the content in place and keep the open menu, so a poll never
-           closes a dropdown the user is reading. */
-        var openMenus = [];
-        current.querySelectorAll('details.pl-today-menu[open]').forEach(function (d, i) { openMenus.push(i); });
-        current.innerHTML = fresh.innerHTML;
-        if (openMenus.length) {
-          current.querySelectorAll('details.pl-today-menu').forEach(function (d, i) {
-            if (openMenus.indexOf(i) !== -1) d.open = true;
-          });
-        }
-      })
-      .catch(function () {});
-  }
+  /* ── Timer tick (T3: no now/next strip and no 60s nownext poll) ── */
   if (!vueActive()) {
-    setInterval(refreshNowNext, 60000);
     setInterval(paintDayPath, 60000);
     setInterval(paintNow, 60000);
   }
   setInterval(paintCloseBar, 60000);
-  var gotoNowBtn = document.querySelector('[data-plt-goto-now]');
-  if (gotoNowBtn) {
-    gotoNowBtn.addEventListener('click', function () {
-      var zone = body && body.querySelector('.pl-today-group.is-zone.is-now');
-      if (!zone) return;
-      var toggle = zone.querySelector('.pl-today-group-toggle');
-      if (zone.classList.contains('is-collapsed') && toggle) toggle.click();
-      zone.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    });
-  }
-  window.addEventListener('scroll', paintGotoNow, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
-      refreshNowNext();
       paintCloseBar();
       paintDayPath();
       paintNow();

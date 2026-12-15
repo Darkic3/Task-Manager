@@ -18,14 +18,17 @@
 @endphp
 <div id="plTodayRoot" class="pl-today" data-date="{{ $date }}">
     <div class="pl-today-cmdbar">
-        @include('planner.today._nownext', ['nowNext' => $now_next ?? []])
         <div class="pl-today-cmdchips">
             <button type="button" class="pl-today-cmd-chip is-goal" data-plt-toggle-panel="goal"
                     title="{{ __('Today goal') }}">
                 🎯
                 @if($goalRow)
-                    <b dir="ltr">{{ app_num((int) $goalToday) }}/{{ app_num((int) $goalTarget) }}</b>
-                    <i class="pl-today-cmd-goalbar"><b style="width:{{ $goalPct }}%"></b></i>
+                    @if($goalTarget > 0)
+                        <b dir="ltr">{{ app_num((int) $goalToday) }}/{{ app_num((int) $goalTarget) }}</b>
+                        <i class="pl-today-cmd-goalbar"><b style="width:{{ $goalPct }}%"></b></i>
+                    @else
+                        <b>{{ app_num((int) $goalToday) }} {{ __('min') }}</b>
+                    @endif
                 @else
                     <b>{{ __('Set up your goal') }}</b>
                 @endif
@@ -36,6 +39,14 @@
                     <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                     {{ __('Decisions') }} {{ app_num($queueTotal) }}
                 </button>
+            @endif
+            @if(!empty($now_next['timer']) && ($now_next['timer']['status'] ?? '') === 'running')
+                <span class="pl-today-cmd-chip is-timer">
+                    <i class="bi bi-stopwatch" aria-hidden="true"></i>
+                    <b>{{ $now_next['timer']['title'] ?? '' }}</b>
+                    <span class="pl-today-cmd-timer" dir="ltr" data-plt-elapsed="{{ (int) ($now_next['timer']['elapsed'] ?? 0) }}">{{ gmdate('H:i:s', (int) ($now_next['timer']['elapsed'] ?? 0)) }}</span>
+                    <button type="button" class="pl-today-cmd-stop" data-plt-action="timer-stop" aria-label="Stop"><i class="bi bi-stop-fill" aria-hidden="true"></i></button>
+                </span>
             @endif
             <span class="pl-today-cmd-chip is-pct" dir="ltr"
                   title="{{ __('Planned') }} {{ app_num($hm($plannedMin)) }} · {{ __('Done') }} {{ app_num($hm($doneMin)) }} · {{ __('Unplanned') }} {{ app_num($hm((int) ($summary['unplanned_minutes'] ?? 0))) }}">

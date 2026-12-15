@@ -52,6 +52,7 @@
             'boxSaved' => __('Box saved'),
             'deleteTask' => __('Delete this task? This cannot be undone.'),
             'goToNow' => __('Go to now'),
+            'simpleView' => __('Simple view'),
         ];
     @endphp
     <script type="application/json" id="plTodayI18n">{!! json_encode($plTodayI18n, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
@@ -77,9 +78,6 @@
 
     <div id="plTodayReview" class="pl-today-review" hidden></div>
 
-    <button type="button" class="pl-today-goto-now" data-plt-goto-now hidden>
-        <i class="bi bi-crosshair" aria-hidden="true"></i>{{ __('Go to now') }}
-    </button>
     <button type="button" class="pl-today-fab" data-pltoday-add="existing" data-date="{{ $date->toDateString() }}"
             aria-label="+ {{ __('Add') }}">＋</button>
 

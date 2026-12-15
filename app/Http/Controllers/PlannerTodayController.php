@@ -50,7 +50,7 @@ class PlannerTodayController extends Controller
         $payload = $board->forDay($request->user(), $day, true);
         $data = $contract->contract($payload);
         $fields = [
-            'rail' => ['zones', 'unzoned', 'routines', 'periods', 'labels', 'counts', 'summary'],
+            'rail' => ['zones', 'unzoned', 'routines', 'periods', 'labels', 'counts', 'summary', 'now_next'],
             'nownext' => ['now_next', 'labels'],
             'goal' => ['goal', 'labels'],
             'queue' => ['decision_queue', 'labels'],
