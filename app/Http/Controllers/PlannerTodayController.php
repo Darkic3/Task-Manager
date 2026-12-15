@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Plan\TodayBoardService;
+use App\Services\Plan\TodayContractService;
 use App\Services\Plan\TodayReviewService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -14,13 +15,58 @@ use Illuminate\Validation\Rule;
  */
 class PlannerTodayController extends Controller
 {
-    public function fragment(Request $request, TodayBoardService $board)
+    /**
+     * The day board. Returns the stable JSON contract plus its rendered HTML.
+     * ?render=html keeps the legacy board payload shape for the HTML client.
+     */
+    public function fragment(Request $request, TodayBoardService $board, TodayContractService $contract)
     {
         $day = $this->dayFrom($request);
-        $payload = $board->forDay($request->user(), $day, $request->boolean('gaps', true));
+        $gaps = $request->boolean('gaps', true);
+        $payload = $board->forDay($request->user(), $day, $gaps);
         $payload['html'] = view('planner.today._body', $payload)->render();
 
-        return response()->json(array_merge(['ok' => true], $payload))
+        if ($request->query('render') === 'html') {
+            return response()->json(array_merge(['ok' => true], $payload))
+                ->header('Cache-Control', 'no-store');
+        }
+
+        $data = $contract->contract($payload);
+        $data['html'] = $payload['html'];
+
+        return response()->json(array_merge(['ok' => true], $data))
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /** One row (?key=) or one zone (?zone=) of the day for a partial refresh. */
+    public function row(Request $request, TodayContractService $contract)
+    {
+        $day = $this->dayFrom($request);
+        $key = (string) $request->query('key', '');
+        $zoneId = $request->query('zone');
+
+        if ($zoneId !== null && $zoneId !== '') {
+            if (! is_numeric($zoneId)) {
+                abort(404);
+            }
+            $zone = $contract->zoneFor($request->user(), $day, (int) $zoneId);
+            if ($zone === null) {
+                abort(404);
+            }
+
+            return response()->json(array_merge(['ok' => true, 'date' => $day->toDateString(), 'zone_id' => (int) $zoneId], $zone))
+                ->header('Cache-Control', 'no-store');
+        }
+
+        if ($key === '' || strlen($key) > 255) {
+            abort(404);
+        }
+        $row = $contract->rowFor($request->user(), $day, $key);
+        if ($row === null) {
+            abort(404);
+        }
+
+        return response()->json(array_merge(['ok' => true, 'date' => $day->toDateString(), 'key' => $key], $row))
             ->header('Cache-Control', 'no-store');
     }
 

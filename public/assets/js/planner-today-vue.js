@@ -1,0 +1,756 @@
+/* Today rail island (Vue 3, vendored global build, no build step).
+ *
+ * Owns #plTodayBody only. Boots from GET /planner/today/fragment (JSON
+ * contract + server-rendered HTML fragments for the now bar, the day path,
+ * legend, queue, goal, actions menus and forms). Row-level actions do an
+ * optimistic update and then patch a single row or zone through
+ * GET /planner/today/row. Heavy sheets and forms stay the existing ones:
+ * their clicks fall through to planner-today.js, whose refresh() delegates
+ * to this island in Vue mode.
+ *
+ * Off switch: add ?vue=0 to the page URL (server then skips this script and
+ * planner-today.js renders the plain HTML board as before).
+ */
+(function () {
+  'use strict';
+
+  var bridge = { active: false, refresh: function () { return Promise.resolve(null); }, refreshRow: function () {}, refreshZone: function () {} };
+  window.PlannerTodayVue = bridge;
+
+  var host = document.getElementById('plTodayHost');
+  var body = document.getElementById('plTodayBody');
+  if (!host || !body || !window.Vue) return;
+  if (host.getAttribute('data-vue') === '0') return;
+
+  var Vue = window.Vue;
+  var root = document.getElementById('plTodayRoot');
+  var date = host.getAttribute('data-date') || (root && root.getAttribute('data-date')) || '';
+  var url = host.getAttribute('data-url') || '';
+  var rowUrl = host.getAttribute('data-row-url') || '';
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
+  var i18n = {};
+  var i18nEl = document.getElementById('plTodayI18n');
+  if (i18nEl) { try { i18n = JSON.parse(i18nEl.textContent || '{}'); } catch (_) {} }
+
+  bridge.active = true;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  function toMinutes(value) {
+    var p = String(value || '').split(':');
+    if (p.length < 2) return null;
+    var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+    return h * 60 + m;
+  }
+  function slug(v) { return String(v || '').replace(/[^a-z0-9]+/gi, '-'); }
+  function zoneKey(key) { return 'pltoday.zone.' + key; }
+  function readStored(key) { try { return localStorage.getItem(zoneKey(key)); } catch (_) { return null; } }
+  function writeStored(key, val) { try { localStorage.setItem(zoneKey(key), val ? '1' : '0'); } catch (_) {} }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+
+  function api(urlToCall, method, payload) {
+    return fetch(urlToCall, {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+      body: method && method !== 'GET' ? JSON.stringify(payload || {}) : undefined,
+      credentials: 'same-origin',
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (json) {
+        if (!res.ok || json.ok === false) throw new Error(json.message || i18n.generic || 'Error');
+        return json;
+      });
+    });
+  }
+
+  function toast(message) {
+    var box = document.getElementById('plTodayToast');
+    if (!box || !message) return;
+    var text = box.querySelector('[data-plt-toast-text]');
+    if (text) text.textContent = message;
+    box.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { box.hidden = true; }, 4000);
+  }
+
+  var state = Vue.reactive({
+    zones: [], unzoned: [], routines: [],
+    now_next: {}, summary: {}, counts: {}, goal: {}, decision_queue: {}, periods: {}, labels: {},
+    html: { nownext: '', daypath: '', legend: '', queue: '', goal: '', empty: '' },
+    collapsed: {},
+    loading: false,
+    nowMin: 0,
+    clock: '',
+    mountedAt: Date.now(),
+  });
+
+  function applyPayload(json) {
+    state.zones = json.zones || [];
+    state.unzoned = json.unzoned || [];
+    state.routines = json.routines || [];
+    state.now_next = json.now_next || {};
+    state.summary = json.summary || {};
+    state.counts = json.counts || {};
+    state.goal = json.goal || {};
+    state.decision_queue = json.decision_queue || { total: 0 };
+    state.periods = json.periods || {};
+    state.labels = json.labels || {};
+    state.html = json.html_parts || state.html;
+    if (!readStoredAny()) syncCollapsedFromStorage();
+  }
+  function readStoredAny() { return false; }
+  function syncCollapsedFromStorage() {
+    state.zones.forEach(function (z) {
+      if (state.collapsed[z.group_key] === undefined) {
+        var v = readStored(z.group_key);
+        state.collapsed[z.group_key] = v === '1';
+      }
+    });
+  }
+  function isCollapsed(key) {
+    if (state.collapsed[key] === undefined) {
+      state.collapsed[key] = readStored(key) === '1';
+    }
+    return !!state.collapsed[key];
+  }
+  function setCollapsed(key, val) {
+    state.collapsed[key] = !!val;
+    writeStored(key, !!val);
+  }
+
+  /* ── shared row helpers ─────────────────────────────────────── */
+  function stateIcon(row) {
+    var s = row.state || 'pending';
+    if (s === 'completed') return 'bi-check-circle-fill';
+    if (s === 'skipped' || s === 'cancelled' || s === 'violated') return 'bi-x-circle-fill';
+    if (s === 'in_progress' || s === 'partial') return 'bi-play-circle-fill';
+    if (row.kind === 'routine') return 'bi-arrow-repeat';
+    if (row.kind === 'workout') return 'bi-heart-pulse';
+    return 'bi-circle';
+  }
+  var rowProps = ['row', 'date', 'labels'];
+
+  var EMPTY = '<div></div>';
+
+  var RowTask = {
+    props: rowProps,
+    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    template:
+      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+      '<span class="pl-today-rail" aria-hidden="true"></span>' +
+      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<div class="pl-today-main">' +
+        '<div class="pl-today-title-line">' +
+          '<span class="pl-today-title">{{ row.title }}</span>' +
+          '<span v-if="row.kind === \'routine\'" class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
+          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+        '</div>' +
+        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+          '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+          '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+      '</div>',
+  };
+
+  var RowRoutine = {
+    props: rowProps,
+    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    template:
+      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+      '<span class="pl-today-rail" aria-hidden="true"></span>' +
+      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<div class="pl-today-main">' +
+        '<div class="pl-today-title-line">' +
+          '<span class="pl-today-title">{{ row.title }}</span>' +
+          '<span class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
+          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+        '</div>' +
+        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+          '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+          '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+      '</div>',
+  };
+
+  var RowWorkout = {
+    props: rowProps,
+    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    template:
+      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+      '<span class="pl-today-rail" aria-hidden="true"></span>' +
+      '<span class="pl-today-kindmark" aria-hidden="true">🏋️</span>' +
+      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<div class="pl-today-main">' +
+        '<div class="pl-today-title-line">' +
+          '<span class="pl-today-title">{{ row.title }}</span>' +
+          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+        '</div>' +
+        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+          '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+          '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+      '</div>',
+  };
+
+  var RowFree = {
+    props: rowProps,
+    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    template:
+      '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+      '<span class="pl-today-rail" aria-hidden="true"></span>' +
+      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<div class="pl-today-main">' +
+        '<div class="pl-today-title-line">' +
+          '<span class="pl-today-title">{{ row.title }}</span>' +
+          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+        '</div>' +
+        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+          '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+          '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+      '</div>',
+  };
+
+  var RowBundle = {
+    props: rowProps,
+    computed: {
+      stateIcon: function () { return stateIcon(this.row); },
+      members: function () { return this.row.members || []; },
+      boxDone: function () { return this.members.filter(function (m) { return m.done; }).length; },
+      boxPct: function () { return this.members.length ? Math.round(this.boxDone / this.members.length * 100) : 0; },
+      boxComplete: function () { return this.members.length > 0 && this.boxDone === this.members.length; },
+      boxMinutes: function () {
+        return this.members.reduce(function (sum, m) { return sum + (parseInt(m.minutes, 10) || 0); }, 0);
+      },
+      hasFinish: function () { return (this.row.actions || []).indexOf('bundle_finish') !== -1; },
+      hasMembers: function () { return (this.row.actions || []).indexOf('bundle_members') !== -1; },
+    },
+    methods: {
+      formId: function (name) { return 'plt-' + name + '-' + slug(this.row.key); },
+      metaText: function (m) {
+        var parts = [];
+        if (m.minutes) parts.push(m.minutes + ' ' + (this.labels.min || 'min'));
+        if (m.quantity) parts.push(String(m.quantity) + (m.unit ? ' ' + m.unit : ''));
+        return parts.join(' · ');
+      },
+      segClass: function (m) {
+        if (m.done) return 'is-done';
+        return (m.status === 'partial' || m.status === 'in_progress') ? 'is-partial' : '';
+      },
+    },
+    template:
+      '<div class="pl-today-row" :class="[\'is-bundle\', \'is-\' + row.state]"' +
+      ' :data-row-key="row.key" data-row-kind="bundle" :data-time="row.start || \'\'"' +
+      ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+      ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+      '<span class="pl-today-rail" aria-hidden="true"></span>' +
+      '<span class="pl-today-kindmark" aria-hidden="true">📦</span>' +
+      '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+      '<div class="pl-today-main">' +
+        '<div class="pl-today-title-line">' +
+          '<span class="pl-today-title">{{ row.title }}</span>' +
+          '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+          '<span v-if="members.length" class="pl-today-rowsub">{{ members.length }} {{ labels.topics }}' +
+            '<template v-if="boxMinutes > 0"> · {{ boxMinutes }} {{ labels.min }}</template></span>' +
+        '</div>' +
+        '<div v-if="members.length" class="pl-today-segbar" aria-hidden="true">' +
+          '<i v-for="m in members" :key="m.task_id" :class="segClass(m)"></i>' +
+        '</div>' +
+        '<div v-if="members.length" class="pl-today-box" :class="{ \'is-done\': boxComplete }">' +
+          '<div class="pl-today-box-top">' +
+            '<span class="pl-today-box-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>' +
+            '<span class="pl-today-box-head">' +
+              '<span class="pl-today-box-label">{{ labels.execution_box }}</span>' +
+              '<span class="pl-today-box-sub">{{ boxDone }} / {{ members.length }} {{ labels.topics }}' +
+                '<template v-if="boxComplete"> · {{ labels.done }}</template></span>' +
+            '</span>' +
+            '<span class="pl-today-box-count">{{ boxPct }}%</span>' +
+          '</div>' +
+          '<div class="pl-today-box-bar" role="progressbar" :aria-valuenow="boxPct" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: boxPct + \'%\' }"></i></div>' +
+          '<ul class="pl-today-box-list">' +
+            '<li v-for="m in members" :key="m.task_id">' +
+              '<button type="button" class="pl-today-box-item" :class="{ \'is-done\': m.done }"' +
+              ' data-plt-action="bundle-member" :data-plt-url="m.update_url || null"' +
+              ' :data-plt-status="m.done ? \'pending\' : \'done\'" :disabled="!m.update_url"' +
+              ' :title="m.done ? labels.not_done : labels.done">' +
+                '<i class="bi" :class="m.done ? \'bi-check-circle-fill\' : \'bi-circle\'" aria-hidden="true"></i>' +
+                '<span class="pl-today-box-item-title">{{ m.title }}</span>' +
+                '<span v-if="m.minutes || m.quantity" class="pl-today-box-item-meta" dir="ltr">{{ metaText(m) }}</span>' +
+              '</button>' +
+            '</li>' +
+          '</ul>' +
+          '<div v-if="hasFinish || hasMembers" class="pl-today-box-foot">' +
+            '<button v-if="hasFinish" type="button" class="pl-today-box-btn is-primary" :data-plt-form-toggle="formId(\'bundle\')"><i class="bi bi-flag" aria-hidden="true"></i>{{ labels.record_result }}</button>' +
+            '<button v-if="hasMembers" type="button" class="pl-today-box-btn" :data-plt-form-toggle="formId(\'box\')"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.edit_box }}</button>' +
+          '</div>' +
+        '</div>' +
+        '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+          '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+          ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+            '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+          '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+      '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+      '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+      '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+      '</div>',
+  };
+
+  var ROW_MAP = { task: 'row-task', plan: 'row-task', standalone: 'row-task', routine: 'row-routine', workout: 'row-workout', bundle: 'row-bundle', time: 'row-free', daylog: 'row-free' };
+
+  var RailZone = {
+    props: ['zone', 'date', 'labels', 'nowMin', 'clock', 'nowTitle'],
+    data: function () { return { settledOpen: false }; },
+    computed: {
+      bodyId: function () { return 'plTodayGroupBody-zone-' + this.zone.id; },
+      collapsed: function () { return isCollapsed(this.zone.group_key); },
+      startMin: function () { return toMinutes(this.zone.start_time); },
+      endMin: function () { return toMinutes(this.zone.end_time); },
+      isNow: function () {
+        if (this.startMin === null || this.endMin === null || this.endMin < this.startMin) return false;
+        return this.nowMin >= this.startMin && this.nowMin <= this.endMin;
+      },
+      settled: function () {
+        var rows = this.zone.rows || [];
+        if (!rows.length || this.isNow || this.endMin === null) return false;
+        if (this.endMin >= this.nowMin) return false;
+        return rows.every(function (r) { return ['completed', 'skipped', 'cancelled', 'violated'].indexOf(r.state) !== -1; });
+      },
+      doneCount: function () {
+        return (this.zone.rows || []).filter(function (r) { return ['completed', 'skipped', 'cancelled', 'violated'].indexOf(r.state) !== -1; }).length;
+      },
+      visibleGaps: function () {
+        var mins = this.nowMin, isToday = date === todayStr();
+        return (this.zone.gaps || []).filter(function (g) {
+          if ((g.minutes || 0) < 30) return false;
+          var s = toMinutes(g.start);
+          if (isToday && s !== null && s > mins) return false;
+          return true;
+        });
+      },
+      tone: function () {
+        var palette = [['#6366f1', '#f5f6ff', '#e0e4ff'], ['#0ea5e9', '#f3f9ff', '#dbeeff'], ['#10b981', '#f2fdf8', '#d6f5e7'], ['#d97706', '#fffbf3', '#fdeccd'], ['#db2777', '#fff5fa', '#fbdceb'], ['#7c3aed', '#f8f5ff', '#e9defd']];
+        var t = palette[(parseInt(this.zone.id || 0, 10) || 0) % palette.length];
+        return { '--zone-c': t[0], '--zone-soft': t[1], '--zone-line': t[2] };
+      },
+    },
+    methods: {
+      toggle: function () { setCollapsed(this.zone.group_key, !this.collapsed); },
+      rowComp: function (row) { return ROW_MAP[row.kind] || 'row-task'; },
+    },
+    template:
+      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-full\': zone.is_full, \'is-now\': isNow, \'is-collapsed\': collapsed, \'is-settled\': settled, \'is-open\': settledOpen }"' +
+      ' :data-group-key="zone.group_key" :data-zone-id="zone.id || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'" :style="tone">' +
+      '<header class="pl-today-group-head">' +
+        '<span v-if="zone.has_clock" class="pl-today-zone-clock" dir="ltr" :title="zone.start_label + \'–\' + zone.end_label">' +
+          '<b>{{ zone.start_label }}</b><i class="bi bi-arrow-down-short" aria-hidden="true"></i><span>{{ zone.end_label }}</span>' +
+        '</span>' +
+        '<span class="pl-today-group-dot" aria-hidden="true"></span>' +
+        '<button type="button" class="pl-today-group-toggle" :aria-expanded="collapsed ? \'false\' : \'true\'" :aria-controls="bodyId" data-today-zone-toggle @click.stop="toggle">' +
+          '<span class="pl-today-group-names">' +
+            '<span class="pl-today-group-name">{{ zone.label }}</span>' +
+            '<span class="pl-today-group-count">{{ zone.count_label }}</span>' +
+            '<span v-if="zone.has_clock && zone.cap_label" class="pl-today-group-cap" dir="ltr">{{ zone.cap_label }}</span>' +
+          '</span>' +
+          '<span v-if="isNow" class="pl-today-zone-now" dir="ltr" :title="nowTitle">● {{ clock }}</span>' +
+          '<i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>' +
+        '</button>' +
+        '<button type="button" class="pl-today-group-add" data-pltoday-add="existing" :data-date="date" :data-zone-id="zone.id || \'\'"' +
+          ' :data-zone-name="zone.name || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'"' +
+          ' :aria-label="labels.add_aria" :title="labels.add_aria"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>' +
+        '<button v-if="settled" type="button" class="pl-today-settled" dir="ltr" :aria-expanded="settledOpen ? \'true\' : \'false\'" @click.stop="settledOpen = !settledOpen">✓ {{ doneCount }}/{{ zone.rows.length }}</button>' +
+      '</header>' +
+      '<div v-if="zone.has_clock" class="pl-today-group-meter">' +
+        '<div class="pl-today-group-bar" role="progressbar" :aria-valuenow="zone.pct || 0" aria-valuemin="0" aria-valuemax="100">' +
+          '<i :style="{ width: (zone.pct || 0) + \'%\' }"></i><b v-if="zone.done_pct > 0" :style="{ width: zone.done_pct + \'%\' }"></b>' +
+        '</div>' +
+      '</div>' +
+      '<div :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }" :hidden="collapsed && !settledOpen"' +
+        ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
+        '<div v-if="zone.overlap" class="pl-today-overlap" role="note">⚠ {{ labels.overlap }}</div>' +
+        '<component v-for="row in zone.rows" :key="row.key" :is="rowComp(row)" :row="row" :date="date" :labels="labels"></component>' +
+        '<div v-for="gap in visibleGaps" :key="gap.start" class="pl-today-gap" :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes">' +
+          '<span class="pl-today-gap-line"></span>' +
+          '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
+          '<span class="pl-today-gap-min">{{ gap.minutes_label }}</span>' +
+          '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
+          '<button type="button" class="pl-today-gap-btn" data-plt-gap-log :data-start="gap.start" :data-end="gap.end">{{ labels.log }}</button>' +
+        '</div>' +
+        '<p v-if="zone.is_empty" class="pl-today-group-empty">{{ labels.nothing_planned }}</p>' +
+      '</div>' +
+      '</section>',
+  };
+
+  var RailGroup = {
+    props: ['groupKey', 'variant', 'rows', 'label', 'hint', 'date', 'labels'],
+    computed: {
+      bodyId: function () { return 'plTodayGroupBody-' + slug(this.groupKey); },
+      collapsed: function () { return isCollapsed(this.groupKey); },
+    },
+    methods: {
+      toggle: function () { setCollapsed(this.groupKey, !this.collapsed); },
+      rowComp: function (row) { return ROW_MAP[row.kind] || 'row-task'; },
+    },
+    template:
+      '<section class="pl-today-group" :class="\'is-\' + variant" :data-group-key="groupKey" :data-zone-id="\'\'">' +
+      '<header class="pl-today-group-head">' +
+        '<span class="pl-today-group-dot" aria-hidden="true"></span>' +
+        '<button type="button" class="pl-today-group-toggle" :aria-expanded="collapsed ? \'false\' : \'true\'" :aria-controls="bodyId" data-today-zone-toggle @click.stop="toggle">' +
+          '<span class="pl-today-group-names">' +
+            '<span class="pl-today-group-name">{{ label }}</span>' +
+            '<span class="pl-today-group-count">{{ rows.length }}</span>' +
+            '<span v-if="hint" class="pl-today-group-hint">{{ hint }}</span>' +
+          '</span>' +
+          '<i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>' +
+        '</button>' +
+      '</header>' +
+      '<div :id="bodyId" class="pl-today-group-body" :hidden="collapsed">' +
+        '<component v-for="row in rows" :key="row.key" :is="rowComp(row)" :row="row" :date="date" :labels="labels"></component>' +
+      '</div>' +
+      '</section>',
+  };
+
+  var NowBar = { props: ['html'], template: '<div class="pl-nowbar-slot" v-html="html"></div>' };
+  var DayPath = { props: ['html'], template: '<div class="pl-daypath-slot" v-html="html"></div>' };
+
+  var app = Vue.createApp({
+    components: {
+      RailZone: RailZone, RailGroup: RailGroup, RowTask: RowTask, RowBundle: RowBundle,
+      RowRoutine: RowRoutine, RowWorkout: RowWorkout, RowFree: RowFree, NowBar: NowBar, DayPath: DayPath,
+    },
+    data: function () { return { state: state, date: date }; },
+    computed: {
+      hasRows: function () {
+        return state.unzoned.length > 0 || state.routines.length > 0
+          || state.zones.some(function (z) { return (z.item_count || 0) > 0; });
+      },
+      labels: function () { return state.labels || {}; },
+    },
+    template:
+      '<div id="plTodayRoot" class="pl-today" :data-date="date">' +
+        '<now-bar :html="state.html.nownext"></now-bar>' +
+        '<day-path :html="state.html.daypath"></day-path>' +
+        '<div class="pl-legend-slot" v-html="state.html.legend"></div>' +
+        '<div class="pl-queue-slot" v-html="state.html.queue"></div>' +
+        '<div class="pl-goal-slot" v-html="state.html.goal"></div>' +
+        '<template v-if="hasRows">' +
+          '<div v-if="state.zones.length" class="pl-today-railcol">' +
+            '<rail-zone v-for="z in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
+              ' :now-min="state.nowMin" :clock="state.clock" :now-title="labels.now"></rail-zone>' +
+          '</div>' +
+          '<rail-group v-if="state.unzoned.length" group-key="unzoned" variant="unzoned" :rows="state.unzoned"' +
+            ' :label="labels.unzoned" :hint="labels.unzoned_hint" :date="date" :labels="labels"></rail-group>' +
+          '<rail-group v-if="state.routines.length" group-key="routines" variant="routines" :rows="state.routines"' +
+            ' :label="labels.routines" :hint="labels.routines_hint" :date="date" :labels="labels"></rail-group>' +
+        '</template>' +
+        '<div v-else class="pl-empty-slot" v-html="state.html.empty"></div>' +
+      '</div>',
+    mounted: function () {
+      paintClock();
+      this.$nextTick(paintRail);
+    },
+    updated: function () { this.$nextTick(paintRail); },
+  });
+
+  var mounted = false;
+  function mountApp() {
+    if (mounted) return;
+    body.innerHTML = '<div id="pltVueRoot"></div>';
+    app.mount('#pltVueRoot');
+    mounted = true;
+  }
+
+  /* ── clock / rail paint ─────────────────────────────────────── */
+  function paintClock() {
+    var now = new Date();
+    state.nowMin = now.getHours() * 60 + now.getMinutes();
+    state.clock = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  }
+  function paintRail() {
+    var col = body.querySelector('.pl-today-railcol');
+    if (!col) return;
+    var nowZone = col.querySelector('.pl-today-group.is-now');
+    if (!nowZone) { col.style.removeProperty('--plt-now-line'); }
+    else { col.style.setProperty('--plt-now-line', Math.max(0, nowZone.offsetTop - col.offsetTop) + 'px'); }
+    var btn = document.querySelector('[data-plt-goto-now]');
+    if (btn) {
+      if (!nowZone) btn.hidden = true;
+      else {
+        var rect = nowZone.getBoundingClientRect();
+        var h = window.innerHeight || document.documentElement.clientHeight || 0;
+        btn.hidden = rect.top >= 0 && rect.bottom <= h;
+      }
+    }
+  }
+
+  /* ── store helpers ──────────────────────────────────────────── */
+  function findRow(key) {
+    var groups = [{ list: state.unzoned }, { list: state.routines }];
+    state.zones.forEach(function (z) { groups.push({ list: z.rows, zone: z }); });
+    for (var i = 0; i < groups.length; i++) {
+      var list = groups[i].list || [];
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].key === key) return { row: list[j], list: list, index: j, zone: groups[i].zone || null };
+      }
+    }
+    return null;
+  }
+  function applyRowPatch(res) {
+    var found = findRow(res.key);
+    if (found) {
+      found.list.splice(found.index, 1, res.row);
+      if (found.zone && res.zone) {
+        ['item_count', 'planned_minutes', 'actual_minutes', 'pct', 'done_pct', 'is_full', 'is_empty', 'count_label', 'cap_label', 'pct_label', 'left_label', 'overlap'].forEach(function (k) {
+          if (res.zone[k] !== undefined) found.zone[k] = res.zone[k];
+        });
+      }
+    }
+    if (res.counts) state.counts = res.counts;
+    if (res.summary) state.summary = res.summary;
+    if (res.decision_queue) state.decision_queue = res.decision_queue;
+    if (res.now_next) state.now_next = res.now_next;
+  }
+  function applyZonePatch(res) {
+    var idx = state.zones.findIndex(function (z) { return String(z.id) === String(res.zone_id); });
+    if (idx !== -1) state.zones.splice(idx, 1, res.zone);
+    if (res.counts) state.counts = res.counts;
+    if (res.summary) state.summary = res.summary;
+    if (res.decision_queue) state.decision_queue = res.decision_queue;
+    if (res.now_next) state.now_next = res.now_next;
+  }
+
+  function refreshRow(key) {
+    if (!rowUrl || !key) return Promise.resolve(null);
+    return api(rowUrl + '?date=' + encodeURIComponent(date) + '&key=' + encodeURIComponent(key)).then(function (res) {
+      applyRowPatch(res);
+      return res;
+    });
+  }
+  function refreshZone(zoneId) {
+    if (!rowUrl || !zoneId) return refresh();
+    return api(rowUrl + '?date=' + encodeURIComponent(date) + '&zone=' + encodeURIComponent(zoneId)).then(function (res) {
+      applyZonePatch(res);
+      return res;
+    });
+  }
+
+  function openMenuSnapshot() {
+    var out = [];
+    body.querySelectorAll('.pl-today-row').forEach(function (rowEl) {
+      rowEl.querySelectorAll('details.pl-today-menu').forEach(function (d, i) {
+        if (d.open) out.push(rowEl.getAttribute('data-row-key') + '|' + i);
+      });
+    });
+    return out;
+  }
+  function restoreOpenMenus(snapshot) {
+    if (!snapshot || !snapshot.length) return;
+    Vue.nextTick(function () {
+      snapshot.forEach(function (sig) {
+        var parts = sig.split('|');
+        var rowEl = body.querySelector('.pl-today-row[data-row-key="' + (window.CSS && CSS.escape ? CSS.escape(parts[0]) : parts[0]) + '"]');
+        if (!rowEl) return;
+        var d = rowEl.querySelectorAll('details.pl-today-menu')[parseInt(parts[1], 10)];
+        if (d) d.open = true;
+      });
+    });
+  }
+
+  function refresh() {
+    if (!url) return Promise.resolve(null);
+    state.loading = true;
+    body.setAttribute('aria-busy', 'true');
+    var menus = openMenuSnapshot();
+    return api(url + '?date=' + encodeURIComponent(date)).then(function (json) {
+      applyPayload(json);
+      mountApp();
+      restoreOpenMenus(menus);
+      paintClock();
+      state.loading = false;
+      body.removeAttribute('aria-busy');
+      var countEl = document.getElementById('plTodayCount');
+      if (countEl && state.counts) countEl.textContent = String(state.counts.items || '');
+      document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date } }));
+      return json;
+    }).catch(function () {
+      state.loading = false;
+      body.removeAttribute('aria-busy');
+      return null;
+    });
+  }
+
+  /* ── quick actions: optimistic update, then one row/zone patch ── */
+  var HANDLED = {
+    'task-toggle': 1, 'routine-toggle': 1, 'plan-complete': 1, 'bundle-member': 1,
+    'plan-carry': 1, 'plan-cancel': 1, 'task-postpone': 1, 'task-fail': 1, 'plan-remove': 1,
+  };
+  var REMOVING = { 'plan-carry': 1, 'plan-cancel': 1, 'task-postpone': 1, 'task-fail': 1, 'plan-remove': 1 };
+
+  function removeRow(key) {
+    var found = findRow(key);
+    if (!found) return;
+    found.list.splice(found.index, 1);
+    if (found.zone) found.zone.item_count = found.list.length;
+  }
+
+  function optimistic(action, el) {
+    var rowEl = el.closest ? el.closest('.pl-today-row') : null;
+    var key = rowEl ? rowEl.getAttribute('data-row-key') : null;
+    var found = key ? findRow(key) : null;
+    if (!found) return { key: key, undo: function () {} };
+    var row = found.row;
+    var snapshot = JSON.parse(JSON.stringify(row));
+    var undo = function () {
+      var again = findRow(key);
+      if (again) again.list.splice(again.index, 1, snapshot);
+    };
+
+    if (action === 'bundle-member') {
+      var urlAttr = el.getAttribute('data-plt-url');
+      var member = (row.members || []).filter(function (m) { return m.update_url === urlAttr; })[0];
+      if (member) member.done = !member.done;
+      return { key: key, undo: undo };
+    }
+    if (action === 'task-toggle' || action === 'routine-toggle' || action === 'plan-complete') {
+      row.state = row.state === 'completed' ? 'pending' : 'completed';
+      row.is_done = row.state === 'completed';
+      return { key: key, undo: undo };
+    }
+    if (REMOVING[action]) {
+      removeRow(key);
+      return { key: key, undo: undo };
+    }
+    return { key: key, undo: undo };
+  }
+
+  function runAction(action, el) {
+    var actionUrl = el.getAttribute('data-plt-url');
+    var op = optimistic(action, el);
+    var targetUrl = el.getAttribute('data-plt-url');
+    if (action === 'bundle-member') targetUrl = el.getAttribute('data-plt-url');
+    var method = 'POST';
+    var payload = {};
+    if (action === 'task-postpone') payload = { mode: el.getAttribute('data-plt-mode') || 'clear' };
+    if (action === 'bundle-member') payload = { status: el.getAttribute('data-plt-status') || 'done' };
+    if (!targetUrl) { op.undo(); return; }
+
+    api(targetUrl, method, payload).then(function (json) {
+      if (json && json.message) toast(json.message);
+      try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
+      return refreshRow(op.key).then(function () {
+        document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date, partial: true, key: op.key } }));
+      });
+    }).catch(function () {
+      op.undo();
+      toast(i18n.generic || 'Error');
+    });
+  }
+
+  body.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-plt-action]') : null;
+    if (!el) return;
+    var action = el.getAttribute('data-plt-action');
+    if (!HANDLED[action]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    runAction(action, el);
+  }, true);
+
+  /* ── one ticker: live elapsed + one payload refresh per minute ── */
+  var ticks = 0;
+  function formatElapsed(total) {
+    var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+  }
+  setInterval(function () {
+    ticks++;
+    body.querySelectorAll('[data-plt-elapsed]').forEach(function (el) {
+      var base = parseInt(el.getAttribute('data-plt-elapsed'), 10) || 0;
+      if (!el._t0) el._t0 = Date.now();
+      el.textContent = formatElapsed(base + Math.floor((Date.now() - el._t0) / 1000));
+    });
+    if (ticks % 60 === 0) {
+      paintClock();
+      if (!document.hidden) refresh();
+    }
+  }, 1000);
+
+  window.addEventListener('scroll', function () { paintRail(); }, { passive: true });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { paintClock(); refresh(); }
+  });
+  var gotoNowBtn = document.querySelector('[data-plt-goto-now]');
+  if (gotoNowBtn) {
+    gotoNowBtn.addEventListener('click', function () {
+      var zone = body.querySelector('.pl-today-group.is-zone.is-now');
+      if (!zone) return;
+      var key = zone.getAttribute('data-group-key');
+      if (key) setCollapsed(key, false);
+      var toggle = zone.querySelector('.pl-today-group-toggle');
+      if (zone.classList.contains('is-collapsed') && toggle) toggle.click();
+      zone.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+
+  bridge.refresh = refresh;
+  bridge.refreshRow = refreshRow;
+  bridge.refreshZone = refreshZone;
+
+  /* Boot: use the initial Blade body as placeholder, then take over the data. */
+  if (body.querySelector('#plTodayRoot')) {
+    body.setAttribute('aria-busy', 'true');
+  }
+  refresh().then(function (json) {
+    if (!json) return;
+    /* First paint of the island: default collapsed zones from storage. */
+    syncCollapsedFromStorage();
+  });
+})();

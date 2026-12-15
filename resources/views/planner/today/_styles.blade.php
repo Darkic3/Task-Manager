@@ -637,6 +637,8 @@
 #plTodayHost .pl-today-goto-now[hidden]{display:none;}
 #plTodayHost .pl-today-fab{display:none;}
 #plTodayHost .pl-today-body.is-busy{opacity:.55;transition:opacity .15s ease;pointer-events:none;}
+#plTodayHost .pl-today-daybar-slot{flex-basis:100%;width:100%;}
+#plTodayHost .pl-today-daybar-slot:empty{display:none;}
 
 @media (max-width:640px){
   #plTodayHost .pl-today-railcol{padding-inline-start:20px;}

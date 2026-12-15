@@ -279,6 +279,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     // My Day / Planner
     Route::get('/planner', [PlannerController::class, 'index'])->name('planner.index');
     Route::get('/planner/today/fragment', [PlannerTodayController::class, 'fragment'])->name('planner.today.fragment');
+    Route::get('/planner/today/row', [PlannerTodayController::class, 'row'])->name('planner.today.row');
     Route::get('/planner/today/nownext', [PlannerTodayController::class, 'nownext'])->name('planner.today.nownext');
     Route::get('/planner/today/review', [PlannerTodayController::class, 'review'])->name('planner.today.review');
     Route::post('/planner/today/review', [PlannerTodayController::class, 'reviewApply'])->name('planner.today.review.apply');

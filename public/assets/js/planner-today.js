@@ -44,6 +44,12 @@
   }
   var lastPayload = null;
 
+  /* When the Vue rail island is active it owns #plTodayBody. This script keeps
+     the heavy sheets/forms and delegates its refresh to the island. */
+  function vueActive() {
+    return !!(window.PlannerTodayVue && window.PlannerTodayVue.active);
+  }
+
   /* The Today filter has one merged add box (browse + select + time box).
      It replaces the shared sheet here only; other views keep their own boxes. */
   function openAddBox(tab, opts) {
@@ -296,7 +302,7 @@
      rail and collapses finished past zones to a one-line summary. Safe to run
      every minute: the previous marks are cleared first. */
   function paintNow() {
-    if (!body) return;
+    if (!body || vueActive()) return;
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
     var clock = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
@@ -398,7 +404,7 @@
 
   /* ── Day path: live clock head and jumps to a zone ───────────── */
   function paintDayPath() {
-    if (!body) return;
+    if (!body || vueActive()) return;
     var path = body.querySelector('[data-plt-daypath]');
     if (!path) return;
     var start = toMinutes(path.getAttribute('data-start'));
@@ -465,6 +471,12 @@
 
   function refresh() {
     if (!url || !body) return Promise.resolve();
+    if (vueActive()) {
+      return window.PlannerTodayVue.refresh().then(function (json) {
+        lastPayload = json;
+        return json;
+      });
+    }
     var hasContent = body.children.length > 0 && !body.querySelector('.pl-today-skel');
     body.setAttribute('aria-busy', 'true');
     if (hasContent) {
@@ -992,7 +1004,7 @@
 
   /* ── Live now/next + timer tick ─────────────────────────────── */
   function refreshNowNext() {
-    if (!nownextUrl || document.hidden) return;
+    if (!nownextUrl || document.hidden || vueActive()) return;
     fetch(nownextUrl, {
       headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
       credentials: 'same-origin',
@@ -1019,10 +1031,12 @@
       })
       .catch(function () {});
   }
-  setInterval(refreshNowNext, 60000);
+  if (!vueActive()) {
+    setInterval(refreshNowNext, 60000);
+    setInterval(paintDayPath, 60000);
+    setInterval(paintNow, 60000);
+  }
   setInterval(paintCloseBar, 60000);
-  setInterval(paintDayPath, 60000);
-  setInterval(paintNow, 60000);
   var gotoNowBtn = document.querySelector('[data-plt-goto-now]');
   if (gotoNowBtn) {
     gotoNowBtn.addEventListener('click', function () {
@@ -1051,6 +1065,7 @@
     return pad(h) + ':' + pad(m) + ':' + pad(s);
   }
   setInterval(function () {
+    if (vueActive()) return;
     document.querySelectorAll('#plTodayBody [data-plt-elapsed]').forEach(function (el) {
       var base = parseInt(el.getAttribute('data-plt-elapsed'), 10) || 0;
       if (!el._t0) el._t0 = Date.now();

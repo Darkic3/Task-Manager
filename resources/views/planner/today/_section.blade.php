@@ -2,6 +2,8 @@
 <section id="plTodayHost" class="pl-today-host"
          data-url="{{ route('planner.today.fragment', ['date' => $date->toDateString()]) }}"
          data-nownext-url="{{ route('planner.today.nownext', ['date' => $date->toDateString()]) }}"
+         data-row-url="{{ route('planner.today.row', ['date' => $date->toDateString()]) }}"
+         data-vue="{{ request()->query('vue') === '0' ? '0' : '1' }}"
          data-add-url="{{ route('plans.add') }}"
          data-reorder-url="{{ route('plans.items.reorder') }}"
          data-move-url-template="{{ route('plans.items.move', ['item' => '__ID__']) }}"
@@ -90,4 +92,9 @@
     @include('planner.today._add-modal', ['date' => $date])
     @include('plans._add-sheet', ['addSheetDay' => $date])
     @include('plans.bundles._picker-modal')
+
+    @if(request()->query('vue') !== '0')
+        <script src="{{ asset('assets/vendor/vue/vue.global.prod.js') }}?v=3.4.38"></script>
+        <script src="{{ asset('assets/js/planner-today-vue.js') }}?v={{ filemtime(public_path('assets/js/planner-today-vue.js')) }}" defer></script>
+    @endif
 </section>
