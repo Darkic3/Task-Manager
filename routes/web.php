@@ -283,6 +283,7 @@ Route::get('tasks/completed-tasks', [TaskController::class, 'completedTasks'])->
     Route::get('/planner/today/nownext', [PlannerTodayController::class, 'nownext'])->name('planner.today.nownext');
     Route::get('/planner/today/review', [PlannerTodayController::class, 'review'])->name('planner.today.review');
     Route::post('/planner/today/review', [PlannerTodayController::class, 'reviewApply'])->name('planner.today.review.apply');
+    Route::get('/planner/today-lab', [PlannerTodayController::class, 'lab'])->name('planner.today.lab');
     Route::post('/planner/tasks/{task}/toggle', [PlannerController::class, 'toggleTask'])->name('planner.tasks.toggle');
     Route::post('/planner/tasks/{task}/complete-study', [PlannerController::class, 'completeStudy'])->name('planner.tasks.complete-study');
     Route::post('/planner/routines/{routine}/toggle', [PlannerController::class, 'toggleRoutine'])->name('planner.routines.toggle');

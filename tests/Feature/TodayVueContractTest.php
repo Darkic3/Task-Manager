@@ -309,6 +309,25 @@ class TodayVueContractTest extends TestCase
         $this->assertSame($expectedZone, $zoneKeys, 'zone JSON keys must equal CONTRACT_KEYS.zone');
     }
 
+    public function test_lab_page_renders_the_same_today_shell(): void
+    {
+        $user = User::factory()->create();
+
+        $on = $this->actingAs($user)->get(route('planner.today.lab', ['date' => $this->day()]))
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('id="plTodayHost"', $on);
+        $this->assertStringContainsString('class="pl-today-shell"', $on);
+        $this->assertStringContainsString('data-vue="1"', $on);
+        $this->assertStringContainsString('assets/js/planner-today-vue.js', $on);
+        $this->assertStringContainsString('assets/js/planner-today.js', $on);
+        $this->assertStringContainsString('assets/js/planner-today-add.js', $on);
+
+        $off = $this->actingAs($user)->get(route('planner.today.lab', ['date' => $this->day(), 'vue' => '0']))
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('data-vue="0"', $off);
+        $this->assertStringNotContainsString('assets/js/planner-today-vue.js', $off);
+    }
+
     public function test_fragment_accepts_a_single_date_query_with_and_without_vue(): void
     {
         $user = User::factory()->create();

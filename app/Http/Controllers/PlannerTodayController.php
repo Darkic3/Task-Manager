@@ -152,6 +152,12 @@ class PlannerTodayController extends Controller
         return response()->json(array_merge(['ok' => true], $result));
     }
 
+    /** Standalone page that renders only the Today shell (#plTodayHost) for testing. */
+    public function lab(Request $request)
+    {
+        return view('planner.today_lab', ['date' => $this->dayFrom($request)]);
+    }
+
     private function dayFrom(Request $request): Carbon
     {
         $raw = $request->input('date', today()->toDateString());
