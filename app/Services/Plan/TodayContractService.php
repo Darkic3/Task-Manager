@@ -52,6 +52,13 @@ class TodayContractService
             'periods' => $payload['periods'] ?? [],
             'labels' => [
                 'details' => __('Details'),
+                'today_goal' => __('Today goal'),
+                'open_tasks' => __('Open tasks'),
+                'decisions' => __('Decisions'),
+                'open_word' => __('open'),
+                'goal_setup' => __('Set up your goal'),
+                'day_progress' => __('Day progress'),
+                'close' => __('Close'),
                 'retry' => __('Retry'),
                 'loading' => __('Loading…'),
                 'unzoned' => __('No time slot'),

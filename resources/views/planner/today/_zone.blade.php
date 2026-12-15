@@ -59,10 +59,7 @@
                 data-today-zone-toggle>
             <span class="pl-today-group-names">
                 <span class="pl-today-group-name">{{ $label }}</span>
-                <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}</span>
-                @if($hasClock && $pct !== null)
-                    <span class="pl-today-group-cap" dir="ltr">{{ app_num($hm($planned)) }}/{{ app_num($hm($cap)) }}</span>
-                @endif
+                <span class="pl-today-group-count">{{ app_num($count) }} {{ __('tasks') }}@if($hasClock && $pct !== null && $left !== null)· {{ app_num($hm($left)) }} {{ __('Left') }}@endif</span>
                 @if(!empty($hint))
                     <span class="pl-today-group-hint">{{ $hint }}</span>
                 @endif
@@ -104,7 +101,7 @@
             </div>
         </div>
     @endif
-    <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty) hidden @endif
+    <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty || $isEmpty) hidden @endif
          @if($hasClock) data-start="{{ $zone['start_time'] }}" data-end="{{ $zone['end_time'] }}" @endif>
         @if($hasClock)
             <span class="pl-today-tl-cap is-start" aria-hidden="true">{{ $startLabel }}</span>
@@ -126,9 +123,6 @@
                             data-start="{{ $gap['start'] }}" data-end="{{ $gap['end'] }}">{{ __('Log') }}</button>
                 </div>
             @endforeach
-        @endif
-        @if($isEmpty)
-            <p class="pl-today-group-empty">{{ __('Nothing planned yet.') }}</p>
         @endif
         @if($hasClock)
             <span class="pl-today-tl-cap is-end" aria-hidden="true">{{ $endLabel }}</span>

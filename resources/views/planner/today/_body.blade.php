@@ -3,26 +3,54 @@
     $summary = $summary ?? [];
     $counts = $counts ?? [];
     $goalData = $goal ?? [];
+    $plannedMin = (int) ($summary['planned_minutes'] ?? 0);
+    $doneMin = (int) ($summary['done_minutes'] ?? 0);
+    $dayPct = $plannedMin > 0 ? min(100, (int) round($doneMin / $plannedMin * 100)) : 0;
+    $gc = $goalData['card'] ?? null;
+    $goalRow = $gc['goal'] ?? null;
+    $goalTarget = (float) ($gc['levels']['minutes']['target'] ?? 0);
+    $goalToday = (float) ($gc['today']['minutes'] ?? 0);
+    $goalPct = $goalTarget > 0 ? min(100, (int) round($goalToday / $goalTarget * 100)) : 0;
+    $queueTotal = (int) ($decision_queue['total'] ?? 0);
+    $hasRows = !empty($unzoned) || !empty($routines)
+        || collect($zones ?? [])->sum(fn ($zone) => (int) ($zone['item_count'] ?? 0)) > 0;
+    $untimed = array_merge($unzoned ?? [], $routines ?? []);
 @endphp
 <div id="plTodayRoot" class="pl-today" data-date="{{ $date }}">
-    @include('planner.today._nownext', ['nowNext' => $now_next ?? []])
+    <div class="pl-today-cmdbar">
+        @include('planner.today._nownext', ['nowNext' => $now_next ?? []])
+        <div class="pl-today-cmdchips">
+            <button type="button" class="pl-today-cmd-chip is-goal" data-plt-toggle-panel="goal"
+                    title="{{ __('Today goal') }}">
+                🎯
+                @if($goalRow)
+                    <b dir="ltr">{{ app_num((int) $goalToday) }}/{{ app_num((int) $goalTarget) }}</b>
+                    <i class="pl-today-cmd-goalbar"><b style="width:{{ $goalPct }}%"></b></i>
+                @else
+                    <b>{{ __('Set up your goal') }}</b>
+                @endif
+            </button>
+            <span class="pl-today-cmd-chip is-open">{{ app_num((int) ($counts['open'] ?? 0)) }} {{ __('open') }}</span>
+            @if($queueTotal > 0)
+                <button type="button" class="pl-today-cmd-chip is-decision" data-plt-toggle-panel="queue">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    {{ __('Decisions') }} {{ app_num($queueTotal) }}
+                </button>
+            @endif
+            <span class="pl-today-cmd-chip is-pct" dir="ltr"
+                  title="{{ __('Planned') }} {{ app_num($hm($plannedMin)) }} · {{ __('Done') }} {{ app_num($hm($doneMin)) }} · {{ __('Unplanned') }} {{ app_num($hm((int) ($summary['unplanned_minutes'] ?? 0))) }}">
+                {{ app_num($dayPct) }}%
+            </span>
+        </div>
+        <div class="pl-today-dayline" aria-hidden="true"><i style="width:{{ $dayPct }}%"></i></div>
+    </div>
 
-    @include('planner.today._daypath', [
-        'zones' => $zones ?? [],
-        'summary' => $summary,
-        'counts' => $counts,
-        'date' => $date,
-    ])
-
-    @php
-        $hasRows = !empty($unzoned) || !empty($routines)
-            || collect($zones ?? [])->sum(fn ($zone) => (int) ($zone['item_count'] ?? 0)) > 0;
-    @endphp
-    @include('planner.today._legend', ['zones' => $zones ?? [], 'unzoned' => $unzoned ?? [], 'routines' => $routines ?? [], 'date' => $date])
-
-    @include('planner.today._queue', ['decisionQueue' => $decision_queue ?? ['total' => 0], 'date' => $date])
-
-    @include('planner.today._goal', ['goalData' => $goalData])
+    <div class="pl-today-panel" data-plt-panel="goal" hidden>
+        @include('planner.today._goal', ['goalData' => $goalData])
+    </div>
+    <div class="pl-today-panel" data-plt-panel="queue" hidden>
+        @include('planner.today._queue', ['decisionQueue' => $decision_queue ?? ['total' => 0], 'date' => $date])
+    </div>
 
     @if($hasRows)
         @if(!empty($zones))
@@ -38,23 +66,13 @@
             </div>
         @endif
 
-        @if(!empty($unzoned))
+        @if(!empty($untimed))
             @include('planner.today._zone', [
-                'zone' => ['id' => null, 'rows' => $unzoned, 'gaps' => []],
+                'zone' => ['id' => null, 'rows' => $untimed, 'gaps' => []],
                 'variant' => 'unzoned',
                 'label' => __('No time slot'),
                 'groupKey' => 'unzoned',
                 'hint' => __('Tasks without a time'),
-            ])
-        @endif
-
-        @if(!empty($routines))
-            @include('planner.today._zone', [
-                'zone' => ['id' => null, 'rows' => $routines, 'gaps' => []],
-                'variant' => 'routines',
-                'label' => __('Routines'),
-                'groupKey' => 'routines',
-                'hint' => __('Repeating habits'),
             ])
         @endif
     @else

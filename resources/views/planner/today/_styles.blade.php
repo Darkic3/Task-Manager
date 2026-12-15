@@ -711,4 +711,71 @@
   #plTodayHost .pl-today-routine-step{min-height:36px;}
   #plTodayHost .pl-today-routine-step-skip{width:34px;height:34px;}
 }
+/* ═══ T2: command bar, calmer hierarchy, 48px rows ══════════════ */
+#plTodayHost .pl-today-cmdbar{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;}
+#plTodayHost .pl-today-cmdchips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+#plTodayHost .pl-today-cmd-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;border-radius:999px;border:1px solid #ece7fb;background:#fbfaff;color:#4b4470;font:inherit;font-size:12px;font-weight:700;padding:0 10px;cursor:default;white-space:nowrap;}
+#plTodayHost button.pl-today-cmd-chip{cursor:pointer;}
+#plTodayHost button.pl-today-cmd-chip:hover,#plTodayHost .pl-today-cmd-chip.is-on{background:#f3f0ff;border-color:#d8cffa;color:#4c1d95;}
+#plTodayHost .pl-today-cmd-chip b{font-weight:800;font-variant-numeric:tabular-nums;}
+#plTodayHost .pl-today-cmd-chip.is-goal{gap:4px;}
+#plTodayHost .pl-today-cmd-chip.is-pct{color:#5b21b6;font-weight:800;}
+#plTodayHost .pl-today-cmd-chip.is-decision{border-color:#f1d9c4;background:#fffaf5;color:#9a5b2a;}
+#plTodayHost .pl-today-cmd-goalbar{display:inline-block;width:56px;height:4px;border-radius:999px;background:#ede9fe;overflow:hidden;}
+#plTodayHost .pl-today-cmd-goalbar b{display:block;height:100%;border-radius:999px;background:#7c3aed;}
+#plTodayHost .pl-today-dayline{position:relative;height:4px;border-radius:999px;background:#f1edfa;overflow:visible;}
+#plTodayHost .pl-today-dayline>i{display:block;height:4px;border-radius:999px;background:linear-gradient(90deg,#a78bfa,#6d28d9);transition:width .3s ease;}
+#plTodayHost .pl-today-dayline>b{position:absolute;top:-2px;width:2px;height:8px;border-radius:2px;background:#0f766e;box-shadow:0 0 0 2px #fff;}
+#plTodayHost .pl-today-panel{margin:0 0 8px;padding:8px 10px;border:1px solid #ece7fb;border-radius:12px;background:#fdfcff;}
+#plTodayHost .pl-today-panel[hidden]{display:none;}
+#plTodayHost .pl-today-panel-head{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:12px;font-weight:800;color:#4c1d95;}
+#plTodayHost .pl-today-panel-head button{margin-inline-start:auto;border:0;background:none;color:#8b84a8;font-size:12px;cursor:pointer;min-width:28px;min-height:28px;}
+#plTodayHost .pl-today-panel .pl-today-goal{margin:0;padding:0;border:0;background:none;}
+#plTodayHost .pl-today-panel .pl-today-queue{margin:0;}
+#plTodayHost .pl-today-queue-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 0 6px;font-size:12px;font-weight:700;color:#9a5b2a;}
+
+/* command bar now/next line: title 14px bold, meta >=12px */
+#plTodayHost .pl-today-nownext{display:flex;flex-direction:row;align-items:center;gap:4px 10px;flex-wrap:wrap;padding:0;border:0;background:none;margin:0;min-height:30px;}
+#plTodayHost .pl-today-nn-row{gap:6px;min-height:28px;}
+#plTodayHost .pl-today-nn-label{font-size:11px;padding:0 7px;line-height:1.9;}
+#plTodayHost .pl-today-nn-title{font-size:14px;font-weight:800;color:#1f1a3d;max-width:44ch;line-height:1.5;}
+#plTodayHost .pl-today-nn-time,#plTodayHost .pl-today-nn-zone{font-size:12px;font-weight:700;color:#5b5480;}
+#plTodayHost .pl-today-nn-actions{margin-inline-start:0;}
+#plTodayHost .pl-today-nn-empty{font-size:12px;min-height:28px;}
+#plTodayHost .pl-today-nn-empty button{font-size:12px;min-height:28px;}
+
+/* zone header hierarchy: start clock 13px, name 14px, meta 12px */
+#plTodayHost .pl-today-group.is-zone + .pl-today-group.is-zone{margin-top:8px;padding-top:7px;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-head{min-height:28px;padding:2px 2px;gap:8px;align-items:center;}
+#plTodayHost .pl-today-zone-clock{flex:none;}
+#plTodayHost .pl-today-zone-clock b{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:#2b2450;}
+#plTodayHost .pl-today-zone-clock span{font-size:11px;font-weight:700;color:#a9a2c4;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-name{font-size:14px;font-weight:800;color:#221b45;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-head .pl-today-group-count{font-size:12px;font-weight:600;color:#7b749b;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-meter{max-width:120px;padding:0 2px;}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-bar{height:3px;border-radius:999px;}
+#plTodayHost .pl-today-group.is-empty .pl-today-group-body{display:none;}
+#plTodayHost .pl-today-group.is-zone.is-empty{min-height:0;margin-top:4px;}
+#plTodayHost .pl-today-group.is-zone.is-empty .pl-today-group-head{min-height:28px;padding-block:0;}
+#plTodayHost .pl-today-open-pending{display:inline-flex;align-items:center;min-height:22px;border:1px solid #e7e1fb;background:#fff;color:#5b21b6;border-radius:999px;font:inherit;font-size:12px;font-weight:700;padding:0 8px;cursor:pointer;white-space:nowrap;}
+
+/* row: 48px, title 14px, subtitle 12px, clock 12px in the rail column */
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row{min-height:48px;padding:6px 4px;gap:8px;}
+#plTodayHost .pl-today-row{min-height:48px;align-items:center;gap:8px;padding:6px 6px;}
+#plTodayHost .pl-today-row .pl-today-title{font-size:14px;font-weight:700;line-height:1.5;color:#221b45;}
+#plTodayHost .pl-today-row .pl-today-sub{display:block;font-size:12px;font-weight:600;color:#8b84a8;line-height:1.4;}
+#plTodayHost .pl-today-row .pl-today-chips{margin-top:2px;gap:3px;}
+#plTodayHost .pl-today-row .pl-today-chip{font-size:11px;line-height:1.6;padding:0 6px;}
+#plTodayHost .pl-today-group-body.has-clock>.pl-today-row[data-time]:not([data-time=""])::before{font-size:12px;font-weight:700;color:#a9a2c4;}
+#plTodayHost .pl-today-row .pl-today-kindmark{font-size:13px;}
+#plTodayHost .pl-today-act{min-width:30px;height:30px;}
+@media (max-width:640px){
+  #plTodayHost .pl-today-cmdbar{gap:5px;}
+  #plTodayHost .pl-today-cmdchips{flex-wrap:wrap;}
+  #plTodayHost .pl-today-cmd-chip{min-height:28px;font-size:11.5px;padding:0 8px;}
+  #plTodayHost .pl-today-nn-title{font-size:14px;max-width:22ch;}
+  #plTodayHost .pl-today-nn-time,#plTodayHost .pl-today-nn-zone{font-size:12px;}
+  #plTodayHost .pl-today-group.is-zone .pl-today-group-head{overflow:visible;flex-wrap:nowrap;}
+  #plTodayHost .pl-today-row .pl-today-title{font-size:14px;}
+}
 </style>

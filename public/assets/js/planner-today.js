@@ -85,6 +85,20 @@
   }
 
   /* After a drag: refresh only the rail part when the Vue island owns the body. */
+  /* Command-bar chips open one panel at a time (plain HTML fallback). */
+  function bindCommandBar() {
+    if (!host) return;
+    host.addEventListener('click', function (e) {
+      var chip = e.target.closest ? e.target.closest('[data-plt-toggle-panel]') : null;
+      if (!chip || vueActive()) return;
+      var name = chip.getAttribute('data-plt-toggle-panel');
+      host.querySelectorAll('[data-plt-panel]').forEach(function (p) {
+        p.hidden = p.getAttribute('data-plt-panel') === name ? !p.hidden : true;
+      });
+    });
+  }
+  bindCommandBar();
+
   function afterDrag() {
     if (vueActive() && window.PlannerTodayVue.refreshRail) {
       return window.PlannerTodayVue.refreshRail();

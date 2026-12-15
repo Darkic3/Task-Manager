@@ -79,6 +79,7 @@
     now_next: {}, summary: {}, counts: {}, goal: {}, decision_queue: {}, periods: {}, labels: {},
     html: { nownext: '', daypath: '', legend: '', queue: '', goal: '', empty: '' },
     parts: { rail: 'loading', nownext: 'loading', goal: 'loading', queue: 'loading' },
+    panel: null,
     collapsed: {},
     loading: false,
     nowMin: 0,
@@ -406,6 +407,14 @@
       doneCount: function () {
         return (this.zone.rows || []).filter(function (r) { return ['completed', 'skipped', 'cancelled', 'violated'].indexOf(r.state) !== -1; }).length;
       },
+      openPending: function () {
+        return (this.zone.rows || []).filter(function (r) { return ['completed', 'skipped', 'cancelled', 'violated'].indexOf(r.state) === -1; }).length;
+      },
+      metaLine: function () {
+        var parts = [this.zone.count_label || ''];
+        if (this.zone.has_clock && this.zone.left_label) parts.push(this.zone.left_label);
+        return parts.filter(Boolean).join(' · ');
+      },
       visibleGaps: function () {
         var mins = this.nowMin, isToday = date === todayStr();
         return (this.zone.gaps || []).filter(function (g) {
@@ -426,7 +435,7 @@
       rowComp: function (row) { return ROW_MAP[row.kind] || 'row-task'; },
     },
     template:
-      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-full\': zone.is_full, \'is-now\': isNow, \'is-collapsed\': collapsed, \'is-settled\': settled, \'is-open\': settledOpen }"' +
+      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-full\': zone.is_full, \'is-now\': isNow, \'is-collapsed\': collapsed && openPending === 0, \'is-settled\': settled, \'is-open\': settledOpen }"' +
       ' :data-group-key="zone.group_key" :data-zone-id="zone.id || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'" :style="tone">' +
       '<header class="pl-today-group-head">' +
         '<span v-if="zone.has_clock" class="pl-today-zone-clock" dir="ltr" :title="zone.start_label + \'–\' + zone.end_label">' +
@@ -436,10 +445,10 @@
         '<button type="button" class="pl-today-group-toggle" :aria-expanded="collapsed ? \'false\' : \'true\'" :aria-controls="bodyId" data-today-zone-toggle @click.stop="toggle">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
-            '<span class="pl-today-group-count">{{ zone.count_label }}</span>' +
-            '<span v-if="zone.has_clock && zone.cap_label" class="pl-today-group-cap" dir="ltr">{{ zone.cap_label }}</span>' +
+            '<span class="pl-today-group-count">{{ metaLine }}</span>' +
           '</span>' +
           '<span v-if="isNow" class="pl-today-zone-now" dir="ltr" :title="nowTitle">● {{ clock }}</span>' +
+          '<button v-if="collapsed && openPending > 0 && !settled" type="button" class="pl-today-open-pending" @click.stop="toggle">{{ openPending }} {{ labels.open_tasks }}</button>' +
           '<i class="bi bi-chevron-down pl-today-group-chev" aria-hidden="true"></i>' +
         '</button>' +
         '<button type="button" class="pl-today-group-add" data-pltoday-add="existing" :data-date="date" :data-zone-id="zone.id || \'\'"' +
@@ -452,7 +461,7 @@
           '<i :style="{ width: (zone.pct || 0) + \'%\' }"></i><b v-if="zone.done_pct > 0" :style="{ width: zone.done_pct + \'%\' }"></b>' +
         '</div>' +
       '</div>' +
-      '<div :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }" :hidden="collapsed && !settledOpen"' +
+      '<div v-if="!zone.is_empty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }" :hidden="collapsed && !settledOpen && openPending === 0"' +
         ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
         '<div v-if="zone.overlap" class="pl-today-overlap" role="note">⚠ {{ labels.overlap }}</div>' +
         '<component v-for="row in zone.rows" :key="row.key" :is="rowComp(row)" :row="row" :date="date" :labels="labels"></component>' +
@@ -463,7 +472,6 @@
           '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
           '<button type="button" class="pl-today-gap-btn" data-plt-gap-log :data-start="gap.start" :data-end="gap.end">{{ labels.log }}</button>' +
         '</div>' +
-        '<p v-if="zone.is_empty" class="pl-today-group-empty">{{ labels.nothing_planned }}</p>' +
       '</div>' +
       '</section>',
   };
@@ -519,38 +527,76 @@
           || state.zones.some(function (z) { return (z.item_count || 0) > 0; });
       },
       labels: function () { return state.labels || {}; },
+      untimedRows: function () { return (state.unzoned || []).concat(state.routines || []); },
+      openCount: function () { return (state.counts && state.counts.open) || 0; },
+      queueTotal: function () { return (state.decision_queue && state.decision_queue.total) || 0; },
+      dayPct: function () {
+        var planned = Number((state.summary && state.summary.planned_minutes) || 0);
+        var done = Number((state.summary && state.summary.done_minutes) || 0);
+        return planned > 0 ? Math.min(100, Math.round(done / planned * 100)) : 0;
+      },
+      goalChip: function () {
+        var card = state.goal && state.goal.card;
+        if (!card || !card.goal) return null;
+        var today = Math.round(Number((card.today && card.today.minutes) || 0));
+        var target = Math.round(Number((card.levels && card.levels.minutes && card.levels.minutes.target) || 0));
+        return { today: today, target: target, pct: target > 0 ? Math.min(100, Math.round(today / target * 100)) : 0 };
+      },
+    },
+    methods: {
+      togglePanel: function (name) {
+        state.panel = state.panel === name ? null : name;
+      },
+      todayStr: todayStr,
     },
     template:
       '<div id="plTodayRoot" class="pl-today" :data-date="date">' +
-        '<div class="pl-today-part" data-part="nownext">' +
-          '<now-bar v-if="state.parts.nownext === \'ready\'" :html="state.html.nownext"></now-bar>' +
-          '<part-skel v-else-if="state.parts.nownext === \'loading\'"></part-skel>' +
-          '<part-err v-else part="nownext" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+        '<div class="pl-today-cmdbar">' +
+          '<div class="pl-today-part" data-part="nownext">' +
+            '<now-bar v-if="state.parts.nownext === \'ready\'" :html="state.html.nownext"></now-bar>' +
+            '<part-skel v-else-if="state.parts.nownext === \'loading\'"></part-skel>' +
+            '<part-err v-else part="nownext" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+          '</div>' +
+          '<div class="pl-today-cmdchips">' +
+            '<button type="button" class="pl-today-cmd-chip is-goal" :class="{ \'is-on\': state.panel === \'goal\' }"' +
+              ' :title="labels.today_goal" @click="togglePanel(\'goal\')">' +
+              '🎯 <template v-if="goalChip"><b dir="ltr">{{ goalChip.today }}/{{ goalChip.target }}</b>' +
+              '<i class="pl-today-cmd-goalbar"><b :style="{ width: goalChip.pct + \'%\' }"></b></i></template>' +
+              '<template v-else><b>{{ labels.goal_setup || \'—\' }}</b></template>' +
+            '</button>' +
+            '<span class="pl-today-cmd-chip is-open">{{ openCount }} {{ labels.open_word || \'open\' }}</span>' +
+            '<button v-if="queueTotal > 0" type="button" class="pl-today-cmd-chip is-decision" :class="{ \'is-on\': state.panel === \'queue\' }"' +
+              ' @click="togglePanel(\'queue\')"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ labels.decisions }} {{ queueTotal }}</button>' +
+            '<span class="pl-today-cmd-chip is-pct" dir="ltr" :title="labels.day_progress + \' \' + dayPct + \'%\'">{{ dayPct }}%</span>' +
+          '</div>' +
+          '<div class="pl-today-dayline" aria-hidden="true">' +
+            '<i :style="{ width: dayPct + \'%\' }"></i>' +
+            '<b v-if="date === todayStr()" :style="{ insetInlineStart: (state.nowMin / 1440 * 100) + \'%\' }"></b>' +
+          '</div>' +
         '</div>' +
-        '<div class="pl-today-part" data-part="queue">' +
-          '<div v-if="state.parts.queue === \'ready\'" class="pl-queue-slot" v-html="state.html.queue"></div>' +
-          '<part-err v-else-if="state.parts.queue === \'error\'" part="queue" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
-        '</div>' +
-        '<div class="pl-today-part" data-part="goal">' +
+        '<div v-if="state.panel === \'goal\'" class="pl-today-panel" data-plt-panel="goal">' +
+          '<div class="pl-today-panel-head"><span>{{ labels.today_goal }}</span><button type="button" data-plt-panel-close aria-label="{{ labels.close || \'Close\' }}">✕</button></div>' +
           '<div v-if="state.parts.goal === \'ready\'" class="pl-goal-slot" v-html="state.html.goal"></div>' +
           '<part-skel v-else-if="state.parts.goal === \'loading\'"></part-skel>' +
           '<part-err v-else part="goal" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
         '</div>' +
+        '<div v-if="state.panel === \'queue\'" class="pl-today-panel" data-plt-panel="queue">' +
+          '<div class="pl-today-panel-head"><span>{{ labels.decisions }}</span><button type="button" data-plt-panel-close aria-label="{{ labels.close || \'Close\' }}">✕</button></div>' +
+          '<div v-if="state.parts.queue === \'ready\'" class="pl-queue-slot" v-html="state.html.queue"></div>' +
+          '<part-skel v-else-if="state.parts.queue === \'loading\'"></part-skel>' +
+          '<part-err v-else part="queue" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+        '</div>' +
         '<div class="pl-today-part" data-part="rail">' +
-          '<day-path v-if="state.parts.rail === \'ready\'" :html="state.html.daypath"></day-path>' +
-          '<part-skel v-else-if="state.parts.rail === \'loading\'"></part-skel>' +
-          '<part-err v-else part="rail" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
-          '<template v-if="state.parts.rail === \'ready\'">' +
-            '<div class="pl-legend-slot" v-html="state.html.legend"></div>' +
+          '<part-skel v-if="state.parts.rail === \'loading\'"></part-skel>' +
+          '<part-err v-else-if="state.parts.rail === \'error\'" part="rail" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+          '<template v-else>' +
             '<template v-if="hasRows">' +
               '<div v-if="state.zones.length" class="pl-today-railcol">' +
                 '<rail-zone v-for="z in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
                   ' :now-min="state.nowMin" :clock="state.clock" :now-title="labels.now"></rail-zone>' +
               '</div>' +
-              '<rail-group v-if="state.unzoned.length" group-key="unzoned" variant="unzoned" :rows="state.unzoned"' +
+              '<rail-group v-if="untimedRows.length" group-key="unzoned" variant="unzoned" :rows="untimedRows"' +
                 ' :label="labels.unzoned" :hint="labels.unzoned_hint" :date="date" :labels="labels"></rail-group>' +
-              '<rail-group v-if="state.routines.length" group-key="routines" variant="routines" :rows="state.routines"' +
-                ' :label="labels.routines" :hint="labels.routines_hint" :date="date" :labels="labels"></rail-group>' +
             '</template>' +
             '<div v-else class="pl-empty-slot" v-html="state.html.empty"></div>' +
           '</template>' +
@@ -892,6 +938,8 @@
   }
 
   body.addEventListener('click', function (e) {
+    var close = e.target.closest ? e.target.closest('[data-plt-panel-close]') : null;
+    if (close) { state.panel = null; return; }
     var btn = e.target.closest ? e.target.closest('[data-plt-part-retry]') : null;
     if (!btn) return;
     var part = btn.getAttribute('data-plt-part-retry');
