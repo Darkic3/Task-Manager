@@ -84,6 +84,14 @@
     return m ? m.getAttribute('content') : '';
   }
 
+  /* After a drag: refresh only the rail part when the Vue island owns the body. */
+  function afterDrag() {
+    if (vueActive() && window.PlannerTodayVue.refreshRail) {
+      return window.PlannerTodayVue.refreshRail();
+    }
+    return refresh();
+  }
+
   function send(actionUrl, method, data) {
     return fetch(actionUrl, {
       method: method || 'POST',
@@ -140,12 +148,15 @@
     if (minutes) minutes.focus();
   }
 
-  function after(json) {
+  function after(json, rowKey) {
     json = json || {};
     var entry = json.entry || null;
     var message = (entry && entry.summary) || json.message || null;
     try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
-    return refresh().then(function () {
+    var done = rowKey && vueActive()
+      ? window.PlannerTodayVue.refreshRow(rowKey).then(function () { if (!vueActive()) refresh(); })
+      : refresh();
+    return done.then(function () {
       if (message) showToast(message, entry);
     });
   }
@@ -642,6 +653,8 @@
       case 'routine-toggle':
       case 'routine-skip':
       case 'routine-postpone':
+      case 'routine-step':
+      case 'routine-step-skip':
         return send(buildUrl(actionUrl, { date: actionDate }), 'POST', {}).then(after);
       case 'bundle-member':
         return send(actionUrl, 'PATCH', { status: btn.getAttribute('data-plt-status') }).then(after);
@@ -849,7 +862,8 @@
         .then(function (json) {
           var box = form.closest('.pl-today-form');
           if (box) box.hidden = true;
-          return after(json);
+          var rowEl = form.closest('[data-row-key]');
+          return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
         })
         .catch(function (err) { showToast(err.message || i18n.generic); })
         .finally(function () { if (doneBtn) doneBtn.disabled = false; });
@@ -877,6 +891,12 @@
         data.task_ids.push(Number(el.value));
       });
     }
+    if (form.getAttribute('data-plt-form-kind') === 'routine-sets') {
+      data.sets = {};
+      form.querySelectorAll('[data-set]').forEach(function (el) {
+        if (el.value !== '') data.sets[el.getAttribute('data-set')] = Number(el.value);
+      });
+    }
 
     var submitBtn = form.querySelector('[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
@@ -884,7 +904,8 @@
       .then(function (json) {
         var formBox = form.closest('.pl-today-form');
         if (formBox) formBox.hidden = true;
-        return after(json);
+        var rowEl = form.closest('[data-row-key]');
+        return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
       })
       .catch(function (err) { showToast(err.message || i18n.generic); })
       .finally(function () { if (submitBtn) submitBtn.disabled = false; });
@@ -1000,17 +1021,17 @@
             });
           }
           if (items.length && reorderUrl) {
-            send(reorderUrl, 'POST', { items: items }).then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+            send(reorderUrl, 'POST', { items: items }).then(afterDrag).catch(function () { showToast(i18n.generic); afterDrag(); });
           }
         } else {
           send(moveUrlTemplate.replace('__ID__', String(itemId)), 'POST', { date: date, to_zone_id: targetZone })
-            .then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+            .then(afterDrag).catch(function () { showToast(i18n.generic); afterDrag(); });
         }
       } else if (taskId && addUrl) {
         send(addUrl, 'POST', { task_ids: [taskId], date: date, day_zone_id: targetZone })
-          .then(refresh).catch(function () { showToast(i18n.generic); refresh(); });
+          .then(afterDrag).catch(function () { showToast(i18n.generic); afterDrag(); });
       } else {
-        refresh();
+        afterDrag();
       }
     });
   }

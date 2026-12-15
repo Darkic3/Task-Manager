@@ -23,6 +23,11 @@ class PlannerTodayController extends Controller
     {
         $day = $this->dayFrom($request);
         $gaps = $request->boolean('gaps', true);
+        $part = (string) $request->query('part', '');
+        if (in_array($part, ['rail', 'nownext', 'goal', 'queue'], true)) {
+            return $this->part($request, $board, $contract, $day, $part);
+        }
+
         $payload = $board->forDay($request->user(), $day, $gaps);
         $payload['html'] = view('planner.today._body', $payload)->render();
 
@@ -36,6 +41,33 @@ class PlannerTodayController extends Controller
 
         return response()->json(array_merge(['ok' => true], $data))
             ->header('Cache-Control', 'no-store');
+    }
+
+    /** One small slice of the day (?part=rail|nownext|goal|queue) so each
+     *  section of the Vue island can load, fail and retry on its own. */
+    private function part(Request $request, TodayBoardService $board, TodayContractService $contract, Carbon $day, string $part)
+    {
+        $payload = $board->forDay($request->user(), $day, true);
+        $data = $contract->contract($payload);
+        $fields = [
+            'rail' => ['zones', 'unzoned', 'routines', 'periods', 'labels', 'counts', 'summary'],
+            'nownext' => ['now_next', 'labels'],
+            'goal' => ['goal', 'labels'],
+            'queue' => ['decision_queue', 'labels'],
+        ][$part];
+        $out = ['ok' => true, 'date' => $day->toDateString(), 'part' => $part];
+        foreach ($fields as $field) {
+            $out[$field] = $data[$field] ?? null;
+        }
+        $partKeys = match ($part) {
+            'rail' => ['daypath', 'legend', 'empty'],
+            'nownext' => ['nownext'],
+            'goal' => ['goal'],
+            'queue' => ['queue'],
+        };
+        $out['html_parts'] = array_intersect_key($data['html_parts'] ?? [], array_flip($partKeys));
+
+        return response()->json($out)->header('Cache-Control', 'no-store');
     }
 
     /** One row (?key=) or one zone (?zone=) of the day for a partial refresh. */

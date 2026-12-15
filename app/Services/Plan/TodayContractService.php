@@ -51,6 +51,9 @@ class TodayContractService
             'decision_queue' => $payload['decision_queue'] ?? ['total' => 0],
             'periods' => $payload['periods'] ?? [],
             'labels' => [
+                'details' => __('Details'),
+                'retry' => __('Retry'),
+                'loading' => __('Loading…'),
                 'unzoned' => __('No time slot'),
                 'unzoned_hint' => __('Tasks without a time'),
                 'routines' => __('Routines'),
@@ -263,6 +266,11 @@ class TodayContractService
             }
         }
 
+        $parentTaskId = $parents[(int) $itemId] ?? ($payload['parent_task_id'] ?? ($meta['parent_task_id'] ?? null));
+        if ($kind === 'bundle' && $parentTaskId) {
+            $payload['parent_task_id'] = $parentTaskId;
+        }
+
         $openHref = $kind === 'routine'
             ? '#plRoutinesBody'
             : ($taskId ? route('tasks.show', $taskId) : null);
@@ -293,7 +301,7 @@ class TodayContractService
             'actions' => $actions,
             'is_bundle' => $kind === 'bundle',
             'members' => $members,
-            'parent_task_id' => $parents[(int) $itemId] ?? ($payload['parent_task_id'] ?? ($meta['parent_task_id'] ?? null)),
+            'parent_task_id' => $parentTaskId,
             'payload' => $payload,
             'meta' => $meta,
             'is_done' => $state === 'completed',
@@ -304,6 +312,7 @@ class TodayContractService
                 'actions' => view('planner.today._actions', $shared)->render(),
                 'daybar' => view('planner.today._daybar', $shared)->render(),
                 'forms' => view('planner.today._forms', $shared)->render(),
+                'routine' => $kind === 'routine' ? view('planner.today._routine-panel', $shared)->render() : '',
             ],
         ];
     }

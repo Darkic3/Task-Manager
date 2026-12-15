@@ -192,6 +192,41 @@ class TodayVueContractTest extends TestCase
         }
     }
 
+    public function test_fragment_parts_load_separately_and_routines_sit_in_their_zone(): void
+    {
+        $user = User::factory()->create();
+        $this->boxWithParent($user);
+        \App\Models\DayZone::create([
+            'user_id' => $user->id, 'name' => 'Day', 'kind' => 'focus',
+            'start_time' => '00:00', 'end_time' => '23:59', 'sort_order' => 0, 'is_active' => true,
+        ]);
+        $morning = \App\Models\Routine::create(['user_id' => $user->id, 'title' => 'Morning Walk', 'frequency' => 'daily', 'time_period' => 'morning']);
+        \App\Models\Routine::create(['user_id' => $user->id, 'title' => 'Untimed Habit', 'frequency' => 'daily']);
+
+        $base = route('planner.today.fragment', ['date' => $this->day()]);
+        $rail = $this->actingAs($user)->getJson($base.'&part=rail')->assertOk()->json();
+        $this->assertSame('rail', $rail['part']);
+        $this->assertArrayHasKey('zones', $rail);
+        $this->assertArrayHasKey('html_parts', $rail);
+        $this->assertArrayHasKey('daypath', $rail['html_parts']);
+        $this->assertArrayNotHasKey('nownext', $rail['html_parts']);
+
+        $rows = collect($rail['zones'])->flatMap(fn ($z) => $z['rows']);
+        $routine = $rows->first(fn ($r) => $r['key'] === 'routine:'.$morning->id);
+        $this->assertNotNull($routine, 'a routine with a time period sits inside the zone');
+        $this->assertSame($rail['zones'][0]['id'], $routine['zone_id']);
+        $this->assertStringContainsString('pl-today-routine-panel', $routine['html']['routine']);
+        $this->assertStringContainsString('routine-step', $routine['html']['routine']);
+        $this->assertTrue(collect($rail['routines'])->contains(fn ($r) => $r['title'] === 'Untimed Habit'));
+
+        foreach (['nownext' => 'now_next', 'goal' => 'goal', 'queue' => 'decision_queue'] as $part => $field) {
+            $res = $this->actingAs($user)->getJson($base.'&part='.$part)->assertOk()->json();
+            $this->assertSame($part, $res['part']);
+            $this->assertArrayHasKey($field, $res);
+            $this->assertArrayHasKey($part, $res['html_parts']);
+        }
+    }
+
     public function test_fragment_accepts_a_single_date_query_with_and_without_vue(): void
     {
         $user = User::factory()->create();

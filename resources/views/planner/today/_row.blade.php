@@ -165,5 +165,11 @@
             'row' => $row, 'actions' => $actions, 'payload' => $payload,
             'meta' => $meta, 'date' => $date, 'formId' => $formId,
         ])
+        @if($kind === 'routine')
+            @include('planner.today._routine-panel', [
+                'row' => $row, 'kind' => $kind, 'actions' => $actions, 'payload' => $payload,
+                'meta' => $meta, 'zones' => $zones ?? [], 'date' => $date, 'formId' => $formId,
+            ])
+        @endif
     </div>
 </div>

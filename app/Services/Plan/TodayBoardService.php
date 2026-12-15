@@ -127,6 +127,57 @@ class TodayBoardService
             return ($a->start ?? '99:99') <=> ($b->start ?? '99:99');
         });
 
+        /* Routines with a start_time or a time_period live inside their zone.
+           Only routines with neither stay in the separate routines group. */
+        if ($routineOnly !== [] && $zones !== []) {
+            $periodAt = [];
+            foreach ((array) config('routines.periods', []) as $key => $period) {
+                $periodAt[$key] = (int) ($period['at'] ?? 0) * 60;
+            }
+            $toMin = fn ($t) => ((int) substr((string) $t, 0, 2)) * 60 + (int) substr((string) $t, 3, 2);
+            $placed = [];
+            foreach ($routineOnly as $idx => $row) {
+                $target = null;
+                foreach ($zones as $zi => $zone) {
+                    if (empty($zone['start_time']) || empty($zone['end_time'])) {
+                        continue;
+                    }
+                    $zs = $toMin($zone['start_time']);
+                    $ze = $toMin($zone['end_time']);
+                    if ($ze <= $zs) {
+                        $ze = 24 * 60;
+                    }
+                    if ($row->start !== null) {
+                        $rs = $toMin($row->start);
+                        if ($rs >= $zs && $rs < $ze) {
+                            $target = $zi;
+                            break;
+                        }
+                    } elseif ($row->period && isset($periodAt[$row->period])) {
+                        $rp = $periodAt[$row->period];
+                        if ($rp >= $zs && $rp < $ze) {
+                            $target = $zi;
+                            break;
+                        }
+                    }
+                }
+                if ($target !== null) {
+                    $row->zoneId = $zones[$target]['id'];
+                    $row->group = $row->zoneId ? TodayRow::GROUP_ZONE.':'.$row->zoneId : TodayRow::GROUP_UNZONED;
+                    $zones[$target]['rows'][] = $row;
+                    $placed[$idx] = true;
+                }
+            }
+            if ($placed !== []) {
+                $routineOnly = array_values(array_filter($routineOnly, fn ($k) => ! isset($placed[$k]), ARRAY_FILTER_USE_KEY));
+                foreach ($zones as &$zone) {
+                    usort($zone['rows'], fn (TodayRow $a, TodayRow $b) => ($a->start ?? '99:99') <=> ($b->start ?? '99:99') ?: ($a->sort <=> $b->sort));
+                    $zone['item_count'] = count($zone['rows']);
+                }
+                unset($zone);
+            }
+        }
+
         /* A bundle already contains its member tasks: never list them twice. */
         $bundleMemberIds = collect($all)
             ->filter(fn (TodayRow $row) => $row->kind === TodayRow::KIND_BUNDLE)

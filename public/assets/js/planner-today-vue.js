@@ -78,6 +78,7 @@
     zones: [], unzoned: [], routines: [],
     now_next: {}, summary: {}, counts: {}, goal: {}, decision_queue: {}, periods: {}, labels: {},
     html: { nownext: '', daypath: '', legend: '', queue: '', goal: '', empty: '' },
+    parts: { rail: 'loading', nownext: 'loading', goal: 'loading', queue: 'loading' },
     collapsed: {},
     loading: false,
     nowMin: 0,
@@ -96,8 +97,11 @@
     state.decision_queue = json.decision_queue || { total: 0 };
     state.periods = json.periods || {};
     state.labels = json.labels || {};
-    state.html = json.html_parts || state.html;
+    if (json.html_parts) mergeHtmlParts(json.html_parts);
     if (!readStoredAny()) syncCollapsedFromStorage();
+  }
+  function mergeHtmlParts(parts) {
+    Object.keys(parts || {}).forEach(function (k) { if (parts[k] !== undefined && parts[k] !== null) state.html[k] = parts[k]; });
   }
   function readStoredAny() { return false; }
   function syncCollapsedFromStorage() {
@@ -165,6 +169,41 @@
   };
 
   var RowRoutine = {
+    props: rowProps,
+    computed: { stateIcon: function () { return stateIcon(this.row); } },
+    template: null,
+  };
+  var _rowRoutineTemplate = (
+    '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+    ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+    ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
+    ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
+    '<span class="pl-today-rail" aria-hidden="true"></span>' +
+    '<span class="pl-today-state" aria-hidden="true"><i class="bi" :class="stateIcon"></i></span>' +
+    '<div class="pl-today-main">' +
+      '<div class="pl-today-title-line">' +
+        '<span class="pl-today-title">{{ row.title }}</span>' +
+        '<span class="pl-today-kind-badge is-routine"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>{{ labels.routine }}</span>' +
+        '<span v-if="row.is_done" class="pl-today-done-badge"><i class="bi bi-check2" aria-hidden="true"></i>{{ labels.done }}</span>' +
+        '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+      '</div>' +
+      '<div v-if="row.chips && row.chips.length" class="pl-today-chips">' +
+        '<span v-for="(chip, i) in row.chips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
+        ' :dir="chip.numeric ? \'ltr\' : null" :style="chip.color ? { \'--chip-c\': chip.color } : null">' +
+          '<i v-if="chip.icon" class="bi" :class="chip.icon" aria-hidden="true"></i> {{ chip.text }}' +
+        '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pl-today-actions" v-html="row.html.actions"></div>' +
+    '<a v-if="row.open_href" class="pl-today-open" :href="row.open_href" :aria-label="labels.open"><i class="bi bi-arrow-up-right"></i></a>' +
+    '<div class="pl-today-daybar-slot" v-html="row.html.daybar"></div>' +
+    '<div class="pl-today-forms" v-html="row.html.forms"></div>' +
+    '<div v-if="row.html.routine" class="pl-today-routine-slot" v-html="row.html.routine"></div>' +
+    '</div>'
+  );
+  RowRoutine.template = _rowRoutineTemplate;
+
+  var _unusedRowRoutine = {
     props: rowProps,
     computed: { stateIcon: function () { return stateIcon(this.row); } },
     template:
@@ -460,11 +499,18 @@
 
   var NowBar = { props: ['html'], template: '<div class="pl-nowbar-slot" v-html="html"></div>' };
   var DayPath = { props: ['html'], template: '<div class="pl-daypath-slot" v-html="html"></div>' };
+  var PartSkel = { template: '<div class="pl-today-part-skel" aria-hidden="true"><i></i><i></i></div>' };
+  var PartErr = {
+    props: ['part', 'label', 'retryLabel'],
+    template: '<div class="pl-today-part-err" role="alert"><span>{{ label }}</span>' +
+      '<button type="button" :data-plt-part-retry="part"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ retryLabel }}</button></div>',
+  };
 
   var app = Vue.createApp({
     components: {
       RailZone: RailZone, RailGroup: RailGroup, RowTask: RowTask, RowBundle: RowBundle,
       RowRoutine: RowRoutine, RowWorkout: RowWorkout, RowFree: RowFree, NowBar: NowBar, DayPath: DayPath,
+      PartSkel: PartSkel, PartErr: PartErr,
     },
     data: function () { return { state: state, date: date }; },
     computed: {
@@ -476,22 +522,39 @@
     },
     template:
       '<div id="plTodayRoot" class="pl-today" :data-date="date">' +
-        '<now-bar :html="state.html.nownext"></now-bar>' +
-        '<day-path :html="state.html.daypath"></day-path>' +
-        '<div class="pl-legend-slot" v-html="state.html.legend"></div>' +
-        '<div class="pl-queue-slot" v-html="state.html.queue"></div>' +
-        '<div class="pl-goal-slot" v-html="state.html.goal"></div>' +
-        '<template v-if="hasRows">' +
-          '<div v-if="state.zones.length" class="pl-today-railcol">' +
-            '<rail-zone v-for="z in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
-              ' :now-min="state.nowMin" :clock="state.clock" :now-title="labels.now"></rail-zone>' +
-          '</div>' +
-          '<rail-group v-if="state.unzoned.length" group-key="unzoned" variant="unzoned" :rows="state.unzoned"' +
-            ' :label="labels.unzoned" :hint="labels.unzoned_hint" :date="date" :labels="labels"></rail-group>' +
-          '<rail-group v-if="state.routines.length" group-key="routines" variant="routines" :rows="state.routines"' +
-            ' :label="labels.routines" :hint="labels.routines_hint" :date="date" :labels="labels"></rail-group>' +
-        '</template>' +
-        '<div v-else class="pl-empty-slot" v-html="state.html.empty"></div>' +
+        '<div class="pl-today-part" data-part="nownext">' +
+          '<now-bar v-if="state.parts.nownext === \'ready\'" :html="state.html.nownext"></now-bar>' +
+          '<part-skel v-else-if="state.parts.nownext === \'loading\'"></part-skel>' +
+          '<part-err v-else part="nownext" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+        '</div>' +
+        '<div class="pl-today-part" data-part="queue">' +
+          '<div v-if="state.parts.queue === \'ready\'" class="pl-queue-slot" v-html="state.html.queue"></div>' +
+          '<part-err v-else-if="state.parts.queue === \'error\'" part="queue" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+        '</div>' +
+        '<div class="pl-today-part" data-part="goal">' +
+          '<div v-if="state.parts.goal === \'ready\'" class="pl-goal-slot" v-html="state.html.goal"></div>' +
+          '<part-skel v-else-if="state.parts.goal === \'loading\'"></part-skel>' +
+          '<part-err v-else part="goal" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+        '</div>' +
+        '<div class="pl-today-part" data-part="rail">' +
+          '<day-path v-if="state.parts.rail === \'ready\'" :html="state.html.daypath"></day-path>' +
+          '<part-skel v-else-if="state.parts.rail === \'loading\'"></part-skel>' +
+          '<part-err v-else part="rail" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
+          '<template v-if="state.parts.rail === \'ready\'">' +
+            '<div class="pl-legend-slot" v-html="state.html.legend"></div>' +
+            '<template v-if="hasRows">' +
+              '<div v-if="state.zones.length" class="pl-today-railcol">' +
+                '<rail-zone v-for="z in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
+                  ' :now-min="state.nowMin" :clock="state.clock" :now-title="labels.now"></rail-zone>' +
+              '</div>' +
+              '<rail-group v-if="state.unzoned.length" group-key="unzoned" variant="unzoned" :rows="state.unzoned"' +
+                ' :label="labels.unzoned" :hint="labels.unzoned_hint" :date="date" :labels="labels"></rail-group>' +
+              '<rail-group v-if="state.routines.length" group-key="routines" variant="routines" :rows="state.routines"' +
+                ' :label="labels.routines" :hint="labels.routines_hint" :date="date" :labels="labels"></rail-group>' +
+            '</template>' +
+            '<div v-else class="pl-empty-slot" v-html="state.html.empty"></div>' +
+          '</template>' +
+        '</div>' +
       '</div>',
     mounted: function () {
       paintClock();
@@ -608,26 +671,70 @@
     });
   }
 
+  function applyRail(json) {
+    state.zones = json.zones || [];
+    state.unzoned = json.unzoned || [];
+    state.routines = json.routines || [];
+    state.periods = json.periods || {};
+    if (json.labels) state.labels = json.labels;
+    if (json.counts) state.counts = json.counts;
+    if (json.summary) state.summary = json.summary;
+    if (json.html_parts) mergeHtmlParts(json.html_parts);
+    syncCollapsedFromStorage();
+  }
+
+  /* ── staged loading: each part loads, fails and retries on its own ── */
+  function loadPart(name) {
+    if (!url) return Promise.resolve(null);
+    state.parts[name] = 'loading';
+    return api(urlFor(url, { date: date, part: name })).then(function (json) {
+      if (name === 'rail') applyRail(json);
+      if (name === 'nownext') {
+        state.now_next = json.now_next || {};
+        if (json.html_parts) mergeHtmlParts(json.html_parts);
+      }
+      if (name === 'goal') {
+        state.goal = json.goal || {};
+        if (json.labels) state.labels = json.labels;
+        if (json.html_parts) mergeHtmlParts(json.html_parts);
+      }
+      if (name === 'queue') {
+        state.decision_queue = json.decision_queue || { total: 0 };
+        if (json.labels) state.labels = json.labels;
+        if (json.html_parts) mergeHtmlParts(json.html_parts);
+      }
+      state.parts[name] = 'ready';
+      if (name === 'rail') {
+        mountApp();
+        paintClock();
+        var countEl = document.getElementById('plTodayCount');
+        if (countEl && state.counts) countEl.textContent = String(state.counts.items || '');
+        document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date } }));
+      }
+      return json;
+    }).catch(function () {
+      state.parts[name] = 'error';
+      return null;
+    });
+  }
+  function loadOtherParts() {
+    return Promise.all([loadPart('nownext'), loadPart('goal'), loadPart('queue')]);
+  }
+  function refreshRail() {
+    return loadPart('rail').then(function (json) { loadOtherParts(); return json; });
+  }
+
+  /* Full refresh of the island: rail first, then the rest in parallel. */
   function refresh() {
     if (!url) return Promise.resolve(null);
     state.loading = true;
     body.setAttribute('aria-busy', 'true');
     var menus = openMenuSnapshot();
-    return api(urlFor(url, { date: date })).then(function (json) {
-      applyPayload(json);
-      mountApp();
+    return loadPart('rail').then(function (json) {
       restoreOpenMenus(menus);
-      paintClock();
       state.loading = false;
       body.removeAttribute('aria-busy');
-      var countEl = document.getElementById('plTodayCount');
-      if (countEl && state.counts) countEl.textContent = String(state.counts.items || '');
-      document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date } }));
-      return json;
-    }).catch(function () {
-      state.loading = false;
-      body.removeAttribute('aria-busy');
-      return null;
+      return loadOtherParts().then(function () { return json; });
     });
   }
 
@@ -635,6 +742,8 @@
   var HANDLED = {
     'task-toggle': 1, 'routine-toggle': 1, 'plan-complete': 1, 'bundle-member': 1,
     'plan-carry': 1, 'plan-cancel': 1, 'task-postpone': 1, 'task-fail': 1, 'plan-remove': 1,
+    'plan-timer': 1, 'task-timer': 1, 'timer-stop': 1,
+    'routine-skip': 1, 'routine-postpone': 1, 'routine-step': 1, 'routine-step-skip': 1,
   };
   var REMOVING = { 'plan-carry': 1, 'plan-cancel': 1, 'task-postpone': 1, 'task-fail': 1, 'plan-remove': 1 };
 
@@ -675,23 +784,61 @@
     return { key: key, undo: undo };
   }
 
+  function refreshAfterAction(key) {
+    if (key) {
+      return refreshRow(key).then(function () {
+        document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date, partial: true, key: key } }));
+      });
+    }
+    return Promise.all([refreshRail(), loadPart('nownext')]).then(function () {
+      document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date, partial: true } }));
+    });
+  }
+
   function runAction(action, el) {
     var actionUrl = el.getAttribute('data-plt-url');
     var op = optimistic(action, el);
     var targetUrl = el.getAttribute('data-plt-url');
-    if (action === 'bundle-member') targetUrl = el.getAttribute('data-plt-url');
     var method = 'POST';
     var payload = {};
     if (action === 'task-postpone') payload = { mode: el.getAttribute('data-plt-mode') || 'clear' };
     if (action === 'bundle-member') payload = { status: el.getAttribute('data-plt-status') || 'done' };
+    if (action === 'routine-skip' || action === 'routine-postpone' || action === 'routine-step' || action === 'routine-step-skip' || action === 'routine-toggle') {
+      payload = { date: el.getAttribute('data-plt-date') || date };
+    }
+
+    /* Timer actions talk to the timer module, then patch only this row. */
+    if (action === 'plan-timer') {
+      if (!(window.TM && window.TM.start)) return;
+      var tp = { plan_item_id: Number(el.getAttribute('data-plt-item')) };
+      var tt = el.getAttribute('data-plt-task');
+      if (tt) tp.task_id = Number(tt);
+      window.TM.start(tp).then(function () {
+        toast(i18n.timerStarted || 'Timer started');
+        return refreshAfterAction(op.key);
+      }).catch(function () { toast(i18n.timerError || i18n.generic || 'Error'); });
+      return;
+    }
+    if (action === 'timer-stop') {
+      if (window.TM && window.TM.stop) {
+        window.TM.stop().then(function () { return refreshAfterAction(op.key); }).catch(function () { toast(i18n.generic || 'Error'); });
+        return;
+      }
+    }
+    if (action === 'task-timer') {
+      if (window.plStartTaskTimer) {
+        window.plStartTaskTimer(Number(el.getAttribute('data-plt-task')), el.getAttribute('data-plt-title') || '', el.getAttribute('data-plt-project') || '');
+      }
+      setTimeout(function () { refreshAfterAction(op.key); }, 500);
+      return;
+    }
+
     if (!targetUrl) { op.undo(); return; }
 
     api(targetUrl, method, payload).then(function (json) {
       if (json && json.message) toast(json.message);
       try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
-      return refreshRow(op.key).then(function () {
-        document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date, partial: true, key: op.key } }));
-      });
+      return refreshAfterAction(op.key);
     }).catch(function () {
       op.undo();
       toast(i18n.generic || 'Error');
@@ -744,7 +891,15 @@
     });
   }
 
+  body.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-plt-part-retry]') : null;
+    if (!btn) return;
+    var part = btn.getAttribute('data-plt-part-retry');
+    if (part === 'rail') refreshRail(); else loadPart(part);
+  });
+
   bridge.refresh = refresh;
+  bridge.refreshRail = refreshRail;
   bridge.refreshRow = refreshRow;
   bridge.refreshZone = refreshZone;
 
@@ -753,11 +908,8 @@
     body.setAttribute('aria-busy', 'true');
   }
   function boot() {
-    refresh().then(function (json) {
-      if (!json) return;
-      /* First paint of the island: default collapsed zones from storage. */
-      syncCollapsedFromStorage();
-    });
+    mountApp();
+    loadPart('rail').then(loadOtherParts);
   }
   /* planner-today.js loads as a later deferred script and provides the URL
      builder; wait for it before the first request. */

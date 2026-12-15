@@ -98,6 +98,12 @@
                     </button>
                 @endif
             @endif
+            @if($kind === 'bundle' && !empty($payload['parent_task_id']))
+                <span class="pl-today-menu-cap">{{ __('Bundle') }}</span>
+                <button type="button" data-plt-action="task-rename" data-plt-task="{{ $payload['parent_task_id'] }}" data-plt-value="{{ $row['title'] }}">
+                    <i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename') }}
+                </button>
+            @endif
             @if($hasTime)
                 <span class="pl-today-menu-cap">{{ __('Time & effort') }}</span>
                 @if(in_array('set_time', $menu, true) && $itemId)
