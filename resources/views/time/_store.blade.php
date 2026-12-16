@@ -207,9 +207,11 @@
         } catch (err) { /* ignore */ }
     });
 
-    /* ── Boot + heartbeat + tab-refocus reconcile ── */
+    /* ── Boot + heartbeat + tab-refocus reconcile ──
+       Poll the active timer only while one exists; otherwise rely on the
+       cross-tab storage event, tab refocus and window focus. */
     sync();
-    setInterval(sync, 30000);
+    setInterval(() => { if (state.entry) sync(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
     window.addEventListener('focus', () => sync());
 

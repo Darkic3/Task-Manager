@@ -31,6 +31,12 @@
   if (!host || !body || !window.Vue) return;
   if (host.getAttribute('data-vue') === '0') return;
 
+  /* Background data refresh is event driven. A minute tick only repaints
+     the local clock/now marker; the rail is re-fetched when the tab comes
+     back after this much staleness, never while the user is editing. */
+  var STALE_MS = 5 * 60 * 1000;
+  var lastLoadedAt = 0;
+
   var Vue = window.Vue;
   var root = document.getElementById('plTodayRoot');
   var date = host.getAttribute('data-date') || (root && root.getAttribute('data-date')) || '';
@@ -58,6 +64,17 @@
   function readStored(key) { try { return localStorage.getItem(zoneKey(key)); } catch (_) { return null; } }
   function writeStored(key, val) { try { localStorage.setItem(zoneKey(key), val ? '1' : '0'); } catch (_) {} }
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+
+  /* True while the person is filling a form or typing in the board. A
+     background reload would replace that DOM and throw the input away. */
+  function isUserEditing() {
+    var ae = document.activeElement;
+    if (ae && host.contains(ae)) {
+      var tag = String(ae.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return true;
+    }
+    return !!body.querySelector('.pl-today-form:not([hidden])');
+  }
 
   /* Display helpers only: Persian digits and tabular numerals for text nodes.
      data-* attributes stay Latin because the action code reads them. */
@@ -658,17 +675,24 @@
     return window.PlannerToday && window.PlannerToday.url ? window.PlannerToday.url(base, params) : base;
   }
 
+  /* Never replace the rail while a form or a field is in use. After a submit
+     the form is already hidden, so the action's own refresh still runs. */
+  function canReload() { return !isUserEditing(); }
+
   function refreshRow(key) {
-    if (!rowUrl || !key) return Promise.resolve(null);
+    if (!rowUrl || !key || !canReload()) return Promise.resolve(null);
     return api(urlFor(rowUrl, { date: date, key: key })).then(function (res) {
       applyRowPatch(res);
+      lastLoadedAt = Date.now();
       return res;
     });
   }
   function refreshZone(zoneId) {
+    if (!canReload()) return Promise.resolve(null);
     if (!rowUrl || !zoneId) return refresh();
     return api(urlFor(rowUrl, { date: date, zone: zoneId })).then(function (res) {
       applyZonePatch(res);
+      lastLoadedAt = Date.now();
       return res;
     });
   }
@@ -725,6 +749,7 @@
       }
       state.parts[name] = 'ready';
       if (name === 'rail') {
+        lastLoadedAt = Date.now();
         mountApp();
         paintClock();
         var countEl = document.getElementById('plTodayCount');
@@ -740,18 +765,25 @@
   function loadOtherParts() {
     return Promise.all([loadPart('goal'), loadPart('queue')]);
   }
-  function refreshRail() {
+  function refreshRail(force) {
+    if (!force && !canReload()) return Promise.resolve(null);
     return loadPart('rail').then(function (json) { loadOtherParts(); return json; });
   }
 
-  /* Full refresh of the island: rail first, then the rest in parallel. */
-  function refresh() {
-    if (!url) return Promise.resolve(null);
+  /* Full refresh of the island: rail first, then the rest in parallel.
+     Background callers pass no force, so an open form keeps its input. */
+  function refresh(force) {
+    if (!url || (!force && !canReload())) return Promise.resolve(null);
     state.loading = true;
     body.setAttribute('aria-busy', 'true');
     var menus = openMenuSnapshot();
+    var scroller = document.querySelector('main');
+    var scrollTop = scroller ? scroller.scrollTop : (window.scrollY || 0);
     return loadPart('rail').then(function (json) {
       restoreOpenMenus(menus);
+      Vue.nextTick(function () {
+        if (scroller) scroller.scrollTop = scrollTop; else window.scrollTo(0, scrollTop);
+      });
       state.loading = false;
       body.removeAttribute('aria-busy');
       return loadOtherParts().then(function () { return json; });
@@ -880,7 +912,9 @@
     runAction(action, el);
   }, true);
 
-  /* ── one ticker: live elapsed + one payload refresh per minute ── */
+  /* ── one ticker: live elapsed + a local minute repaint ──
+     The board data is not polled. The now marker, is-now zone and visible
+     gaps are computed from the payload already loaded (state.nowMin). */
   var ticks = 0;
   function formatElapsed(total) {
     var h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
@@ -893,15 +927,14 @@
       if (!el._t0) el._t0 = Date.now();
       el.textContent = formatElapsed(base + Math.floor((Date.now() - el._t0) / 1000));
     });
-    if (ticks % 60 === 0) {
-      paintClock();
-      if (!document.hidden) refresh();
-    }
+    if (ticks % 60 === 0) paintClock();
   }, 1000);
 
   window.addEventListener('scroll', function () { paintRail(); }, { passive: true });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { paintClock(); refresh(); }
+    if (document.hidden) return;
+    paintClock();
+    if (lastLoadedAt && Date.now() - lastLoadedAt >= STALE_MS && !isUserEditing()) refresh();
   });
 
   body.addEventListener('click', function (e) {
@@ -910,7 +943,7 @@
     var btn = e.target.closest ? e.target.closest('[data-plt-part-retry]') : null;
     if (!btn) return;
     var part = btn.getAttribute('data-plt-part-retry');
-    if (part === 'rail') refreshRail(); else loadPart(part);
+    if (part === 'rail') refreshRail(true); else loadPart(part);
   });
 
   bridge.refresh = refresh;
