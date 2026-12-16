@@ -131,6 +131,7 @@ class TodayRowFactory
             'workout' => $workout,
             'is_failed' => (bool) ($raw['is_failed'] ?? false),
             'fail_note' => $raw['fail_note'] ?? null,
+            'session' => $raw['session'] ?? null,
         ];
 
         return new TodayRow(

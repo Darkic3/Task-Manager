@@ -1389,6 +1389,21 @@
 #plTodayHost .pl-today-bundle.is-complete .pl-today-bundle-title { color: var(--pt-ok); }
 #plTodayHost .pl-today-bundle.is-complete .pl-today-bundle-meta b { color: var(--pt-ok); }
 #plTodayHost .pl-today-bundle.is-complete .pl-today-bundle-steps i.is-done { background: var(--pt-ok); }
+#plTodayHost .pl-today-bundle-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#plTodayHost .pl-today-bundle-session {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+    padding: 6px 0 8px; border-bottom: 1px solid var(--pt-line);
+    font-size: 12px; font-weight: 500; color: var(--pt-ink-2);
+}
+#plTodayHost .pl-today-bundle-session span { display: inline-flex; align-items: center; gap: 4px; }
+#plTodayHost .pl-today-bundle-session i { color: var(--pt-ink-3); }
+#plTodayHost .pl-today-bundle-session p {
+    flex-basis: 100%; margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--pt-ink-3);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#plTodayHost .pl-today-member.is-readonly { cursor: default; }
+#plTodayHost .pl-today-member.is-readonly:hover { background: none; }
+#plTodayHost .pl-today-member-val { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* a closed native disclosure always hides its body, even when a class sets display */
 #plTodayHost details:not([open]) > :not(summary) { display: none; }

@@ -78,6 +78,13 @@
         </span>
     @endif
     @if($kind === 'bundle')
+        @php
+            $session = $meta['session'] ?? [];
+            $closed = !empty($session['closed_at']);
+            $sessionMinutes = (int) ($session['actual_minutes'] ?? 0);
+            $sessionPages = (float) ($session['pages'] ?? 0);
+            $sessionNote = trim((string) ($session['note'] ?? ''));
+        @endphp
         <details class="pl-today-bundle {{ $boxComplete ? 'is-complete' : '' }}" name="plt-row-open">
             <summary class="pl-today-bundle-sum">
                 <span class="pl-today-kindmark" aria-hidden="true">📦</span>
@@ -87,6 +94,10 @@
                         <b dir="ltr">{{ app_num($boxDone) }}/{{ app_num($boxTotal) }}</b>
                         <span aria-hidden="true">·</span>
                         <b dir="ltr">{{ app_num($hm($boxMinutes)) }}</b>
+                        @if($sessionPages > 0)
+                            <span aria-hidden="true">·</span>
+                            <b dir="ltr">{{ app_num($sessionPages) }} {{ __('pages') }}</b>
+                        @endif
                     </span>
                 </span>
                 @if($boxTotal)
@@ -100,42 +111,66 @@
                 <i class="bi bi-chevron-down pl-today-bundle-chev" aria-hidden="true"></i>
             </summary>
             <div class="pl-today-bundle-body">
+                @if($sessionMinutes > 0 || $sessionPages > 0 || $sessionNote !== '')
+                    <div class="pl-today-bundle-session">
+                        @if($sessionMinutes > 0)
+                            <span><i class="bi bi-clock" aria-hidden="true"></i>{{ app_num($sessionMinutes) }} {{ __('min') }}</span>
+                        @endif
+                        @if($sessionPages > 0)
+                            <span><i class="bi bi-journal-text" aria-hidden="true"></i>{{ app_num($sessionPages) }} {{ __('pages') }}</span>
+                        @endif
+                        @if($sessionNote !== '')
+                            <p>{{ \Illuminate\Support\Str::limit($sessionNote, 120) }}</p>
+                        @endif
+                    </div>
+                @endif
                 @if($boxTotal)
                     <ul class="pl-today-member-list">
                         @foreach($boxMembers as $member)
                             @php
                                 $memberDone = in_array(($member['status'] ?? ''), ['done', 'completed'], true);
+                                $memberPartial = in_array(($member['status'] ?? ''), ['partial', 'in_progress'], true);
                                 $memberMeta = [];
-                                if (!empty($member['minutes'])) { $memberMeta[] = app_num((int) $member['minutes']).' '.__('min'); }
-                                if (!empty($member['quantity'])) { $memberMeta[] = app_num($member['quantity']).(($member['unit'] ?? null) ? ' '.$member['unit'] : ''); }
+                                if (($member['done_quantity'] ?? null) !== null) {
+                                    $memberMeta[] = app_num($member['done_quantity']);
+                                }
+                                if (!empty($member['quantity'])) {
+                                    $memberMeta[] = '/ ' . app_num($member['quantity']) . (($member['unit'] ?? null) ? ' ' . $member['unit'] : '');
+                                } elseif (!empty($member['minutes'])) {
+                                    $memberMeta[] = app_num((int) $member['minutes']) . ' ' . __('min');
+                                }
                             @endphp
                             <li>
-                                <button type="button" class="pl-today-member {{ $memberDone ? 'is-done' : '' }}"
-                                        @if($itemId)
+                                @if($itemId && ! $closed)
+                                    <button type="button" class="pl-today-member {{ $memberDone ? 'is-done' : '' }}"
                                             data-plt-action="bundle-member"
                                             data-plt-url="{{ route('plans.bundles.members.update', ['item' => $itemId, 'task' => $member['task_id']]) }}"
                                             data-plt-status="{{ $memberDone ? 'pending' : 'done' }}"
-                                        @else
-                                            disabled
+                                            title="{{ $memberDone ? __('Mark as not done') : __('Done') }}">
+                                        <span class="pl-today-member-tick" aria-hidden="true"><i class="bi {{ $memberDone ? 'bi-check-lg' : ($memberPartial ? 'bi-dash-lg' : 'bi-circle') }}"></i></span>
+                                        <span class="pl-today-member-title">{{ $member['title'] }}</span>
+                                        @if($memberMeta)
+                                            <span class="pl-today-member-val" dir="ltr">{{ implode(' ', $memberMeta) }}</span>
                                         @endif
-                                        title="{{ $memberDone ? __('Mark as not done') : __('Done') }}">
-                                    <span class="pl-today-member-tick" aria-hidden="true"><i class="bi {{ $memberDone ? 'bi-check-lg' : 'bi-circle' }}"></i></span>
-                                    <span class="pl-today-member-title">{{ $member['title'] }}</span>
-                                    @if($memberMeta)
-                                        <span class="pl-today-member-val" dir="ltr">{{ implode(' · ', $memberMeta) }}</span>
-                                    @endif
-                                </button>
+                                    </button>
+                                @else
+                                    <div class="pl-today-member is-readonly {{ $memberDone ? 'is-done' : '' }}">
+                                        <span class="pl-today-member-tick" aria-hidden="true"><i class="bi {{ $memberDone ? 'bi-check-lg' : ($memberPartial ? 'bi-dash-lg' : 'bi-circle') }}"></i></span>
+                                        <span class="pl-today-member-title">{{ $member['title'] }}</span>
+                                        @if($memberMeta)
+                                            <span class="pl-today-member-val" dir="ltr">{{ implode(' ', $memberMeta) }}</span>
+                                        @endif
+                                    </div>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
                 @endif
-                @if($itemId && (in_array('bundle_finish', $actions, true) || in_array('bundle_members', $actions, true)))
+                @if($itemId)
                     <div class="pl-today-bundle-foot">
-                        @if(in_array('bundle_finish', $actions, true))
-                            <button type="button" class="pl-today-bundle-btn is-primary" data-plt-form-toggle="{{ $formId('bundle') }}">
-                                <i class="bi bi-flag" aria-hidden="true"></i>{{ __('Record result') }}
-                            </button>
-                        @endif
+                        <button type="button" class="pl-today-bundle-btn is-primary" data-bundle-finish="{{ $itemId }}">
+                            <i class="bi {{ $closed ? 'bi-pencil' : 'bi-flag' }}" aria-hidden="true"></i>{{ $closed ? __('Details') : __('Record result') }}
+                        </button>
                         @if(in_array('bundle_members', $actions, true))
                             <button type="button" class="pl-today-bundle-btn" data-plt-form-toggle="{{ $formId('box') }}">
                                 <i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit box topics') }}

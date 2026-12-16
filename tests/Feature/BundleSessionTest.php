@@ -131,4 +131,34 @@ class BundleSessionTest extends TestCase
         $this->patchJson(route('plans.bundles.members.update', [$item, $a->id]), ['status' => 'pending'])->assertStatus(403);
         $this->postJson(route('plans.bundles.finish', $item), ['members' => [['task_id' => $a->id, 'state' => 'done']]])->assertStatus(403);
     }
+
+    public function test_show_returns_the_recorded_session_for_prefill(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $a = Task::create(['user_id' => $user->id, 'title' => 'A', 'status' => 'to_do']);
+        $date = today()->toDateString();
+        $item = $this->bundle($user, [$a], $date);
+
+        TimeEntry::create([
+            'user_id' => $user->id, 'plan_item_id' => $item->id,
+            'started_at' => now()->subMinutes(40), 'ended_at' => now(),
+            'duration_seconds' => 2400, 'status' => 'stopped',
+            'is_study' => true, 'pages_read' => 13, 'activity_type' => 'reading',
+        ]);
+        \App\Models\DayLog::create([
+            'user_id' => $user->id, 'date' => $date, 'kind' => 'activity',
+            'title' => 'Session', 'note' => 'my note', 'duration_seconds' => 2400,
+            'amount' => 13, 'amount_unit' => 'page', 'plan_item_id' => $item->id,
+            'logged_at' => '11:54',
+        ]);
+        $item->members()->update(['status' => 'done', 'done_quantity' => 3]);
+
+        $res = $this->getJson(route('plans.bundles.show', $item))->assertOk();
+        $res->assertJsonPath('session.duration_minutes', 40)
+            ->assertJsonPath('session.pages', 13)
+            ->assertJsonPath('session.note', 'my note')
+            ->assertJsonPath('session.activity_type', 'reading');
+        $this->assertEquals(3.0, (float) $res->json('members.0.done_quantity'));
+    }
 }

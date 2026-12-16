@@ -78,6 +78,8 @@
 
     <div id="plTodayReview" class="pl-today-review" hidden></div>
 
+    @include('plans.bundles._finish-modal')
+
     <button type="button" class="pl-today-fab" data-pltoday-add="existing" data-date="{{ $date->toDateString() }}"
             aria-label="+ {{ __('Add') }}">＋</button>
 

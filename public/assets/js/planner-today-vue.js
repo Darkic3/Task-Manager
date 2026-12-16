@@ -240,16 +240,21 @@
     props: rowProps,
     computed: {
       members: function () { return this.row.members || []; },
+      session: function () { return (this.row.meta && this.row.meta.session) || {}; },
+      closed: function () { return !!this.session.closed_at; },
+      sessionMinutes: function () { return parseInt(this.session.actual_minutes, 10) || 0; },
+      sessionPages: function () { var p = parseFloat(this.session.pages); return isNaN(p) ? 0 : p; },
+      sessionNote: function () { return String(this.session.note || '').slice(0, 120); },
       boxDone: function () { return this.members.filter(function (m) { return m.done; }).length; },
-      boxPct: function () { return this.members.length ? Math.round(this.boxDone / this.members.length * 100) : 0; },
       boxComplete: function () { return this.members.length > 0 && this.boxDone === this.members.length; },
       boxMinutes: function () {
         return this.members.reduce(function (sum, m) { return sum + (parseInt(m.minutes, 10) || 0); }, 0);
       },
       metaLabel: function () {
-        return num(this.boxDone) + '/' + num(this.members.length) + ' · ' + hmLabel(this.boxMinutes);
+        var out = num(this.boxDone) + '/' + num(this.members.length) + ' · ' + hmLabel(this.boxMinutes);
+        if (this.sessionPages > 0) out += ' · ' + num(this.sessionPages) + ' ' + (this.labels.pages || 'pages');
+        return out;
       },
-      hasFinish: function () { return (this.row.actions || []).indexOf('bundle_finish') !== -1; },
       hasMembers: function () { return (this.row.actions || []).indexOf('bundle_members') !== -1; },
     },
     methods: {
@@ -257,9 +262,14 @@
       formId: function (name) { return 'plt-' + name + '-' + slug(this.row.key); },
       memberMeta: function (m) {
         var parts = [];
-        if (m.minutes) parts.push(num(m.minutes) + ' ' + (this.labels.min || 'min'));
-        if (m.quantity) parts.push(num(m.quantity) + (m.unit ? ' ' + m.unit : ''));
-        return parts.join(' · ');
+        if (m.done_quantity !== null && m.done_quantity !== undefined) parts.push(num(m.done_quantity));
+        if (m.quantity) parts.push('/ ' + num(m.quantity) + (m.unit ? ' ' + m.unit : ''));
+        else if (m.minutes) parts.push(num(m.minutes) + ' ' + (this.labels.min || 'min'));
+        return parts.join(' ');
+      },
+      memberIcon: function (m) {
+        if (m.done) return 'bi-check-lg';
+        return (m.status === 'partial' || m.status === 'in_progress') ? 'bi-dash-lg' : 'bi-circle';
       },
       segClass: function (m) {
         if (m.done) return 'is-done';
@@ -285,20 +295,26 @@
           '<i class="bi bi-chevron-down pl-today-bundle-chev" aria-hidden="true"></i>' +
         '</summary>' +
         '<div class="pl-today-bundle-body">' +
+          '<div v-if="sessionMinutes || sessionPages || sessionNote" class="pl-today-bundle-session">' +
+            '<span v-if="sessionMinutes"><i class="bi bi-clock" aria-hidden="true"></i>{{ num(sessionMinutes) }} {{ labels.min }}</span>' +
+            '<span v-if="sessionPages"><i class="bi bi-journal-text" aria-hidden="true"></i>{{ num(sessionPages) }} {{ labels.pages || \'pages\' }}</span>' +
+            '<p v-if="sessionNote">{{ sessionNote }}</p>' +
+          '</div>' +
           '<ul v-if="members.length" class="pl-today-member-list">' +
             '<li v-for="m in members" :key="m.task_id">' +
-              '<button type="button" class="pl-today-member" :class="{ \'is-done\': m.done }"' +
-              ' data-plt-action="bundle-member" :data-plt-url="m.update_url || null"' +
-              ' :data-plt-status="m.done ? \'pending\' : \'done\'" :disabled="!m.update_url"' +
+              '<button type="button" class="pl-today-member" :class="{ \'is-done\': m.done, \'is-readonly\': closed }"' +
+              ' :data-plt-action="closed ? null : \'bundle-member\'" :data-plt-url="closed ? null : (m.update_url || null)"' +
+              ' :data-plt-status="m.done ? \'pending\' : \'done\'" :disabled="closed || !m.update_url"' +
               ' :title="m.done ? labels.not_done : labels.done">' +
-                '<span class="pl-today-member-tick" aria-hidden="true"><i class="bi" :class="m.done ? \'bi-check-lg\' : \'bi-circle\'"></i></span>' +
+                '<span class="pl-today-member-tick" aria-hidden="true"><i class="bi" :class="memberIcon(m)"></i></span>' +
                 '<span class="pl-today-member-title">{{ m.title }}</span>' +
-                '<span v-if="m.minutes || m.quantity" class="pl-today-member-val" dir="ltr">{{ memberMeta(m) }}</span>' +
+                '<span v-if="m.minutes || m.quantity || m.done_quantity" class="pl-today-member-val" dir="ltr">{{ memberMeta(m) }}</span>' +
               '</button>' +
             '</li>' +
           '</ul>' +
-          '<div v-if="hasFinish || hasMembers" class="pl-today-bundle-foot">' +
-            '<button v-if="hasFinish" type="button" class="pl-today-bundle-btn is-primary" :data-plt-form-toggle="formId(\'bundle\')"><i class="bi bi-flag" aria-hidden="true"></i>{{ labels.record_result }}</button>' +
+          '<div v-if="row.payload.plan_item_id || hasMembers" class="pl-today-bundle-foot">' +
+            '<button v-if="row.payload.plan_item_id" type="button" class="pl-today-bundle-btn is-primary" :data-bundle-finish="row.payload.plan_item_id">' +
+              '<i class="bi" :class="closed ? \'bi-pencil\' : \'bi-flag\'" aria-hidden="true"></i>{{ closed ? labels.details : labels.record_result }}</button>' +
             '<button v-if="hasMembers" type="button" class="pl-today-bundle-btn" :data-plt-form-toggle="formId(\'box\')"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.edit_box }}</button>' +
           '</div>' +
         '</div>' +

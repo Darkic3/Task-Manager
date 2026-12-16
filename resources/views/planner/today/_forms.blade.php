@@ -82,34 +82,6 @@
         </form>
     </div>
 @endif
-@if($itemId && in_array('bundle_finish', $actions, true) && !empty($meta['members']))
-    <div class="pl-today-form" id="{{ $formId('bundle') }}" hidden>
-        <form data-plt-form data-plt-form-kind="bundle" data-plt-method="POST" action="{{ route('plans.bundles.finish', $itemId) }}">
-            <div class="pl-today-bundle-members">
-                @foreach($meta['members'] as $member)
-                    <div class="pl-today-bundle-member" data-member-row data-task="{{ $member['task_id'] }}">
-                        <span>{{ $member['title'] }}</span>
-                        <select data-member-state aria-label="{{ $member['title'] }}">
-                            @foreach(['done' => __('Did all of it'), 'partial' => __('Did part of it'), 'skipped' => __('Skip')] as $value => $label)
-                                <option value="{{ $value }}" @if(($member['status'] ?? '') === $value) selected @endif>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endforeach
-            </div>
-            <div class="pl-today-form-grid">
-                <label>{{ __('Duration (minutes)') }}<input type="number" name="duration_minutes" min="1" max="1440" inputmode="numeric"></label>
-                <label>{{ __('Total pages read') }}<input type="number" name="total_pages" min="0" step="0.5" inputmode="decimal"></label>
-                <label class="pl-today-form-wide">{{ __('Note (optional)') }}<textarea name="note" rows="2" maxlength="2000" placeholder="{{ __('Headings or a short note about this session') }}"></textarea></label>
-            </div>
-            <p class="pl-today-form-hint">{{ __('Time and pages build the speed average of this project.') }}</p>
-            <div class="pl-today-form-foot">
-                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
-                <button type="submit">{{ __('Record result') }}</button>
-            </div>
-        </form>
-    </div>
-@endif
 @if($itemId && in_array('bundle_members', $actions, true) && !empty($meta['members']))
     <div class="pl-today-form" id="{{ $formId('box') }}" hidden>
         <form data-plt-form data-plt-form-kind="box" data-plt-method="POST"

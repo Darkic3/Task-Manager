@@ -83,6 +83,40 @@ class TodayVueContractTest extends TestCase
         $this->assertStringContainsString('data-plt-form', $bundle['html']['forms']);
     }
 
+    public function test_bundle_row_carries_the_recorded_session_and_modal_hook(): void
+    {
+        $user = User::factory()->create();
+        [, $item] = $this->boxWithParent($user);
+
+        \App\Models\TimeEntry::create([
+            'user_id' => $user->id, 'plan_item_id' => $item->id,
+            'started_at' => now()->subMinutes(40), 'ended_at' => now(),
+            'duration_seconds' => 2400, 'status' => 'stopped',
+            'is_study' => true, 'pages_read' => 13, 'activity_type' => 'reading',
+        ]);
+        \App\Models\DayLog::create([
+            'user_id' => $user->id, 'date' => $this->day(), 'kind' => 'activity',
+            'title' => 'Session', 'note' => 'recorded note', 'duration_seconds' => 2400,
+            'amount' => 13, 'amount_unit' => 'page', 'plan_item_id' => $item->id,
+            'logged_at' => '11:54',
+        ]);
+        $item->update(['session_closed_at' => now(), 'execution_status' => 'completed']);
+
+        $json = $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => $this->day()]))
+            ->assertOk()->json();
+        $bundle = collect($json['zones'])->flatMap(fn ($zone) => $zone['rows'])
+            ->merge($json['unzoned'])->merge($json['routines'])
+            ->first(fn ($row) => $row['kind'] === 'bundle');
+
+        $this->assertNotNull($bundle['meta']['session']['closed_at']);
+        $this->assertSame(40, (int) $bundle['meta']['session']['actual_minutes']);
+        $this->assertEquals(13.0, (float) $bundle['meta']['session']['pages']);
+        $this->assertSame('recorded note', $bundle['meta']['session']['note']);
+        $this->assertStringContainsString('data-bundle-finish="'.$item->id.'"', (string) $json['html']);
+        $this->assertStringContainsString('pl-today-bundle-session', (string) $json['html']);
+    }
+
     public function test_fragment_render_html_keeps_the_legacy_shape(): void
     {
         $user = User::factory()->create();

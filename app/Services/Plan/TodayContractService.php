@@ -78,6 +78,7 @@ class TodayContractService
                 'free' => __('Free'),
                 'log' => __('Log'),
                 'min' => __('min'),
+                'pages' => __('pages'),
                 'nothing_planned' => __('Nothing planned yet.'),
                 'add' => __('Add'),
                 'add_aria' => '+ '.__('Add'),

@@ -306,12 +306,36 @@ class DayTimelineService
                     'unit' => $m->quantity_unit,
                     'minutes' => $m->planned_minutes !== null ? (int) $m->planned_minutes : null,
                     'status' => $m->status ?? 'pending',
+                    'done_quantity' => $m->done_quantity !== null ? (float) $m->done_quantity : null,
                 ];
                 if ($m->task?->project?->name) {
                     $projNames[$m->task->project->name] = true;
                 }
             }
             $topProject = count($projNames) === 1 ? array_key_first($projNames) : null;
+        }
+
+        /* Recorded session of a bundle: what the person actually logged, so
+           the card and the finish modal can show it instead of empty inputs. */
+        $bundleSession = null;
+        if ($isBundle) {
+            $lastLog = $logs->filter(fn ($l) => trim((string) $l->note) !== '')
+                ->sortByDesc(fn ($l) => (string) ($l->updated_at ?? ''))->first();
+            $lastEntry = $entries->sortByDesc(fn ($e) => (string) ($e->started_at ?? ''))->first();
+            /* A finished bundle writes both a time entry and a day log for the
+               same minutes. Prefer the entry so the session is not doubled. */
+            $sessionMinutes = $actualSeconds > 0 ? (int) floor($actualSeconds / 60) : (int) floor($logSeconds / 60);
+            $bundleSession = [
+                'closed_at' => $item->session_closed_at ? Carbon::parse($item->session_closed_at)->toIso8601String() : null,
+                'execution_status' => $item->execution_status,
+                'actual_minutes' => $sessionMinutes,
+                'pages' => $pages > 0 ? round($pages, 1) : ($quantity > 0 ? round($quantity, 1) : 0),
+                'quantity' => $quantity > 0 ? round($quantity, 2) : null,
+                'unit' => $unit,
+                'note' => $lastLog?->note,
+                'activity_type' => $lastEntry?->activity_type,
+                'logged_at' => $lastLog?->logged_at,
+            ];
         }
 
         return [
@@ -329,6 +353,7 @@ class DayTimelineService
             'members' => $members,
             'members_done' => $membersDone,
             'members_total' => count($members),
+            'session' => $bundleSession,
             'has_unrecorded' => $isBundle && $item->session_closed_at === null && $entries->where('status', TimeEntry::STATUS_STOPPED)->isNotEmpty(),
             'start' => $start,
             'end' => $end,

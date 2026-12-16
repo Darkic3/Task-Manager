@@ -147,8 +147,31 @@ class PlanBundleController extends Controller
         abort_if($item->user_id !== Auth::id(), 403);
         abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
         $item->load(['members.task:id,title,project_id', 'members.task.project:id,name']);
-        $seconds = (int) \App\Models\TimeEntry::where('user_id', Auth::id())
-            ->where('plan_item_id', $item->id)->where('status', \App\Models\TimeEntry::STATUS_STOPPED)->sum('duration_seconds');
+        $entries = \App\Models\TimeEntry::where('user_id', Auth::id())
+            ->where('plan_item_id', $item->id)->get();
+        $logs = \App\Models\DayLog::where('user_id', Auth::id())
+            ->where('plan_item_id', $item->id)->get();
+        $seconds = (int) $entries->where('status', \App\Models\TimeEntry::STATUS_STOPPED)->sum('duration_seconds');
+        $pages = (float) $entries->sum('pages_read');
+        if ($pages <= 0) {
+            $pages = (float) $logs->where('amount_unit', 'page')->sum('amount');
+        }
+        $noteLog = $logs->filter(fn ($l) => trim((string) $l->note) !== '')
+            ->sortByDesc(fn ($l) => (string) ($l->updated_at ?? ''))->first();
+        $lastEntry = $entries->sortByDesc(fn ($e) => (string) ($e->started_at ?? ''))->first();
+        $logMinutes = (int) round(((int) $logs->sum('duration_seconds')) / 60);
+        $session = [
+            'closed_at' => $item->session_closed_at
+                ? \Illuminate\Support\Carbon::parse($item->session_closed_at)->toIso8601String()
+                : null,
+            'execution_status' => $item->execution_status,
+            'duration_minutes' => $seconds > 0 ? (int) round($seconds / 60) : $logMinutes,
+            'pages' => $pages > 0 ? round($pages, 1) : null,
+            'note' => $noteLog?->note,
+            'activity_type' => $lastEntry?->activity_type,
+            'time_entry_id' => $lastEntry?->id,
+            'day_log_id' => $noteLog?->id,
+        ];
 
         return response()->json(['ok' => true,
             'item' => ['id' => $item->id, 'title' => $item->title, 'session_closed_at' => $item->session_closed_at],
@@ -162,6 +185,7 @@ class PlanBundleController extends Controller
                 'status' => $m->status,
                 'done_quantity' => $m->done_quantity !== null ? (float) $m->done_quantity : null,
             ])->values(),
+            'session' => $session,
             'stopped_seconds' => $seconds,
         ]);
     }
