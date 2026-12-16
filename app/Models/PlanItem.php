@@ -263,14 +263,19 @@ class PlanItem extends Model
     }
 
     /**
-     * Needs-attention query: pending items whose planned date is in the past.
-     * Pending items are never auto-moved, so they stay retrievable here
-     * indefinitely until the user decides (carry / backlog / cancel).
+     * Needs-attention query: pending items whose planned date is in the past
+     * and that still need a decision. Finished work never belongs here: an
+     * item is resolved when its execution is completed or its task is done.
      */
     public function scopeUnresolved($query)
     {
         return $query->where('plan_items.decision_status', self::DECISION_PENDING)
-            ->whereDate('plan_items.date', '<', today()->toDateString());
+            ->whereDate('plan_items.date', '<', today()->toDateString())
+            ->where(function ($q) {
+                $q->whereNull('plan_items.execution_status')
+                    ->orWhere('plan_items.execution_status', '!=', self::EXEC_COMPLETED);
+            })
+            ->whereDoesntHave('task', fn ($task) => $task->where('status', 'completed'));
     }
 
     /**

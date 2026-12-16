@@ -74,6 +74,40 @@ class TodayReviewTest extends TestCase
         $this->assertGreaterThanOrEqual(2, substr_count($html, 'data-review-row'));
     }
 
+    public function test_completed_past_items_never_reach_the_review_queue(): void
+    {
+        $user = $this->user();
+        $yesterday = today()->subDay()->toDateString();
+        $this->planItem($user, ['title' => 'Already done item', 'date' => $yesterday, 'execution_status' => PlanItem::EXEC_COMPLETED]);
+        $doneTask = Task::factory()->create([
+            'user_id' => $user->id, 'title' => 'Finished task', 'status' => 'completed', 'due_date' => $yesterday, 'project_id' => null,
+        ]);
+        $this->planItem($user, ['title' => 'Linked done item', 'date' => $yesterday, 'task_id' => $doneTask->id]);
+        $this->planItem($user, ['title' => 'Still partial', 'date' => $yesterday, 'execution_status' => PlanItem::EXEC_PARTIAL]);
+        $this->planItem($user, ['title' => 'Done today item', 'date' => today()->toDateString(), 'execution_status' => PlanItem::EXEC_COMPLETED]);
+        Task::factory()->create([
+            'user_id' => $user->id, 'title' => 'Open task', 'status' => 'to_do', 'due_date' => $yesterday, 'project_id' => null,
+        ]);
+
+        $html = (string) $this->actingAs($user)
+            ->getJson(route('planner.today.review', ['date' => today()->toDateString()]))
+            ->assertOk()->json('html');
+
+        $this->assertStringNotContainsString('Already done item', $html);
+        $this->assertStringNotContainsString('Linked done item', $html);
+        $this->assertStringNotContainsString('Finished task', $html);
+        $this->assertStringNotContainsString('Done today item', $html);
+        $this->assertStringContainsString('Still partial', $html);
+        $this->assertStringContainsString('Open task', $html);
+
+        $queue = $this->actingAs($user)
+            ->getJson(route('planner.today.fragment', ['date' => today()->toDateString()]))
+            ->assertOk()->json('decision_queue');
+        $this->assertSame(1, (int) $queue['unresolved_items']);
+        $this->assertSame(1, (int) $queue['overdue_tasks']);
+        $this->assertSame(2, (int) $queue['total']);
+    }
+
     public function test_task_reschedule_is_applied_and_idempotent(): void
     {
         $user = $this->user();

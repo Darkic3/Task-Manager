@@ -162,6 +162,11 @@ class PlanDayViewService
         $unfinished = PlanItem::forUser($user->id)
             ->whereDate('date', $dateKey)
             ->where('decision_status', PlanItem::DECISION_PENDING)
+            ->where(function ($q) {
+                $q->whereNull('execution_status')
+                    ->orWhere('execution_status', '!=', PlanItem::EXEC_COMPLETED);
+            })
+            ->whereDoesntHave('task', fn ($task) => $task->where('status', 'completed'))
             ->with(['task:id,title', 'workoutDay:id,title'])
             ->orderBy('sort_order')->orderBy('id')
             ->get();
