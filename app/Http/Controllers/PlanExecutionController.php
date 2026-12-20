@@ -61,21 +61,7 @@ class PlanExecutionController extends Controller
 
             if (! empty($data['actual_minutes'])) {
                 $seconds = (int) $data['actual_minutes'] * 60;
-                $end = now();
-                $entry = $item->timeEntries()->create([
-                    'user_id' => $item->user_id,
-                    'project_id' => $item->task?->project_id,
-                    'task_id' => $item->task_id,
-                    'started_at' => $end->copy()->subSeconds($seconds),
-                    'ended_at' => $end,
-                    'duration_seconds' => $seconds,
-                    'status' => TimeEntry::STATUS_STOPPED,
-                    'description' => $item->task ? null : $item->title,
-                    'source' => TimeEntry::SOURCE_MANUAL,
-                    // B7.9: work on a task inside an active goal's study
-                    // project counts as a flagged study session.
-                    'is_study' => $this->isStudyProjectTask($item->task),
-                ]);
+                $entry = $this->recordActualMinutes($item, $seconds);
             }
 
             if (! empty($data['actual_quantity'])) {
@@ -240,6 +226,77 @@ class PlanExecutionController extends Controller
         ]);
 
         return response()->json(['ok' => true, 'entry_id' => $log->id], 201);
+    }
+
+    /**
+     * Record or edit the actual minutes of an item. When a stopped record
+     * already exists (timer, assumed completion or a previous edit) the
+     * minutes are changed on that record instead of adding a second one,
+     * so editing the time never makes the total grow.
+     */
+    private function recordActualMinutes(PlanItem $item, int $seconds): TimeEntry
+    {
+        $entries = $item->timeEntries()
+            ->where('status', TimeEntry::STATUS_STOPPED)
+            ->orderBy('started_at')->orderBy('id')->get()->values();
+
+        if ($entries->isEmpty()) {
+            $end = now();
+
+            return $item->timeEntries()->create([
+                'user_id' => $item->user_id,
+                'project_id' => $item->task?->project_id,
+                'task_id' => $item->task_id,
+                'started_at' => $end->copy()->subSeconds($seconds),
+                'ended_at' => $end,
+                'duration_seconds' => $seconds,
+                'status' => TimeEntry::STATUS_STOPPED,
+                'description' => $item->task ? null : $item->title,
+                'source' => TimeEntry::SOURCE_MANUAL,
+                // B7.9: work on a task inside an active goal's study
+                // project counts as a flagged study session.
+                'is_study' => $this->isStudyProjectTask($item->task),
+            ]);
+        }
+
+        $current = (int) $entries->sum('duration_seconds');
+        $sum = max(1, $current);
+        $acc = 0;
+        $lastIndex = $entries->count() - 1;
+        $updated = null;
+        foreach ($entries as $i => $row) {
+            $sec = $i === $lastIndex
+                ? $seconds - $acc
+                : (int) round($seconds * ((int) $row->duration_seconds) / $sum);
+            $sec = max(0, $sec);
+            $acc += $sec;
+            $end = $row->ended_at ?: now();
+            $row->forceFill([
+                'started_at' => $end->copy()->subSeconds($sec),
+                'ended_at' => $end,
+                'duration_seconds' => $sec,
+                'source' => TimeEntry::SOURCE_MANUAL,
+            ])->save();
+
+            // Keep bundle shares conserving the entry duration.
+            $shares = $row->taskShares()->orderBy('id')->get()->values();
+            if ($shares->isNotEmpty()) {
+                $shareSum = max(1, (int) $shares->sum('seconds'));
+                $shareAcc = 0;
+                $lastShare = $shares->count() - 1;
+                foreach ($shares as $j => $share) {
+                    $ssec = $j === $lastShare
+                        ? $sec - $shareAcc
+                        : (int) round($sec * ((int) $share->seconds) / $shareSum);
+                    $ssec = max(0, $ssec);
+                    $shareAcc += $ssec;
+                    $share->update(['seconds' => $ssec]);
+                }
+            }
+            $updated = $row;
+        }
+
+        return $updated;
     }
 
     private function authorizeItem(PlanItem $item): void

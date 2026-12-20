@@ -92,8 +92,11 @@ final class BundleSessionService
             $sharedIds = TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $entries->pluck('id'))->pluck('time_entry_id')->unique()->flip();
             $fresh = $entries->reject(fn ($e) => isset($sharedIds[$e->id]))->values();
             $entrySource = null;
-            if ($fresh->isEmpty() && isset($payload['duration_minutes']) && $payload['duration_minutes'] !== null) {
-                $mins = (int) $payload['duration_minutes'];
+            $requestedMinutes = array_key_exists('duration_minutes', $payload) && $payload['duration_minutes'] !== null
+                ? (int) $payload['duration_minutes']
+                : null;
+            if ($fresh->isEmpty() && $requestedMinutes !== null) {
+                $mins = $requestedMinutes;
                 abort_if($mins <= 0, 422, __('Enter a valid duration.'));
                 $end = now();
                 $fresh = collect([TimeEntry::create([
@@ -137,6 +140,37 @@ final class BundleSessionService
                     ])]);
                     $entries = $entries->concat($fresh)->values();
                     $entrySource = TimeEntry::SOURCE_ASSUMED;
+                }
+            } elseif ($requestedMinutes !== null) {
+                // Refinish/edit: apply the edited duration instead of keeping the
+                // old (possibly assumed) total, so the displayed time matches.
+                $desired = max(0, $requestedMinutes) * 60;
+                abort_if($desired <= 0, 422, __('Enter a valid duration.'));
+                $current = (int) $fresh->sum('duration_seconds');
+                if ($current !== $desired) {
+                    $sum = max(1, $current);
+                    $acc = 0;
+                    $values = $fresh->values();
+                    foreach ($values as $i => $e) {
+                        $sec = ($i === $values->count() - 1)
+                            ? ($desired - $acc)
+                            : (int) round($desired * ((int) $e->duration_seconds) / $sum);
+                        $sec = max(0, $sec);
+                        $acc += $sec;
+                        $endAt = $e->ended_at ? Carbon::parse($e->ended_at) : now();
+                        $e->forceFill([
+                            'started_at' => (clone $endAt)->subSeconds($sec),
+                            'ended_at' => $endAt,
+                            'duration_seconds' => $sec,
+                            'source' => $e->source === TimeEntry::SOURCE_ASSUMED ? TimeEntry::SOURCE_MANUAL : ($e->source ?: TimeEntry::SOURCE_MANUAL),
+                        ])->save();
+                    }
+                    $fresh = TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)
+                        ->where('status', TimeEntry::STATUS_STOPPED)->orderBy('started_at')->orderBy('id')->get();
+                    $sharedIds = TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $fresh->pluck('id'))->pluck('time_entry_id')->unique()->flip();
+                    $fresh = $fresh->reject(fn ($e) => isset($sharedIds[$e->id]))->values();
+                    $entries = TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)
+                        ->where('status', TimeEntry::STATUS_STOPPED)->orderBy('started_at')->orderBy('id')->get();
                 }
             }
             abort_if($fresh->isEmpty(), 422, __('No recorded time for this session.'));
