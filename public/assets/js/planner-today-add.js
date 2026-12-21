@@ -159,6 +159,59 @@
     });
   }
 
+  /* ── Subtasks: tick a parent → offer to tick its subtasks too ─ */
+  function descendantsOf(parentId) {
+    var byParent = {};
+    shown.forEach(function (t) {
+      var pid = t.parent_id != null && t.parent_id !== '' ? Number(t.parent_id) : null;
+      if (pid !== null) (byParent[pid] = byParent[pid] || []).push(Number(t.id));
+    });
+    var out = [];
+    (function walk(pid) {
+      (byParent[pid] || []).forEach(function (cid) {
+        out.push(cid);
+        walk(cid);
+      });
+    })(parentId);
+    return out;
+  }
+  function taskById(id) {
+    for (var i = 0; i < shown.length; i++) {
+      if (Number(shown[i].id) === id) return shown[i];
+    }
+    return null;
+  }
+  function askSubtasks() {
+    var msg = L('subtasks-confirm', 'Select all subtasks of this task too?');
+    if (typeof window.confirmSwal === 'function') {
+      return window.confirmSwal(msg, {});
+    }
+    if (window.Swal && typeof window.Swal.fire === 'function') {
+      return window.Swal.fire({
+        text: msg,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: L('yes', 'Yes'),
+        cancelButtonText: L('cancel', 'Cancel'),
+        reverseButtons: true,
+      }).then(function (r) { return !!(r && r.isConfirmed); });
+    }
+    return Promise.resolve(window.confirm(msg));
+  }
+  function selectSubtasks(parentId) {
+    var ids = descendantsOf(parentId);
+    if (!ids.length) return;
+    askSubtasks().then(function (ok) {
+      if (!ok) return;
+      ids.forEach(function (cid) {
+        var t = taskById(cid);
+        if (t) picked.set(cid, { title: t.title || '', minutes: minutesOf(t) });
+      });
+      refreshChecked();
+      syncPicked();
+    });
+  }
+
   /* ── Rendering ─────────────────────────────────────────────── */
   function folderRow(project) {
     var b = document.createElement('button');
@@ -205,10 +258,20 @@
     cb.checked = picked.has(id);
     cb.setAttribute('aria-label', t.title || '');
     cb.addEventListener('change', function () {
-      if (cb.checked) picked.set(id, { title: t.title || '', minutes: minutesOf(t) });
-      else picked.delete(id);
-      row.classList.toggle('is-checked', cb.checked);
-      syncPicked();
+      if (cb.checked) {
+        picked.set(id, { title: t.title || '', minutes: minutesOf(t) });
+        row.classList.toggle('is-checked', true);
+        syncPicked();
+        if (t.has_children) selectSubtasks(id);
+      } else {
+        picked.delete(id);
+        if (t.has_children) {
+          descendantsOf(id).forEach(function (cid) { picked.delete(cid); });
+        }
+        row.classList.toggle('is-checked', false);
+        refreshChecked();
+        syncPicked();
+      }
     });
     row.appendChild(cb);
 

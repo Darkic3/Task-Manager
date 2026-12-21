@@ -1,7 +1,8 @@
 {{-- Today-only combined add box. It merges the old «+» sheet, the quick-add task
      box and the existing-task picker into one place: browse projects → chapters
-     → sections, tick the tasks (or a whole parent), then give the whole
-     selection ONE time box on today's timeline.
+     → sections, tick the tasks (or a whole parent — then confirm to tick
+     all of its subtasks too), then give the whole selection ONE time box
+     on today's timeline.
      The time box is flexible: a day zone, exact hours, or no time at all.
      Used only inside #plTodayHost (today_view=today). Other views keep their boxes. --}}
 @php
@@ -36,7 +37,10 @@
      data-i-deselectall="{{ __('Deselect all') }}"
      data-i-add="{{ __('Add to today') }}"
      data-i-added="{{ __('Added to today.') }}"
-     data-i-tasks="{{ __('tasks') }}">
+     data-i-tasks="{{ __('tasks') }}"
+     data-i-subtasks-confirm="{{ __('Select all subtasks of this task too?') }}"
+     data-i-yes="{{ __('Yes') }}"
+     data-i-cancel="{{ __('Cancel') }}">
     <div class="pl-qa-backdrop" data-pta-close></div>
     <div class="pl-qa-dialog pl-qa-dialog-pro" role="dialog" aria-modal="true" aria-labelledby="plTodayAddTitle">
         <div class="pl-qa-pro-head">
@@ -211,6 +215,8 @@
 </div>
 
 <style>
+/* SweetAlert sits below .pl-qa (z-index 1095); keep the confirm on top. */
+body.pl-modal-open .swal2-container{z-index:2000!important;}
 #plTodayAdd .pl-qa-dialog{max-height:calc(100vh - 90px);overflow:auto;}
 #plTodayAdd .pta-nav{display:flex;align-items:center;gap:8px;padding:8px 16px 2px;min-height:36px;}
 #plTodayAdd .pta-crumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0;}
