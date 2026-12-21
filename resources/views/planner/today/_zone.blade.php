@@ -23,6 +23,10 @@
     /* Untimed routines in this zone: always visible, in a calm routine strip. */
     $untimedRoutines = collect($rows)->filter(fn ($row) => ($row['kind'] ?? '') === 'routine' && empty($row['start']))->values();
     $otherRows = collect($rows)->reject(fn ($row) => ($row['kind'] ?? '') === 'routine' && empty($row['start']))->values();
+    $zonePct = null;
+    if ($hasClock && (int) ($zone['capacity_minutes'] ?? 0) > 0) {
+        $zonePct = min(100, (int) round(((int) ($zone['planned_minutes'] ?? 0)) / max(1, (int) $zone['capacity_minutes']) * 100));
+    }
     $freeLabel = '';
     if ($isEmpty && $hasClock) {
         [$sh, $sm] = array_map('intval', array_pad(explode(':', (string) $zone['start_time']), 2, 0));
@@ -33,7 +37,7 @@
         }
     }
 @endphp
-<section class="pl-today-group is-{{ $variant }} {{ $isEmpty ? 'is-empty' : '' }}"
+<section class="pl-today-group is-{{ $variant }} {{ $isEmpty ? 'is-empty' : '' }} {{ ($isZone && ! $isEmpty && $zonePct !== null && $zonePct >= 100) ? 'is-full' : '' }}"
          data-group-key="{{ $groupKey }}"
          data-zone-id="{{ $zoneId ?? '' }}"
          @if($isZone) data-start="{{ $zone['start_time'] ?? '' }}" data-end="{{ $zone['end_time'] ?? '' }}" @endif>
@@ -55,12 +59,14 @@
                 @endif
             </span>
         </button>
+        @if($isZone && ! $isEmpty && $zonePct !== null)
+            <span class="pl-today-group-meter" aria-hidden="true">
+                <span class="pl-today-group-bar"><i style="width:{{ max(3, (int) $zonePct) }}%"></i></span>
+            </span>
+        @endif
     </header>
     <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty) hidden @endif
          @if($hasClock) data-start="{{ $zone['start_time'] }}" data-end="{{ $zone['end_time'] }}" @endif>
-        @if($overlap)
-            <div class="pl-today-overlap" role="note">⚠ {{ __('Two timed activities overlap — consider moving one.') }}</div>
-        @endif
         @foreach($otherRows as $row)
             @include('planner.today._row', ['row' => $row])
         @endforeach
@@ -73,15 +79,19 @@
         @endif
         @if($isZone)
             @foreach(($zone['gaps'] ?? []) as $gap)
-                <button type="button" class="pl-today-gap"
-                        data-plt-gap-log data-start="{{ $gap['start'] }}" data-end="{{ $gap['end'] }}"
-                        data-plt-gap-start="{{ $gap['start'] }}" data-plt-gap-minutes="{{ (int) ($gap['minutes'] ?? 0) }}"
-                        aria-label="{{ __('Log work') }} {{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}">
-                    <span class="pl-today-gap-time" dir="ltr">{{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}</span>
-                    <span class="pl-today-gap-free">{{ __('Free') }}</span>
-                    <span class="pl-today-gap-min">{{ app_num($gap['minutes']) }} {{ __('min') }}</span>
-                    <span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Log work') }}</span>
-                </button>
+                @if((int) ($gap['minutes'] ?? 0) < 30)
+                    <span class="pl-today-gap-notch" aria-hidden="true"></span>
+                @else
+                    <button type="button" class="pl-today-gap"
+                            data-plt-gap-log data-start="{{ $gap['start'] }}" data-end="{{ $gap['end'] }}"
+                            data-plt-gap-start="{{ $gap['start'] }}" data-plt-gap-minutes="{{ (int) ($gap['minutes'] ?? 0) }}"
+                            aria-label="{{ __('Log work') }} {{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}">
+                        <span class="pl-today-gap-time" dir="ltr">{{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}</span>
+                        <span class="pl-today-gap-free">{{ __('Free') }}</span>
+                        <span class="pl-today-gap-min">{{ app_num($gap['minutes']) }} {{ __('min') }}</span>
+                        <span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Log work') }}</span>
+                    </button>
+                @endif
             @endforeach
         @endif
     </div>

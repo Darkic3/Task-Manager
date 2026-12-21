@@ -37,6 +37,7 @@
   var zoneId = '';          // '' = no zone
   var browsing = false;
   var busy = false;
+  var openerEl = null;
 
   function L(key, fallback) {
     return root.getAttribute('data-i-' + key) || fallback || '';
@@ -415,6 +416,10 @@
 
   function open(tab, opts) {
     opts = opts || {};
+    var active = document.activeElement;
+    if (active && active !== document.body && !root.contains(active) && typeof active.focus === 'function') {
+      openerEl = active;
+    }
     root.hidden = false;
     document.body.classList.add('pl-modal-open');
     switchTab(tab || 'existing');
@@ -447,6 +452,11 @@
     root.hidden = true;
     hiddenZoneReset();
     document.body.classList.remove('pl-modal-open');
+    var back = openerEl;
+    openerEl = null;
+    if (back && document.contains(back)) {
+      try { back.focus({ preventScroll: true }); } catch (_) { try { back.focus(); } catch (__) {} }
+    }
   }
 
   /* Day zone chips of the «New task» tab. */

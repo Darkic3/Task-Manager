@@ -340,28 +340,73 @@
       var chev = head.querySelector('.pl-today-group-chev');
       head.insertBefore(badge, chev || null);
     });
-    paintNowLine(nowZone);
+    paintNowLine(nowZone, mins);
     paintGaps(mins);
   }
 
-  function paintNowLine(nowZone) {
+  /* One live marker on the rail: the real clock, placed inside the now zone. */
+  function paintNowLine(nowZone, mins) {
     var col = body.querySelector('.pl-today-railcol');
     if (!col) return;
-    if (!nowZone) { col.style.removeProperty('--plt-now-line'); return; }
+    var today = new Date();
+    var todayKey = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+    var mark = col.querySelector('.pl-today-nowmark');
+    if (!nowZone || date !== todayKey) {
+      col.style.removeProperty('--plt-now-line');
+      if (mark) mark.remove();
+      return;
+    }
     var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
-    col.style.setProperty('--plt-now-line', top + 'px');
+    var y = top;
+    var start = toMinutes(nowZone.getAttribute('data-start'));
+    var end = toMinutes(nowZone.getAttribute('data-end'));
+    if (start !== null && end !== null && end > start) {
+      var ratio = Math.max(0, Math.min(1, ((mins || 0) - start) / (end - start)));
+      y = top + ratio * nowZone.offsetHeight;
+    }
+    col.style.setProperty('--plt-now-line', y.toFixed(1) + 'px');
+    if (!mark) {
+      mark = document.createElement('span');
+      mark.className = 'pl-today-nowmark';
+      col.appendChild(mark);
+    }
+    mark.style.top = y.toFixed(1) + 'px';
+    mark.dir = 'ltr';
+    mark.title = i18n.now;
+    mark.textContent = pad2(Math.floor((mins || 0) / 60)) + ':' + pad2((mins || 0) % 60);
   }
 
-  /* Free gaps stay visible only for today/past and only from 30 minutes up. */
+  /* Only future gaps of today stay hidden; short gaps show as a quiet notch. */
   function paintGaps(mins) {
     var today = new Date();
     var todayStr = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
     var isToday = date === todayStr;
     body.querySelectorAll('.pl-today-gap').forEach(function (gapEl) {
       var start = toMinutes(gapEl.getAttribute('data-plt-gap-start'));
-      var length = parseInt(gapEl.getAttribute('data-plt-gap-minutes'), 10) || 0;
-      var hide = length < 30 || (isToday && start !== null && start > mins);
-      gapEl.hidden = hide;
+      gapEl.hidden = !!(isToday && start !== null && start > mins);
+    });
+  }
+
+  /* Rows that share time with another clocked row get a quiet marker. */
+  function markOverlaps() {
+    if (!body) return;
+    body.querySelectorAll('.pl-today-group.is-zone').forEach(function (zone) {
+      var rows = Array.prototype.slice.call(zone.querySelectorAll('.pl-today-row'));
+      rows.forEach(function (r) { r.classList.remove('is-overlap'); });
+      var items = [];
+      rows.forEach(function (r) {
+        var s = toMinutes(r.getAttribute('data-time'));
+        var e = toMinutes(r.getAttribute('data-end'));
+        if (s !== null && e !== null && e > s) items.push({ el: r, s: s, e: e });
+      });
+      for (var i = 0; i < items.length; i++) {
+        for (var j = i + 1; j < items.length; j++) {
+          if (items[i].s < items[j].e && items[j].s < items[i].e) {
+            items[i].el.classList.add('is-overlap');
+            items[j].el.classList.add('is-overlap');
+          }
+        }
+      }
     });
   }
 
@@ -468,6 +513,7 @@
         if (countEl) countEl.textContent = json.counts ? String(json.counts.items || '') : '';
         applyZoneStates(body);
         paintNow();
+        markOverlaps();
         paintDayPath();
         focusNowZone();
         paintCloseBar();
@@ -714,8 +760,21 @@
       var formBox = formId ? document.getElementById(formId) : null;
       if (formBox) {
         var willOpen = formBox.hidden;
-        host.querySelectorAll('.pl-today-form').forEach(function (box) { if (box !== formBox) box.hidden = true; });
+        host.querySelectorAll('.pl-today-form').forEach(function (box) {
+          if (box === formBox) return;
+          box.hidden = true;
+          if (box.id) {
+            host.querySelectorAll('[data-plt-form-toggle="' + box.id + '"]').forEach(function (b) {
+              b.setAttribute('aria-expanded', 'false');
+            });
+          }
+        });
         formBox.hidden = !willOpen;
+        if (formId) {
+          host.querySelectorAll('[data-plt-form-toggle="' + formId + '"]').forEach(function (b) {
+            b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
+        }
         if (willOpen) {
           loadBoxCandidates(formBox);
           var first = formBox.querySelector('input,select,textarea');
@@ -730,7 +789,14 @@
     var formClose = e.target.closest('[data-plt-form-close]');
     if (formClose) {
       var boxToClose = formClose.closest('.pl-today-form');
-      if (boxToClose) boxToClose.hidden = true;
+      if (boxToClose) {
+        boxToClose.hidden = true;
+        if (boxToClose.id) {
+          host.querySelectorAll('[data-plt-form-toggle="' + boxToClose.id + '"]').forEach(function (b) {
+            b.setAttribute('aria-expanded', 'false');
+          });
+        }
+      }
       return;
     }
 
@@ -882,6 +948,9 @@
   function clearDropMarks() {
     if (!body) return;
     body.querySelectorAll('.pl-today-group.is-drop').forEach(function (el) { el.classList.remove('is-drop'); });
+    body.querySelectorAll('.pl-today-row.is-drop-before, .pl-today-row.is-drop-after').forEach(function (el) {
+      el.classList.remove('is-drop-before', 'is-drop-after');
+    });
   }
 
   if (body) {
@@ -913,6 +982,11 @@
       try { e.dataTransfer.dropEffect = 'move'; } catch (_) {}
       clearDropMarks();
       group.classList.add('is-drop');
+      var over = e.target.closest ? e.target.closest('.pl-today-row') : null;
+      if (over && over !== dragRow && group.contains(over) && over.getAttribute('draggable') === 'true') {
+        var rect = over.getBoundingClientRect();
+        over.classList.add(e.clientY < rect.top + rect.height / 2 ? 'is-drop-before' : 'is-drop-after');
+      }
     });
 
     body.addEventListener('dragleave', function (e) {

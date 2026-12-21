@@ -57,6 +57,7 @@
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
      data-time="{{ $row['start'] ?? '' }}"
+     data-end="{{ $row['end'] ?? '' }}"
      data-plt-task="{{ $taskId ?? '' }}"
      data-plt-item="{{ $itemId ?? '' }}"
      data-actions="{{ implode(',', $actions) }}"
@@ -89,7 +90,7 @@
             <summary class="pl-today-bundle-sum">
                 <span class="pl-today-kindmark" aria-hidden="true">📦</span>
                 <span class="pl-today-bundle-main">
-                    <span class="pl-today-bundle-title">{{ $row['title'] }}</span>
+                    <span class="pl-today-bundle-title" title="{{ $row['title'] }}">{{ $row['title'] }}</span>
                     <span class="pl-today-bundle-meta">
                         <b dir="ltr">{{ app_num($boxDone) }}/{{ app_num($boxTotal) }}</b>
                         <span aria-hidden="true">·</span>
@@ -183,7 +184,7 @@
     @else
         <div class="pl-today-main">
             <div class="pl-today-title-line">
-                <span class="pl-today-title">{{ $row['title'] }}</span>
+                <span class="pl-today-title" title="{{ $row['title'] }}">{{ $row['title'] }}</span>
             </div>
             @if(!empty($row['subtitle']) || $shownChips)
                 <div class="pl-today-subline">

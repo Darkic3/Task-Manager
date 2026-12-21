@@ -75,7 +75,7 @@
 @if($isRoutine && $routineId)
     @if(! empty($meta['has_details']))
         <button type="button" class="pl-today-act is-expand" data-plt-form-toggle="{{ $formId('routine-details') }}"
-                title="{{ __('Details') }}" aria-label="{{ __('Details') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                aria-expanded="false" title="{{ __('Details') }}" aria-label="{{ __('Details') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
     @endif
     @if(in_array('routine_postpone', $actions, true))
         <button type="button" class="pl-today-act is-routine-postpone" data-plt-action="routine-postpone"

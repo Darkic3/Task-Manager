@@ -198,7 +198,7 @@
      every data-* action attribute stays untouched. */
   function simpleRowTemplate(withRoutine) {
     return '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
-      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'"' +
+      ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'" :data-end="row.end || \'\'"' +
       ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
       '<span v-if="row.start" class="pl-today-clock" aria-hidden="true">{{ num(row.start) }}</span>' +
@@ -209,8 +209,8 @@
       '</span>' +
       '<div class="pl-today-main">' +
         '<div class="pl-today-title-line">' +
-          '<a v-if="row.open_href && row.kind !== \'routine\'" class="pl-today-title pl-today-open" :href="row.open_href">{{ row.title }}</a>' +
-          '<span v-else class="pl-today-title">{{ row.title }}</span>' +
+          '<a v-if="row.open_href && row.kind !== \'routine\'" class="pl-today-title pl-today-open" :href="row.open_href" :title="row.title">{{ row.title }}</a>' +
+          '<span v-else class="pl-today-title" :title="row.title">{{ row.title }}</span>' +
         '</div>' +
         '<div v-if="row.subtitle || visibleChips.length" class="pl-today-subline">' +
           '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
@@ -278,7 +278,7 @@
     },
     template:
       '<div class="pl-today-row is-bundle" :class="\'is-\' + row.state"' +
-      ' :data-row-key="row.key" data-row-kind="bundle" :data-time="row.start || \'\'"' +
+      ' :data-row-key="row.key" data-row-kind="bundle" :data-time="row.start || \'\'" :data-end="row.end || \'\'"' +
       ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
       '<span v-if="row.start" class="pl-today-clock" aria-hidden="true">{{ num(row.start) }}</span>' +
@@ -409,7 +409,6 @@
       visibleGaps: function () {
         var mins = this.nowMin, isToday = date === todayStr();
         return (this.zone.gaps || []).filter(function (g) {
-          if ((g.minutes || 0) < 30) return false;
           var s = toMinutes(g.start);
           if (isToday && s !== null && s > mins) return false;
           return true;
@@ -424,27 +423,32 @@
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
-            '<span v-if="zone.has_clock" class="pl-today-group-range">{{ rangeLabel }}</span>' +
+            '<span v-if="zone.has_clock" class="pl-today-group-range" dir="ltr">{{ rangeLabel }}</span>' +
             '<span v-if="zone.is_empty && freeLabel" class="pl-today-group-free">{{ freeLabel }}</span>' +
             '<span v-if="!zone.is_empty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(zone.rows.length) }} {{ labels.done }}</span>' +
           '</span>' +
         '</button>' +
+        '<span v-if="zone.has_clock && !zone.is_empty && zone.pct !== null && zone.pct !== undefined" class="pl-today-group-meter" aria-hidden="true">' +
+          '<span class="pl-today-group-bar"><i :style="{ width: Math.max(3, Math.min(100, zone.pct)) + \'%\' }"></i></span>' +
+        '</span>' +
       '</header>' +
       '<div v-if="!zone.is_empty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }"' +
         ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
-        '<div v-if="zone.overlap" class="pl-today-overlap" role="note">⚠ {{ labels.overlap }}</div>' +
         '<div v-if="untimedRoutines.length" class="pl-today-routine-strip">' +
           '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
         '</div>' +
         '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
-        '<button v-for="gap in visibleGaps" :key="gap.start" type="button" class="pl-today-gap" data-plt-gap-log' +
-          ' :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes" :data-start="gap.start" :data-end="gap.end"' +
-          ' :aria-label="(labels.log_work || labels.log) + \' \' + gap.start_label + \'–\' + gap.end_label">' +
-          '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
-          '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
-          '<span class="pl-today-gap-min">{{ gap.minutes_label }}</span>' +
-          '<span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.log_work || labels.log }}</span>' +
-        '</button>' +
+        '<template v-for="gap in visibleGaps" :key="gap.start">' +
+          '<span v-if="gap.minutes < 30" class="pl-today-gap-notch" aria-hidden="true"></span>' +
+          '<button v-else type="button" class="pl-today-gap" data-plt-gap-log' +
+            ' :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes" :data-start="gap.start" :data-end="gap.end"' +
+            ' :aria-label="(labels.log_work || labels.log) + \' \' + gap.start_label + \'–\' + gap.end_label">' +
+            '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
+            '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
+            '<span class="pl-today-gap-min">{{ gap.minutes_label }}</span>' +
+            '<span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.log_work || labels.log }}</span>' +
+          '</button>' +
+        '</template>' +
       '</div>' +
       '</section>',
   };
@@ -626,12 +630,59 @@
     state.nowMin = now.getHours() * 60 + now.getMinutes();
     state.clock = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
   }
+  /* Rows that share time with another clocked row get a quiet marker. */
+  function markOverlaps() {
+    if (!body) return;
+    body.querySelectorAll('.pl-today-group.is-zone').forEach(function (zone) {
+      var rows = Array.prototype.slice.call(zone.querySelectorAll('.pl-today-row'));
+      rows.forEach(function (r) { r.classList.remove('is-overlap'); });
+      var items = [];
+      rows.forEach(function (r) {
+        var s = toMinutes(r.getAttribute('data-time'));
+        var e = toMinutes(r.getAttribute('data-end'));
+        if (s !== null && e !== null && e > s) items.push({ el: r, s: s, e: e });
+      });
+      for (var i = 0; i < items.length; i++) {
+        for (var j = i + 1; j < items.length; j++) {
+          if (items[i].s < items[j].e && items[j].s < items[i].e) {
+            items[i].el.classList.add('is-overlap');
+            items[j].el.classList.add('is-overlap');
+          }
+        }
+      }
+    });
+  }
+
+  /* One live marker on the rail: the real clock, placed inside the now zone. */
   function paintRail() {
     var col = body.querySelector('.pl-today-railcol');
     if (!col) return;
+    markOverlaps();
     var nowZone = col.querySelector('.pl-today-group.is-now');
-    if (!nowZone) { col.style.removeProperty('--plt-now-line'); }
-    else { col.style.setProperty('--plt-now-line', Math.max(0, nowZone.offsetTop - col.offsetTop) + 'px'); }
+    var mark = col.querySelector('.pl-today-nowmark');
+    if (!nowZone || date !== todayStr()) {
+      col.style.removeProperty('--plt-now-line');
+      if (mark) mark.remove();
+      return;
+    }
+    var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
+    var y = top;
+    var start = toMinutes(nowZone.getAttribute('data-start'));
+    var end = toMinutes(nowZone.getAttribute('data-end'));
+    if (start !== null && end !== null && end > start) {
+      var ratio = Math.max(0, Math.min(1, (state.nowMin - start) / (end - start)));
+      y = top + ratio * nowZone.offsetHeight;
+    }
+    col.style.setProperty('--plt-now-line', y.toFixed(1) + 'px');
+    if (!mark) {
+      mark = document.createElement('span');
+      mark.className = 'pl-today-nowmark';
+      col.appendChild(mark);
+    }
+    mark.style.top = y.toFixed(1) + 'px';
+    mark.dir = 'ltr';
+    mark.title = (state.labels && state.labels.now) || i18n.now || 'Now';
+    mark.textContent = num(state.clock);
   }
 
   /* ── store helpers ──────────────────────────────────────────── */

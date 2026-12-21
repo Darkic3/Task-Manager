@@ -1780,4 +1780,80 @@
     #plTodayHost .pl-today-routine-strip .pl-today-row.is-routine { padding-inline-start: 10px; }
 }
 
+/* ═══ V3: live now marker, zone meter, row overlap marks, 2-line titles ═ */
+#plTodayHost .pl-today-nowmark {
+    position: absolute; inset-inline-start: 0; width: 58px; text-align: end;
+    transform: translateY(-50%); z-index: 4; pointer-events: none;
+    padding-inline-end: 2px; line-height: 1.7;
+    font-size: 10.5px; font-weight: 700; color: var(--pt-ok);
+    font-variant-numeric: tabular-nums; direction: ltr;
+    background: var(--pt-surface); border-radius: 6px;
+}
+#plTodayHost .pl-today-nowmark::after {
+    content: ''; position: absolute; top: 50%; inset-inline-start: 8px; width: 8px; height: 8px;
+    margin-top: -4px; border-radius: 50%; background: var(--pt-ok);
+    box-shadow: 0 0 0 3px var(--pt-ok-soft);
+}
+
+/* zone capacity meter in the header */
+#plTodayHost .pl-today-group.is-zone .pl-today-group-meter {
+    display: block; flex: 1 1 48px; max-width: 140px; min-width: 36px; padding: 0;
+    margin-inline-start: auto;
+}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-bar {
+    display: block; position: relative; height: 4px; border-radius: 999px;
+    background: var(--pt-line); overflow: hidden;
+}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-bar i {
+    position: static; display: block; height: 100%; border-radius: 999px;
+    background: var(--pt-accent); opacity: .7;
+}
+#plTodayHost .pl-today-group.is-now .pl-today-group-bar i { background: var(--pt-ok); opacity: .8; }
+#plTodayHost .pl-today-group.is-full .pl-today-group-bar i { background: var(--pt-ok); opacity: .85; }
+
+/* overlap: mark the two rows, no banner */
+#plTodayHost .pl-today-row.is-overlap { background: color-mix(in srgb, #f59e0b 5%, var(--pt-surface)); }
+#plTodayHost .pl-today-row.is-overlap:hover { background: color-mix(in srgb, #f59e0b 9%, var(--pt-surface)); }
+#plTodayHost .pl-today-row.is-overlap .pl-today-title::after {
+    content: ' ⚠'; color: #b45309; font-size: 11px; font-weight: 700;
+}
+
+/* long titles: two calm lines, full text in the tooltip */
+#plTodayHost .pl-today-row .pl-today-title {
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.45;
+}
+
+/* short gaps: a thin quiet notch, no text and no button */
+#plTodayHost .pl-today-gap-notch { display: block; position: relative; height: 10px; }
+#plTodayHost .pl-today-gap-notch::before {
+    content: ''; position: absolute; inset-inline-start: var(--pt-rail); inset-inline-end: 0;
+    top: 50%; height: 1px; opacity: .65;
+    background: repeating-linear-gradient(90deg, var(--pt-line-strong) 0 4px, transparent 4px 8px);
+}
+#plTodayHost .pl-today-gap-notch::after {
+    content: ''; position: absolute; inset-inline-start: 8px; top: 50%; width: 4px; height: 4px;
+    margin-top: -2px; border-radius: 50%; background: var(--pt-line-strong);
+}
+
+/* drag: a clear insert line between rows */
+#plTodayHost .pl-today-row.is-drop-before { box-shadow: 0 -2px 0 0 var(--pt-accent); }
+#plTodayHost .pl-today-row.is-drop-after { box-shadow: 0 2px 0 0 var(--pt-accent); }
+
+/* small feedback: the tick pops when a row becomes done */
+@keyframes pltTickPop {
+    0% { transform: scale(.55); opacity: .4; }
+    60% { transform: scale(1.18); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+#plTodayHost .pl-today-act.is-tick.is-on i { animation: pltTickPop .22s ease-out; }
+#plTodayHost .pl-today-row { transition: background-color .15s ease; }
+
+@media (max-width: 640px) {
+    #plTodayHost .pl-today-group.is-zone .pl-today-group-range { direction: ltr; }
+    #plTodayHost .pl-today-group.is-zone .pl-today-group-meter { display: none; }
+    #plTodayHost .pl-today-gap-notch::before { inset-inline-start: var(--pt-rail-sm); }
+    #plTodayHost .pl-today-gap-notch::after { inset-inline-start: 2px; }
+}
+
 </style>
