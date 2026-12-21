@@ -402,8 +402,10 @@
       },
       untimedRoutines: function () { return (this.zone.rows || []).filter(isUntimedRoutine); },
       otherRows: function () { return (this.zone.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
-      groupRoutines: function () { return this.untimedRoutines.length >= 3; },
-      routinesDone: function () { return this.untimedRoutines.filter(function (r) { return r.state === 'completed'; }).length; },
+      freeLabel: function () {
+        if (!this.zone.has_clock || this.startMin === null || this.endMin === null || this.endMin <= this.startMin) return '';
+        return (this.labels.free || '') + ' · ' + hmLabel(this.endMin - this.startMin);
+      },
       visibleGaps: function () {
         var mins = this.nowMin, isToday = date === todayStr();
         return (this.zone.gaps || []).filter(function (g) {
@@ -423,35 +425,26 @@
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
             '<span v-if="zone.has_clock" class="pl-today-group-range">{{ rangeLabel }}</span>' +
+            '<span v-if="zone.is_empty && freeLabel" class="pl-today-group-free">{{ freeLabel }}</span>' +
             '<span v-if="!zone.is_empty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(zone.rows.length) }} {{ labels.done }}</span>' +
           '</span>' +
         '</button>' +
-        '<button type="button" class="pl-today-group-add" data-pltoday-add="existing" :data-date="date" :data-zone-id="zone.id || \'\'"' +
-          ' :data-zone-name="zone.name || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'"' +
-          ' :aria-label="labels.add_aria" :title="labels.add_aria"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>' +
       '</header>' +
       '<div v-if="!zone.is_empty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }"' +
         ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
         '<div v-if="zone.overlap" class="pl-today-overlap" role="note">⚠ {{ labels.overlap }}</div>' +
-        '<details v-if="groupRoutines" class="pl-today-routine-group" name="plt-routine-group">' +
-          '<summary class="pl-today-routine-group-sum">' +
-            '<span class="pl-today-routine-group-ring" aria-hidden="true"></span>' +
-            '<span class="pl-today-routine-group-name">{{ labels.routines }} · {{ zone.label }}</span>' +
-            '<b class="pl-today-routine-group-count">{{ num(routinesDone) }}/{{ num(untimedRoutines.length) }}</b>' +
-            '<i class="bi bi-chevron-down" aria-hidden="true"></i>' +
-          '</summary>' +
-          '<div class="pl-today-routine-grid">' +
-            '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
-          '</div>' +
-        '</details>' +
-        '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
-        '<div v-for="gap in visibleGaps" :key="gap.start" class="pl-today-gap" :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes">' +
-          '<span class="pl-today-gap-line"></span>' +
-          '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
-          '<span class="pl-today-gap-min">{{ gap.minutes_label }}</span>' +
-          '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
-          '<button type="button" class="pl-today-gap-btn" data-plt-gap-log :data-start="gap.start" :data-end="gap.end">{{ labels.log }}</button>' +
+        '<div v-if="untimedRoutines.length" class="pl-today-routine-strip">' +
+          '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
         '</div>' +
+        '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+        '<button v-for="gap in visibleGaps" :key="gap.start" type="button" class="pl-today-gap" data-plt-gap-log' +
+          ' :data-plt-gap-start="gap.start" :data-plt-gap-minutes="gap.minutes" :data-start="gap.start" :data-end="gap.end"' +
+          ' :aria-label="(labels.log_work || labels.log) + \' \' + gap.start_label + \'–\' + gap.end_label">' +
+          '<span class="pl-today-gap-time" dir="ltr">{{ gap.start_label }}–{{ gap.end_label }}</span>' +
+          '<span class="pl-today-gap-free">{{ labels.free }}</span>' +
+          '<span class="pl-today-gap-min">{{ gap.minutes_label }}</span>' +
+          '<span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.log_work || labels.log }}</span>' +
+        '</button>' +
       '</div>' +
       '</section>',
   };
@@ -463,8 +456,6 @@
       bodyId: function () { return 'plTodayGroupBody-' + slug(this.groupKey); },
       untimedRoutines: function () { return (this.rows || []).filter(isUntimedRoutine); },
       otherRows: function () { return (this.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
-      groupRoutines: function () { return this.untimedRoutines.length >= 3; },
-      routinesDone: function () { return this.untimedRoutines.filter(function (r) { return r.state === 'completed'; }).length; },
     },
     methods: { num: num },
     template:
@@ -478,17 +469,9 @@
         '</button>' +
       '</header>' +
       '<div :id="bodyId" class="pl-today-group-body">' +
-        '<details v-if="groupRoutines" class="pl-today-routine-group" name="plt-routine-group">' +
-          '<summary class="pl-today-routine-group-sum">' +
-            '<span class="pl-today-routine-group-ring" aria-hidden="true"></span>' +
-            '<span class="pl-today-routine-group-name">{{ labels.routines }}</span>' +
-            '<b class="pl-today-routine-group-count">{{ num(routinesDone) }}/{{ num(untimedRoutines.length) }}</b>' +
-            '<i class="bi bi-chevron-down" aria-hidden="true"></i>' +
-          '</summary>' +
-          '<div class="pl-today-routine-grid">' +
-            '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
-          '</div>' +
-        '</details>' +
+        '<div v-if="untimedRoutines.length" class="pl-today-routine-strip">' +
+          '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
+        '</div>' +
         '<row-boundary v-for="row in otherRows" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
       '</div>' +
       '</section>',

@@ -80,9 +80,6 @@
 
     @include('plans.bundles._finish-modal')
 
-    <button type="button" class="pl-today-fab" data-pltoday-add="existing" data-date="{{ $date->toDateString() }}"
-            aria-label="+ {{ __('Add') }}">＋</button>
-
     <div id="plTodayCloseBar" class="pl-today-closebar" hidden>
         <span>{{ __('Day is almost over — close it?') }}</span>
         <button type="button" data-plt-open-review>{{ __('Review') }}</button>

@@ -4,6 +4,7 @@
     $routineId = $payload['routine_id'] ?? null;
     $isRoutine = $kind === 'routine';
     $isDone = ($row['state'] ?? 'pending') === 'completed';
+    $isSkipped = ($row['state'] ?? 'pending') === 'skipped';
     $blockEntryId = $payload['single_entry']['id'] ?? $payload['time_entry_id'] ?? null;
     $blockOverride = $meta['block_override'] ?? ($payload['single_entry']['override'] ?? 'auto');
     $blockNext = ['auto' => 'block', 'block' => 'skip', 'skip' => 'auto'][$blockOverride] ?? 'block';
@@ -70,6 +71,26 @@
        title="{{ __('Start') }}" aria-label="{{ __('Start') }}">
         <i class="bi bi-play-fill" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('Start') }}</span>
     </a>
+@endif
+@if($isRoutine && $routineId)
+    @if(! empty($meta['has_details']))
+        <button type="button" class="pl-today-act is-expand" data-plt-form-toggle="{{ $formId('routine-details') }}"
+                title="{{ __('Details') }}" aria-label="{{ __('Details') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+    @endif
+    @if(in_array('routine_postpone', $actions, true))
+        <button type="button" class="pl-today-act is-routine-postpone" data-plt-action="routine-postpone"
+                data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.postpone', $routineId) }}"
+                title="{{ __('Tomorrow') }}" aria-label="{{ __('Tomorrow') }}">
+            <i class="bi bi-arrow-right-short" aria-hidden="true"></i><span class="pl-today-act-label">{{ __('Tomorrow') }}</span>
+        </button>
+    @endif
+    @if(in_array('routine_skip', $actions, true))
+        <button type="button" class="pl-today-act is-routine-skip {{ $isSkipped ? 'is-on' : '' }}" data-plt-action="routine-skip"
+                data-plt-date="{{ $date }}" data-plt-url="{{ route('planner.routines.skip', $routineId) }}"
+                title="{{ __('Mark as not done') }}" aria-label="{{ __('Mark as not done') }}">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    @endif
 @endif
 <div class="pl-today-actions-rest">
     @if($itemId || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)

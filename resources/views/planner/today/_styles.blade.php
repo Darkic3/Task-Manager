@@ -1583,4 +1583,201 @@
     #plTodayHost .pl-today-closebar { inset-inline: 12px; bottom: 12px; }
 }
 
+/* ═══ V2: calmer timeline, one add button, soft free slots, routine cards ═ */
+#plTodayHost {
+    --pt-rail: 68px;
+    --pt-rail-sm: 20px;
+    --pt-routine-soft: color-mix(in srgb, var(--pt-accent) 4%, var(--pt-surface));
+}
+
+/* rail: a firmer hairline and a wider clock gutter */
+#plTodayHost .pl-today-railcol::before {
+    inset-inline-start: 9px; width: 2px; top: 18px; bottom: 18px; background: #e6e1f3;
+}
+#plTodayHost .pl-today-railcol::after { inset-inline-start: 9px; width: 2px; opacity: .4; }
+
+/* zone header: ring node on the rail, time range in the gutter */
+#plTodayHost .pl-today-group.is-zone + .pl-today-group.is-zone::before { inset-inline-start: var(--pt-rail); }
+#plTodayHost .pl-today-group.is-zone .pl-today-group-head {
+    position: relative; min-height: 34px; padding-block: 8px;
+    padding-inline-start: var(--pt-rail); padding-inline-end: 0;
+    gap: 8px; align-items: center; flex-wrap: nowrap; overflow: visible;
+}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-head::before {
+    inset-inline-start: 5px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+    border-radius: 50%; background: var(--pt-surface);
+    border: 2px solid color-mix(in srgb, var(--pt-accent) 70%, #fff);
+    box-shadow: 0 0 0 3px var(--pt-surface); z-index: 2;
+}
+#plTodayHost .pl-today-group.is-zone.is-now .pl-today-group-head::before {
+    background: var(--pt-ok); border-color: var(--pt-ok); box-shadow: 0 0 0 3px var(--pt-ok-soft);
+}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-range {
+    position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
+    width: 58px; text-align: end; font-size: 10.5px; font-weight: 600;
+    color: var(--pt-ink-3); direction: ltr; letter-spacing: 0;
+}
+#plTodayHost .pl-today-group.is-zone .pl-today-group-done::before { content: '·'; margin-inline-end: 6px; color: var(--pt-ink-3); }
+#plTodayHost .pl-today-group.is-zone .pl-today-group-name { font-size: 13.5px; font-weight: 700; color: var(--pt-ink); }
+#plTodayHost .pl-today-group.is-zone.is-now .pl-today-group-name { color: var(--pt-ok); }
+
+/* empty zone: a quiet line with its free time */
+#plTodayHost .pl-today-group.is-zone.is-empty .pl-today-group-head { min-height: 30px; padding-block: 5px; }
+#plTodayHost .pl-today-group.is-zone.is-empty .pl-today-group-head::before {
+    border-color: var(--pt-line-strong); background: var(--pt-surface);
+}
+#plTodayHost .pl-today-group.is-zone.is-empty .pl-today-group-name { font-weight: 600; color: var(--pt-ink-2); }
+#plTodayHost .pl-today-group.is-zone + .pl-today-group.is-zone.is-empty::before { opacity: .7; }
+#plTodayHost .pl-today-group-free { font-size: 11px; font-weight: 500; color: var(--pt-ink-3); white-space: nowrap; }
+
+/* rows: clock on the rail column, small node on the rail */
+#plTodayHost .pl-today-clock {
+    inset-inline-start: 18px; width: 40px; font-size: 11.5px; font-weight: 600; color: var(--pt-ink-2);
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row::after {
+    inset-inline-start: 7px; width: 6px; height: 6px; margin-top: -3px;
+    background: var(--pt-line-strong); box-shadow: 0 0 0 2px var(--pt-surface);
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-in_progress::after,
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-partial::after { background: var(--pt-accent); }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-time::after,
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-daylog::after { background: #d9b24c; }
+
+/* free gaps: no button — one calm slot, click to log work with the hours prefilled */
+#plTodayHost .pl-today-gap,
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-gap {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    width: 100%; min-height: 38px; margin: 2px 0;
+    padding-block: 6px; padding-inline-end: 10px; padding-inline-start: var(--pt-rail);
+    border: 1px dashed var(--pt-line-strong); border-radius: 10px;
+    background: var(--pt-surface-2); color: var(--pt-ink-3);
+    font: inherit; font-size: 12px; font-weight: 500; text-align: start;
+    cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+#plTodayHost .pl-today-gap:hover {
+    background: var(--pt-accent-soft);
+    border-color: color-mix(in srgb, var(--pt-accent) 35%, #fff);
+    color: var(--pt-ink-2);
+}
+#plTodayHost .pl-today-gap:focus-visible { outline: 2px solid var(--pt-accent); outline-offset: 2px; }
+#plTodayHost .pl-today-gap[hidden] { display: none !important; }
+#plTodayHost .pl-today-gap-time {
+    position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
+    width: 58px; text-align: end; font-size: 10.5px; font-weight: 600;
+    color: var(--pt-ink-3); font-variant-numeric: tabular-nums; direction: ltr;
+}
+#plTodayHost .pl-today-gap-free { font-weight: 600; color: var(--pt-ink-2); }
+#plTodayHost .pl-today-gap-min { font-variant-numeric: tabular-nums; }
+#plTodayHost .pl-today-gap-min::before { content: '·'; margin-inline-end: 6px; color: var(--pt-line-strong); }
+#plTodayHost .pl-today-gap-cta {
+    margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; color: var(--pt-accent);
+    opacity: 0; transition: opacity .15s ease;
+}
+#plTodayHost .pl-today-gap-cta i { font-size: 10.5px; }
+#plTodayHost .pl-today-gap:hover .pl-today-gap-cta,
+#plTodayHost .pl-today-gap:focus-visible .pl-today-gap-cta { opacity: 1; }
+@media (hover: none) { #plTodayHost .pl-today-gap-cta { opacity: .85; } }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-gap::after {
+    content: ''; position: absolute; inset-inline-start: 8px; top: 50%; width: 4px; height: 4px;
+    margin-top: -2px; border-radius: 50%; border: 1.5px dashed var(--pt-line-strong);
+    background: var(--pt-surface); transform: none;
+}
+
+/* routines: always visible cards with their own identity (ideas from pl-routine-row) */
+#plTodayHost .pl-today-routine-strip {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 2px 0 10px; padding-inline-start: var(--pt-rail);
+}
+#plTodayHost .pl-today-group.is-unzoned .pl-today-routine-strip { padding-inline-start: 0; }
+#plTodayHost .pl-today-routine-strip .pl-today-row.is-routine {
+    position: relative; margin: 0; min-height: 46px; align-items: center; gap: 6px;
+    padding-block: 7px; padding-inline-end: 8px; padding-inline-start: 12px;
+    border: 1px solid color-mix(in srgb, var(--pt-accent) 16%, var(--pt-line));
+    border-inline-start: 3px solid color-mix(in srgb, var(--pt-accent) 70%, #fff);
+    border-radius: 12px; background: var(--pt-routine-soft);
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine {
+    position: relative; margin-inline-start: var(--pt-rail); margin-block: 2px;
+    min-height: 46px; align-items: center; gap: 6px;
+    padding-block: 8px; padding-inline-end: 8px; padding-inline-start: 12px;
+    border: 1px solid color-mix(in srgb, var(--pt-accent) 16%, var(--pt-line));
+    border-inline-start: 3px solid color-mix(in srgb, var(--pt-accent) 70%, #fff);
+    border-radius: 12px; background: var(--pt-routine-soft);
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine .pl-today-clock {
+    inset-inline-start: calc(18px - var(--pt-rail));
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine::after {
+    inset-inline-start: calc(7px - var(--pt-rail)); border-radius: 50%;
+    background: color-mix(in srgb, var(--pt-accent) 70%, #fff);
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine.is-completed::after { background: var(--pt-ok); }
+#plTodayHost .pl-today-row.is-routine:hover { background: color-mix(in srgb, var(--pt-accent) 7%, var(--pt-surface)); }
+#plTodayHost .pl-today-row.is-routine .pl-today-title { font-weight: 600; }
+#plTodayHost .pl-today-routine-strip .pl-today-routine-slot { flex-basis: 100%; width: 100%; }
+
+/* routine actions: ring tick, round ✗, tomorrow pill, details chevron */
+#plTodayHost .pl-today-act.is-routine-skip {
+    order: 0; width: 24px; min-width: 24px; height: 24px; padding: 0;
+    border: 1px solid var(--pt-line-strong); border-radius: 50%;
+    background: var(--pt-surface); color: var(--pt-ink-3); font-size: 10px;
+}
+#plTodayHost .pl-today-act.is-routine-skip:hover {
+    border-color: #e3b7bf; background: var(--pt-danger-soft); color: var(--pt-danger);
+}
+#plTodayHost .pl-today-act.is-routine-skip.is-on { background: var(--pt-danger-soft); border-color: var(--pt-danger); color: var(--pt-danger); }
+#plTodayHost .pl-today-act.is-routine-postpone {
+    order: 0; height: 24px; min-height: 24px; padding: 0 8px; gap: 2px;
+    border: 1px solid color-mix(in srgb, var(--pt-accent) 22%, #fff);
+    border-radius: 999px; background: var(--pt-accent-soft); color: var(--pt-accent);
+}
+#plTodayHost .pl-today-act.is-routine-postpone .pl-today-act-label { font-size: 11px; font-weight: 600; }
+#plTodayHost .pl-today-act.is-routine-postpone i { font-size: 13px; }
+#plTodayHost .pl-today-act.is-expand {
+    order: 0; width: 26px; min-width: 26px; height: 26px; padding: 0; color: var(--pt-ink-3);
+}
+#plTodayHost .pl-today-act.is-expand:hover { background: var(--pt-accent-soft); color: var(--pt-accent); }
+
+/* desktop: the ⋯ door appears on row hover or focus */
+@media (hover: hover) and (pointer: fine) {
+    #plTodayHost .pl-today-row:not(.is-routine) .pl-today-act.is-menu {
+        opacity: 0; transition: opacity .15s ease, background-color .15s ease, color .15s ease;
+    }
+    #plTodayHost .pl-today-row:not(.is-routine):hover .pl-today-act.is-menu,
+    #plTodayHost .pl-today-row:not(.is-routine):focus-within .pl-today-act.is-menu,
+    #plTodayHost .pl-today-row:not(.is-routine) .pl-today-menu[open] > .pl-today-act.is-menu { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+    #plTodayHost .pl-today-group.is-zone .pl-today-group-head {
+        padding-inline-start: var(--pt-rail-sm); min-height: 32px; padding-block: 6px;
+    }
+    #plTodayHost .pl-today-group.is-zone .pl-today-group-head::before {
+        inset-inline-start: 2px; width: 9px; height: 9px; margin-top: -4.5px;
+    }
+    #plTodayHost .pl-today-group.is-zone .pl-today-group-range {
+        position: static; transform: none; width: auto; text-align: start;
+        direction: rtl; font-size: 11px; color: var(--pt-ink-3);
+    }
+    #plTodayHost .pl-today-group.is-zone + .pl-today-group.is-zone::before { inset-inline-start: var(--pt-rail-sm); }
+    #plTodayHost .pl-today-railcol::before, #plTodayHost .pl-today-railcol::after { inset-inline-start: 5px; }
+    #plTodayHost .pl-today-gap,
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-gap {
+        min-height: 44px; padding-inline-start: var(--pt-rail-sm);
+    }
+    #plTodayHost .pl-today-gap-time { display: none; }
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-gap::after { inset-inline-start: 2px; }
+    #plTodayHost .pl-today-routine-strip { padding-inline-start: var(--pt-rail-sm); gap: 6px; }
+    #plTodayHost .pl-today-group.is-unzoned .pl-today-routine-strip { padding-inline-start: 0; }
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine {
+        margin-inline-start: var(--pt-rail-sm); padding-inline-start: 10px;
+    }
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine::after {
+        inset-inline-start: calc(2px - var(--pt-rail-sm));
+    }
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine .pl-today-clock { display: none; }
+    #plTodayHost .pl-today-routine-strip .pl-today-row.is-routine { padding-inline-start: 10px; }
+}
+
 </style>

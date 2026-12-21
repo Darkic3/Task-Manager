@@ -20,11 +20,18 @@
         }
     }
 
-    /* Untimed routines in this zone: three or more fold into one calm group. */
+    /* Untimed routines in this zone: always visible, in a calm routine strip. */
     $untimedRoutines = collect($rows)->filter(fn ($row) => ($row['kind'] ?? '') === 'routine' && empty($row['start']))->values();
     $otherRows = collect($rows)->reject(fn ($row) => ($row['kind'] ?? '') === 'routine' && empty($row['start']))->values();
-    $groupRoutines = $untimedRoutines->count() >= 3;
-    $routinesDone = $untimedRoutines->filter(fn ($row) => ($row['state'] ?? '') === 'completed')->count();
+    $freeLabel = '';
+    if ($isEmpty && $hasClock) {
+        [$sh, $sm] = array_map('intval', array_pad(explode(':', (string) $zone['start_time']), 2, 0));
+        [$eh, $em] = array_map('intval', array_pad(explode(':', (string) $zone['end_time']), 2, 0));
+        $freeMin = max(0, ($eh * 60 + $em) - ($sh * 60 + $sm));
+        if ($freeMin > 0) {
+            $freeLabel = __('Free').' · '.app_num(sprintf('%d:%02d', intdiv($freeMin, 60), $freeMin % 60));
+        }
+    }
 @endphp
 <section class="pl-today-group is-{{ $variant }} {{ $isEmpty ? 'is-empty' : '' }}"
          data-group-key="{{ $groupKey }}"
@@ -37,6 +44,9 @@
                 @if($hasClock)
                     <span class="pl-today-group-range" dir="ltr">{{ $startLabel }}–{{ $endLabel }}</span>
                 @endif
+                @if($freeLabel !== '')
+                    <span class="pl-today-group-free">{{ $freeLabel }}</span>
+                @endif
                 @if($isZone && ! $isEmpty)
                     <span class="pl-today-group-done">{{ app_num($doneCount) }}/{{ app_num($count) }} {{ __('Done') }}</span>
                 @endif
@@ -45,16 +55,6 @@
                 @endif
             </span>
         </button>
-        @if($isZone)
-            <button type="button" class="pl-today-group-add"
-                    data-pltoday-add="existing"
-                    data-date="{{ $date }}"
-                    data-zone-id="{{ $zoneId ?? '' }}"
-                    data-zone-name="{{ $zone['name'] ?? '' }}"
-                    data-start="{{ $zone['start_time'] ?? '' }}"
-                    data-end="{{ $zone['end_time'] ?? '' }}"
-                    aria-label="+ {{ __('Add') }}" title="+ {{ __('Add') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
-        @endif
     </header>
     <div id="{{ $bodyId }}" class="pl-today-group-body {{ $hasClock ? 'has-clock' : '' }}" @if($isEmpty) hidden @endif
          @if($hasClock) data-start="{{ $zone['start_time'] }}" data-end="{{ $zone['end_time'] }}" @endif>
@@ -64,35 +64,24 @@
         @foreach($otherRows as $row)
             @include('planner.today._row', ['row' => $row])
         @endforeach
-        @if($groupRoutines)
-            <details class="pl-today-routine-group" name="plt-routine-group">
-                <summary class="pl-today-routine-group-sum">
-                    <span class="pl-today-routine-group-ring" aria-hidden="true"></span>
-                    <span class="pl-today-routine-group-name">{{ __('Routines') }} · {{ $label }}</span>
-                    <b class="pl-today-routine-group-count">{{ app_num($routinesDone) }}/{{ app_num($untimedRoutines->count()) }}</b>
-                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                </summary>
-                <div class="pl-today-routine-grid">
-                    @foreach($untimedRoutines as $row)
-                        @include('planner.today._row', ['row' => $row])
-                    @endforeach
-                </div>
-            </details>
-        @else
-            @foreach($untimedRoutines as $row)
-                @include('planner.today._row', ['row' => $row])
-            @endforeach
+        @if($untimedRoutines->count())
+            <div class="pl-today-routine-strip">
+                @foreach($untimedRoutines as $row)
+                    @include('planner.today._row', ['row' => $row])
+                @endforeach
+            </div>
         @endif
         @if($isZone)
             @foreach(($zone['gaps'] ?? []) as $gap)
-                <div class="pl-today-gap" data-plt-gap-start="{{ $gap['start'] }}" data-plt-gap-minutes="{{ (int) ($gap['minutes'] ?? 0) }}">
-                    <span class="pl-today-gap-line"></span>
+                <button type="button" class="pl-today-gap"
+                        data-plt-gap-log data-start="{{ $gap['start'] }}" data-end="{{ $gap['end'] }}"
+                        data-plt-gap-start="{{ $gap['start'] }}" data-plt-gap-minutes="{{ (int) ($gap['minutes'] ?? 0) }}"
+                        aria-label="{{ __('Log work') }} {{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}">
                     <span class="pl-today-gap-time" dir="ltr">{{ app_num($gap['start']) }}–{{ app_num($gap['end']) }}</span>
-                    <span class="pl-today-gap-min">{{ app_num($gap['minutes']) }} {{ __('min') }}</span>
                     <span class="pl-today-gap-free">{{ __('Free') }}</span>
-                    <button type="button" class="pl-today-gap-btn" data-plt-gap-log
-                            data-start="{{ $gap['start'] }}" data-end="{{ $gap['end'] }}">{{ __('Log') }}</button>
-                </div>
+                    <span class="pl-today-gap-min">{{ app_num($gap['minutes']) }} {{ __('min') }}</span>
+                    <span class="pl-today-gap-cta"><i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Log work') }}</span>
+                </button>
             @endforeach
         @endif
     </div>

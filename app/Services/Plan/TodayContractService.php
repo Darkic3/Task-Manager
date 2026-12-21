@@ -77,6 +77,7 @@ class TodayContractService
                 'routines_hint' => __('Repeating habits'),
                 'free' => __('Free'),
                 'log' => __('Log'),
+                'log_work' => __('Log work'),
                 'min' => __('min'),
                 'pages' => __('pages'),
                 'nothing_planned' => __('Nothing planned yet.'),
