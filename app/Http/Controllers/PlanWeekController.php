@@ -28,7 +28,9 @@ class PlanWeekController extends Controller
 
         $mode = $request->input('mode');
         if (! in_array($mode, ['planning', 'review'], true)) {
-            $mode = $week->copy()->startOfDay()->lt(today()->startOfDay()) ? 'review' : 'planning';
+            // Review only for weeks that already ended; the current week
+            // stays in planning so each day keeps its add button.
+            $mode = $week->copy()->addDays(6)->startOfDay()->lt(today()->startOfDay()) ? 'review' : 'planning';
         }
 
         // U1: single-column fragment for no-reload updates (same _day
@@ -256,7 +258,9 @@ class PlanWeekController extends Controller
         $dateKey = (string) $request->input('date', '');
         $mode = $request->input('mode');
         if (! in_array($mode, ['planning', 'review'], true)) {
-            $mode = $week->copy()->startOfDay()->lt(today()->startOfDay()) ? 'review' : 'planning';
+            // Review only for weeks that already ended; the current week
+            // stays in planning so each day keeps its add button.
+            $mode = $week->copy()->addDays(6)->startOfDay()->lt(today()->startOfDay()) ? 'review' : 'planning';
         }
 
         $data = $this->boardData($user, $week, $mode);

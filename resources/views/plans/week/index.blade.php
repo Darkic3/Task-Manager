@@ -711,7 +711,6 @@ footer { max-width: 100%; overflow-x: clip; }
         <div class="pw-modal-body">
             <div class="pw-mode-tabs" id="pwModeTabs">
                 <button type="button" class="pw-mode-tab active" data-mode="task">{{ __('Existing task') }}</button>
-                <button type="button" class="pw-mode-tab" data-mode="bundle">{{ __('Study bundle') }}</button>
                 <button type="button" class="pw-mode-tab" data-mode="personal">{{ __('Standalone activity') }}</button>
             </div>
 
@@ -735,24 +734,6 @@ footer { max-width: 100%; overflow-x: clip; }
                     <span id="pwMultiCount">0</span><span>{{ __('selected') }}</span>
                     <button type="button" id="pwClearSel" style="margin-inline-start:auto;border:none;background:none;color:#059669;font-weight:700;cursor:pointer;font-size:12px;">{{ __('Clear') }}</button>
                 </div>
-                <div id="pwGroupBox" hidden style="border:1.5px dashed #a7f3d0;background:#f0fdf4;border-radius:12px;padding:10px 12px;margin:8px 0;">
-                    <p style="margin:0 0 8px;font-size:12.5px;font-weight:800;color:#065f46;" id="pwGroupHint"></p>
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#0f172a;">
-                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                            <input type="radio" name="pwAddMode" value="separate" checked style="accent-color:#059669;">
-                            {{ __('Each task one card') }}
-                        </label>
-                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                            <input type="radio" name="pwAddMode" value="grouped" style="accent-color:#059669;">
-                            {{ __('One grouped card') }}
-                        </label>
-                    </div>
-                    <div id="pwGroupTitleWrap" hidden style="margin-top:8px;">
-                        <label class="cu-label" for="pwGroupTitle">{{ __('Grouped card title') }}</label>
-                        <input type="text" id="pwGroupTitle" class="cu-input" maxlength="255">
-                        <p class="cu-hint" id="pwGroupSub" style="margin-top:4px;"></p>
-                    </div>
-                </div>
                 <div id="pwTaskStats" style="font-size:12px;color:#475569;margin-top:6px;" hidden></div>
             </div>
 
@@ -764,44 +745,7 @@ footer { max-width: 100%; overflow-x: clip; }
             </div>
 
             <div id="pwBundlePane" hidden>
-                <div id="pwBundleStep1">
-                    <p class="cu-hint">{{ __('Step 1 of 2 — pick topics') }}</p>
-                    <div class="pw-sec"><i class="bi bi-check2-square"></i> {{ __('Selected topics') }} <span class="n" id="pwBundleCount">0</span></div>
-                    <div id="pwBundlePickHint" class="pw-skel" style="margin-bottom:8px;">{{ __('Tick topics in the task tab or search below — they appear here.') }}</div>
-                    <div class="pw-field" style="margin-bottom:8px;">
-                        <label class="cu-label" for="pwBundleSearch">{{ __('Search topics') }}</label>
-                        <div style="display:flex;gap:6px;">
-                            <input type="search" id="pwBundleSearch" class="cu-input" autocomplete="off" placeholder="{{ __('Type to search your tasks…') }}" aria-label="{{ __('Search topics') }}" style="flex:1;">
-                            <button type="button" id="pwBundleClear" class="pw-add-btn" style="flex:0;padding:0 14px;min-height:44px;" hidden aria-label="{{ __('Clear search') }}"><i class="bi bi-x-lg"></i></button>
-                        </div>
-                    </div>
-                    <div class="pw-field" style="margin-bottom:8px;position:relative;">
-                        <label class="cu-label">{{ __('Project') }}</label>
-                        <input type="hidden" id="pwBundleProject" value="">
-                        <button type="button" id="pwBundleProjectBtn" class="cu-input" style="width:100%;text-align:start;cursor:pointer;min-height:44px;" aria-haspopup="listbox" aria-expanded="false">{{ __('All projects') }}</button>
-                        <div id="pwBundleProjectMenu" hidden style="position:absolute;z-index:60;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 16px 40px -16px rgba(15,23,42,.35);padding:10px;">
-                            <input type="search" id="pwBundleProjectSearch" class="cu-input" placeholder="{{ __('Search projects…') }}" aria-label="{{ __('Search projects') }}" style="width:100%;margin-bottom:8px;">
-                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                                <button type="button" data-bw-proj="" style="border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;">{{ __('All projects') }}</button>
-                                <button type="button" data-bw-proj="0" style="border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca;border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;">{{ __('No project') }}</button>
-                            </div>
-                            <div id="pwBundleProjectList" role="listbox" aria-label="{{ __('Projects') }}" style="max-height:240px;overflow:auto;border-top:1px solid #f1f5f9;padding-top:6px;"></div>
-                        </div>
-                    </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" role="group" aria-label="{{ __('Priority') }}" data-bw-prio>
-                        <button type="button" data-prio="" class="pw-crumb active" style="min-height:36px;">{{ __('All') }}</button>
-                        <button type="button" data-prio="high" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#dc2626;"></span>{{ __('High') }}</button>
-                        <button type="button" data-prio="medium" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d97706;"></span>{{ __('Medium') }}</button>
-                        <button type="button" data-prio="low" class="pw-crumb" style="min-height:36px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#16a34a;"></span>{{ __('Low') }}</button>
-                    </div>
-                    <div class="pw-search-results" id="pwBundleResults" role="listbox" aria-label="{{ __('Topics') }}" aria-multiselectable="true"></div>
-                    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-                        <button type="button" id="bwSelectAll" class="pw-add-btn" style="flex:0;padding:0 14px;min-height:44px;"><i class="bi bi-check2-square"></i> <span id="bwSelectAllLabel">{{ __('Select all') }}</span></button>
-                        <button type="button" id="pwBundleNext" class="cu-btn-save" style="flex:1;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;" disabled>{{ __('Next') }} · <span id="bwNextCount">0</span></button>
-                    </div>
-                </div>
-                <div id="pwBundleStep2" hidden>
-                    <p class="cu-hint">{{ __('Step 2 of 2 — the bundle.') }}</p>
+                <div id="pwBundleStep2">
                     <div class="pw-field">
                         <label class="cu-label" for="pwBundleTitle">{{ __('Bundle title') }}</label>
                         <input type="text" id="pwBundleTitle" class="cu-input" maxlength="255">
@@ -816,8 +760,7 @@ footer { max-width: 100%; overflow-x: clip; }
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;">
-                        <button type="button" id="pwBundleBack" class="pw-add-btn" style="flex:1;min-height:44px;">{{ __('Back') }}</button>
-                        <button type="button" id="pwBundleAdd" class="cu-btn-save" style="flex:2;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;">{{ __('Add to plan') }}</button>
+                        <button type="button" id="pwBundleAdd" class="cu-btn-save" style="flex:2;padding:10px;background:linear-gradient(135deg,#059669,#0d9488);border:none;color:#fff;border-radius:9px;font-weight:800;min-height:44px;cursor:pointer;">{{ __('Save changes') }}</button>
                     </div>
                 </div>
             </div>
@@ -992,6 +935,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var searchUrl = @json(route('plans.tasks.search'));
     var storeUrl = @json(route('plans.items.store'));
     var bulkUrl = @json(route('plans.items.bulk'));
+    var addUrl = @json(route('plans.add'));
     var weekStart = @json($week->toDateString());
     var pwDayZones = @json(collect($days)->mapWithKeys(fn ($d) => [$d['date']->toDateString() => $d['zones'] ?? []])->all());
 
@@ -1306,7 +1250,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('pwBundlePane').hidden = (m !== 'bundle');
         var foot = document.querySelector('.pw-modal-foot');
         if (foot) foot.style.display = (m === 'bundle') ? 'none' : '';
-        if (m === 'bundle') { syncBundlePick(); bwLoad(document.getElementById('pwBundleSearch') ? document.getElementById('pwBundleSearch').value.trim() : ''); }
     }
     document.querySelectorAll('#pwModeTabs .pw-mode-tab').forEach(function (t) {
         t.addEventListener('click', function () { setMode(t.dataset.mode); });
@@ -1447,7 +1390,48 @@ document.addEventListener('DOMContentLoaded', function () {
                 ? saveBtn.dataset.bulkLabel || ('+ ' + selectedTasks.size)
                 : @json(__('Save'));
         }
-        if (typeof pwRefreshGroupBox === 'function') pwRefreshGroupBox();
+    }
+
+    /* ── Subtasks: tick a parent → offer to tick its subtasks too (same as the Today add box) ── */
+    var pwShownTasks = [];
+    function pwTaskDescendants(parentId) {
+        var byParent = {};
+        pwShownTasks.forEach(function (t) {
+            var pid = t.parent_id != null && t.parent_id !== '' ? Number(t.parent_id) : null;
+            if (pid !== null) (byParent[pid] = byParent[pid] || []).push(t);
+        });
+        var out = [];
+        (function walk(pid) {
+            (byParent[pid] || []).forEach(function (c) {
+                out.push(c);
+                walk(Number(c.id));
+            });
+        })(Number(parentId));
+        return out;
+    }
+    function pwOfferSubtasks(parentId) {
+        var kids = pwTaskDescendants(parentId);
+        if (!kids.length) return;
+        var msg = @json(__('Select all subtasks of this task too?'));
+        var answer = (typeof confirmSwal === 'function')
+            ? confirmSwal(msg, {})
+            : Promise.resolve(window.confirm(msg));
+        Promise.resolve(answer).then(function (ok) {
+            if (!ok) return;
+            kids.forEach(function (c) { selectedTasks.set(c.id, c); });
+            pwSyncTaskChecks();
+            pwRefreshMultiBar();
+        });
+    }
+    function pwSyncTaskChecks() {
+        if (!resultsBox) return;
+        resultsBox.querySelectorAll('[data-task-id]').forEach(function (r) {
+            var id = Number(r.dataset.taskId);
+            var on = selectedTasks.has(id);
+            r.classList.toggle('is-checked', on);
+            var cbx = r.querySelector('input[type="checkbox"]');
+            if (cbx) cbx.checked = on;
+        });
     }
 
     function pwGroupInfo() {
@@ -1558,6 +1542,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function pwRenderTasks(list, browseMode) {
         resultsBox.innerHTML = '';
+        pwShownTasks = (list || []).slice();
         var tasksTitle = document.getElementById('pwTasksTitle');
         var tasksCount = document.getElementById('pwTasksCount');
         if (tasksTitle) tasksTitle.hidden = !(list && list.length);
@@ -1622,12 +1607,22 @@ document.addEventListener('DOMContentLoaded', function () {
             cb.style.marginTop = '2px';
             cb.checked = selectedTasks.has(t.id);
             cb.addEventListener('change', function () {
-                if (cb.checked) selectedTasks.set(t.id, t);
-                else selectedTasks.delete(t.id);
-                row.classList.toggle('is-checked', cb.checked);
-                chosenTaskId = selectedTasks.size === 1 ? Array.from(selectedTasks.keys())[0] : null;
-                pwRefreshMultiBar();
-                if (selectedTasks.size === 1) pwLoadSingleMeta(t);
+                if (cb.checked) {
+                    selectedTasks.set(t.id, t);
+                    row.classList.toggle('is-checked', true);
+                    chosenTaskId = selectedTasks.size === 1 ? t.id : null;
+                    pwRefreshMultiBar();
+                    if (t.has_children) pwOfferSubtasks(t.id);
+                    if (selectedTasks.size === 1) pwLoadSingleMeta(t);
+                } else {
+                    selectedTasks.delete(t.id);
+                    if (t.has_children) {
+                        pwTaskDescendants(t.id).forEach(function (c) { selectedTasks.delete(c.id); });
+                    }
+                    pwSyncTaskChecks();
+                    chosenTaskId = selectedTasks.size === 1 ? Array.from(selectedTasks.keys())[0] : null;
+                    pwRefreshMultiBar();
+                }
             });
             var meta = document.createElement('span');
             meta.className = 'meta';
@@ -2029,27 +2024,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
             if (!ids.length) { showPwError(@json(__('Choose a task first.'))); searchInput.focus(); return; }
             payload.week_start = weekStart;
-            var addModeEl = document.querySelector('input[name="pwAddMode"]:checked');
-            var addMode = (ids.length > 1 && addModeEl) ? addModeEl.value : 'separate';
             var bulkReq;
-            if (ids.length > 1 && addMode === 'grouped') {
-                var ginfo = (typeof pwGroupInfo === 'function') ? pwGroupInfo() : null;
-                var gtitleEl = document.getElementById('pwGroupTitle');
-                var gtitle = gtitleEl ? gtitleEl.value.trim() : '';
-                if (!gtitle) { showPwError(@json(__('Enter a title for the grouped card.'))); if (gtitleEl) gtitleEl.focus(); return; }
-                // Prefer linking the shared parent task so progress/stats stay live;
-                // otherwise fall back to a standalone titled card.
-                if (ginfo && ginfo.commonParent) {
-                    payload.task_id = ginfo.commonParent;
-                    payload.title = null;
-                } else {
-                    payload.task_id = null;
-                    payload.title = gtitle;
-                }
-                bulkReq = post(storeUrl, payload);
-            } else if (ids.length > 1) {
-                payload.task_ids = ids;
-                bulkReq = post(bulkUrl, payload);
+            if (ids.length > 1) {
+                // 2+ tasks become ONE bundle box with this time box
+                // (same rule as the Today add modal).
+                bulkReq = post(addUrl, {
+                    task_ids: ids,
+                    date: payload.date,
+                    mode: 'bundle',
+                    period: payload.period,
+                    day_zone_id: payload.day_zone_id,
+                    start_time: payload.start_time,
+                    end_time: payload.end_time,
+                });
             } else {
                 payload.task_id = ids[0];
                 payload.title = null;
@@ -2058,7 +2045,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setPwSaving(true);
             bulkReq.then(function (res) {
                 setPwSaving(false);
-                if (!res.body.ok) { showPwError(failMsg); return; }
+                if (!res.body.ok) { showPwError(res.body.message || failMsg); return; }
                 var day = (res.body.items && res.body.items[0] ? res.body.items[0].date : null)
                     || (res.body.item ? res.body.item.date : payload.date);
                 refreshDayColumn(day);
@@ -2250,17 +2237,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var editingBundleId = null;
     var bundleMembers = [];
     var bundlePreviewCache = {};
-    function syncBundlePick() {
-        var ids = Array.from(selectedTasks.keys());
-        if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
-        document.getElementById('pwBundleCount').textContent = String(ids.length);
-        var nx = document.getElementById('bwNextCount');
-        if (nx) nx.textContent = String(ids.length);
-        document.getElementById('pwBundleNext').disabled = ids.length === 0;
-        var hint = document.getElementById('pwBundlePickHint');
-        if (hint) hint.style.display = ids.length ? 'none' : '';
-        bwSyncFoot();
-    }
+    function syncBundlePick() {}
     /* ── Bundle picker (planner-parity): search + project tree + priority + multi-select ── */
     var bwTasks = [];
     var bwProjectsLoaded = false;
@@ -2431,29 +2408,11 @@ document.addEventListener('DOMContentLoaded', function () {
         var search = document.getElementById('pwBundleSearch');
         bwLoad(search ? search.value.trim() : '');
     }
-    document.getElementById('pwBundleSearch').addEventListener('input', function (e) {
-        clearTimeout(bwSearchTimer);
-        var q = e.target.value;
-        bwSearchTimer = setTimeout(function () { bwLoad(q.trim()); }, 250);
-    });
-    document.getElementById('pwBundleClear').addEventListener('click', function () {
-        var s = document.getElementById('pwBundleSearch');
-        s.value = ''; s.focus();
-        bwLoad('');
-    });
     document.querySelectorAll('[data-bw-prio] button').forEach(function (b) {
         b.addEventListener('click', function () {
             document.querySelectorAll('[data-bw-prio] button').forEach(function (x) { x.classList.toggle('active', x === b); });
             bwRender(); bwSyncFoot();
         });
-    });
-    document.getElementById('bwSelectAll').addEventListener('click', function () {
-        var tasks = bwVisible();
-        var allOn = tasks.length > 0 && tasks.every(function (t) { return selectedTasks.has(t.id); });
-        tasks.forEach(function (t) { if (allOn) selectedTasks.delete(t.id); else selectedTasks.set(t.id, t); });
-        var onlyChosen = chosenTaskId && !selectedTasks.has(chosenTaskId);
-        if (allOn && onlyChosen) chosenTaskId = null;
-        pwRefreshMultiBar(); bwRender(); syncBundlePick();
     });
     (function bwWireProjectMenu() {
         var btn = document.getElementById('pwBundleProjectBtn');
@@ -2498,25 +2457,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (f) b.textContent = f.path || f.name;
             }).catch(function () {});
     })();
-    // Initial inbox preview + stored project label, like the planner modal.
-    (function bwInitTab() {
-        var hidden = document.getElementById('pwBundleProject');
-        try {
-            var stored = localStorage.getItem('plans.bundle.project') || '';
-            if (hidden && stored) hidden.value = stored;
-        } catch (e) {}
-        bwLoad('');
-    })();
-    document.getElementById('pwBundleNext').addEventListener('click', function () {
-        var ids = Array.from(selectedTasks.keys());
-        if (chosenTaskId && ids.indexOf(chosenTaskId) === -1) ids.push(chosenTaskId);
-        if (!ids.length) { showPwError(@json(__('Choose a task first.'))); return; }
-        previewBundle(ids, {});
-    });
-    document.getElementById('pwBundleBack').addEventListener('click', function () {
-        document.getElementById('pwBundleStep2').hidden = true;
-        document.getElementById('pwBundleStep1').hidden = false;
-    });
     document.getElementById('pwBundleReestimate').addEventListener('click', function () {
         var ids = bundleMembers.map(function (m) { return m.task_id; });
         previewBundle(ids, {});
@@ -2543,11 +2483,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 return { task_id: m.task_id, title: m.title, breadcrumb: m.breadcrumb, quantity: m.quantity, unit: m.unit_label, minutes: m.minutes, has_volume: m.has_volume, scheduled: m.scheduled_elsewhere };
             });
             bundlePreviewCache = {};
-            document.getElementById('pwBundleStep1').hidden = true;
-            document.getElementById('pwBundleStep2').hidden = false;
             renderBundleMembers(); renderBundleSummary();
-            var first = bundleMembers[0];
-            document.getElementById('pwBundleTitle').value = first && first.breadcrumb ? (first.breadcrumb + ' (' + bundleMembers.length + ')') : (bundleMembers.length + ' ' + @json(__('topics')));
+            var titleElP = document.getElementById('pwBundleTitle');
+            if (titleElP && !titleElP.value.trim()) {
+                var first = bundleMembers[0];
+                titleElP.value = first && first.breadcrumb ? (first.breadcrumb + ' (' + bundleMembers.length + ')') : (bundleMembers.length + ' ' + @json(__('topics')));
+            }
             if (res.body.preview.total_minutes) document.getElementById('pwBundleTotal').value = res.body.preview.total_minutes;
             else document.getElementById('pwBundleTotal').value = '';
         }).catch(function () { showPwError(failMsg); });
@@ -2618,14 +2559,11 @@ document.addEventListener('DOMContentLoaded', function () {
             resetForm();
             bundleMembers = [];
             editingBundleId = null;
-            document.getElementById('pwBundleStep2').hidden = true;
-            document.getElementById('pwBundleStep1').hidden = false;
             refreshGoalCard();
             pwToast(@json(__('Bundle added.')));
         }).catch(function () { btn.disabled = false; btn.textContent = @json(__('Add to plan')); showPwError(failMsg); });
     });
     function loadBundleForEdit(id) {
-        document.getElementById('pwBundleStep1').hidden = true;
         document.getElementById('pwBundleStep2').hidden = false;
         document.getElementById('pwBundleMembers').innerHTML = '<div class="pw-skel">' + @json(__('Loading…')) + '</div>';
         fetch(@json(route('plans.bundles.show', ['item' => '__ID__'])).replace('__ID__', id), { headers: { 'Accept': 'application/json' } })
@@ -2640,7 +2578,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('pwBundleTitle').value = j.item.title || '';
                 document.getElementById('pwBundleTitle').disabled = closed;
                 bundleMembers = (j.members || []).map(function (m) {
-                    return { task_id: m.task_id, title: m.title, breadcrumb: null, quantity: m.planned_quantity, unit: null, minutes: m.minutes, has_volume: m.planned_quantity !== null, scheduled: null };
+                    return { task_id: m.task_id, title: m.title, breadcrumb: m.project || null, quantity: m.planned_quantity, unit: m.unit || null, minutes: m.minutes, has_volume: m.planned_quantity !== null, scheduled: null };
                 });
                 renderBundleMembers(); renderBundleSummary();
                 var addBtn = document.getElementById('pwBundleAdd');
@@ -3091,9 +3029,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var pwPoolBundleBtn = document.getElementById('pwPoolBundle');
     if (pwPoolBundleBtn) pwPoolBundleBtn.addEventListener('click', function () {
         if (poolChecked.size < 2) return;
-        if (typeof setMode === 'function') setMode('bundle');
-        if (typeof syncBundlePick === 'function') syncBundlePick();
-        if (typeof openModal === 'function') openModal();
+        openModal();
+        setMode('task');
+        pwRefreshMultiBar();
         closePool();
     });
 });

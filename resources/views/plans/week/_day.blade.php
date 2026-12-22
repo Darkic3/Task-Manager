@@ -79,22 +79,4 @@
             </div>
         @endif
     </div>
-    <div class="pw-day-foot">
-        <form class="pw-quickadd" data-quickadd data-date="{{ $day['date']->toDateString() }}" style="display:flex;gap:6px;width:100%;">
-            <input type="search" class="cu-input pw-quickadd-input" name="title" maxlength="255" autocomplete="off"
-                   placeholder="{{ __('Quick add…') }}" aria-label="{{ __('Quick add to this day') }}" style="flex:1;min-width:0;">
-            <input type="hidden" name="task_id" value="">
-            <button type="submit" class="pw-add-btn" style="flex:0 0 auto;min-width:44px;" aria-label="{{ __('Add') }}"><i class="bi bi-plus-lg"></i></button>
-            <button type="button" class="pw-add-btn pw-quickadd-details" style="flex:0 0 auto;" title="{{ __('Details') }}">{{ __('Details') }}</button>
-        </form>
-        <div class="pw-quickadd-results" hidden></div>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-            <button type="button" class="pw-add-btn" data-add="task" data-plans-add data-date="{{ $day['date']->toDateString() }}">
-                <i class="bi bi-check2-square"></i> {{ __('Task') }}
-            </button>
-            <button type="button" class="pw-add-btn" data-add="personal" data-date="{{ $day['date']->toDateString() }}">
-                <i class="bi bi-plus-lg"></i> {{ __('Personal') }}
-            </button>
-        </div>
-    </div>
 </section>
