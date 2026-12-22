@@ -229,6 +229,59 @@ footer { max-width: 100%; overflow-x: clip; }
 .pw-mini-btn:focus-visible, .pw-add-btn:focus-visible, .pw-day-toggle:focus-visible, .pw-jump a:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
 .pw-day-toggle { display: none; margin-inline-start: auto; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; width: 40px; height: 40px; font-size: 15px; color: #475569; cursor: pointer; flex-shrink: 0; }
 
+/* ── Bundle card ── */
+.pw-item.is-bundle {
+    background: linear-gradient(180deg, #faf5ff, #f5f3ff);
+    border-color: #e9d5ff; border-radius: 12px; padding: 9px 10px; gap: 8px;
+}
+.pw-item.is-bundle .pw-grip { color: #d8b4fe; }
+.pw-bundle-head { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 6px; }
+.pw-bundle-ico {
+    width: 24px; height: 24px; border-radius: 8px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #ede9fe; color: #7c3aed; font-size: 12px;
+}
+.pw-bundle-title { flex: 1; min-width: 0; margin: 0; color: #3b0764; }
+.pw-bundle-count {
+    flex-shrink: 0; font-size: 10.5px; font-weight: 800; color: #6d28d9;
+    background: #ede9fe; border-radius: 20px; padding: 2px 8px;
+    font-variant-numeric: tabular-nums; line-height: 1.5;
+}
+.pw-bundle-progress { height: 6px; border-radius: 3px; background: #ede9fe; overflow: hidden; margin-bottom: 6px; }
+.pw-bundle-progress > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg,#8b5cf6,#059669); transition: width .2s; }
+.pw-bundle-sub { font-size: 11px; font-weight: 700; color: #6b21a8; margin-bottom: 6px; }
+.pw-bundle-members { margin-bottom: 6px; }
+.pw-bundle-members > summary {
+    list-style: none; display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 800; color: #6d28d9; cursor: pointer; user-select: none;
+    padding: 4px 9px; border-radius: 8px; background: #ede9fe; min-height: 28px;
+}
+.pw-bundle-members > summary::-webkit-details-marker { display: none; }
+.pw-bundle-members > summary:hover { background: #ddd6fe; }
+.pw-bundle-members > summary i { font-size: 10px; transition: transform .15s; }
+.pw-bundle-members[open] > summary i { transform: rotate(180deg); }
+.pw-bundle-n { background: #fff; border-radius: 10px; padding: 0 6px; font-size: 10px; color: #6d28d9; }
+.pw-bundle-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.pw-bundle-row {
+    display: flex; align-items: center; gap: 6px; padding: 5px 7px; min-width: 0;
+    background: #fff; border: 1px solid #ede9fe; border-radius: 8px;
+    font-size: 11.5px; color: #334155;
+}
+.pw-bundle-row.is-done { background: #f0fdf4; border-color: #bbf7d0; }
+.pw-bundle-row.is-done .pw-bundle-name { color: #15803d; text-decoration: line-through; }
+.pw-bundle-check {
+    width: 26px; height: 26px; flex-shrink: 0; padding: 0; cursor: pointer;
+    border: 1px solid #e9d5ff; background: #faf5ff; border-radius: 7px;
+    color: #6d28d9; font-size: 14px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.pw-bundle-check:hover { border-color: #8b5cf6; }
+.pw-bundle-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-bundle-qty { flex-shrink: 0; font-size: 10.5px; color: #6b21a8; background: #ede9fe; border-radius: 10px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+.pw-bundle-link { flex-shrink: 0; color: #7c3aed; font-size: 12px; text-decoration: none; padding: 2px 4px; border-radius: 6px; }
+.pw-bundle-link:hover { background: #ede9fe; }
+.pw-bundle-check:focus-visible, .pw-bundle-members > summary:focus-visible, .pw-bundle-link:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+
 /* ── Mobile: single column accordion, today open ── */
 @media (max-width: 720px) {
     .pw-board { display: flex; flex-direction: column; overflow-x: visible; }
@@ -253,6 +306,9 @@ footer { max-width: 100%; overflow-x: clip; }
     .pw-mini-btn { width: 40px; height: 40px; font-size: 14px; }
     .pw-group-lbl { font-size: 11.5px; margin: 6px 2px; }
     .pw-drop { min-height: 44px; }
+    .pw-item.is-bundle { padding: 10px 11px; }
+    .pw-bundle-check { width: 34px; height: 34px; font-size: 16px; }
+    .pw-bundle-members > summary { min-height: 40px; }
 }
 
 /* ── Empty plan ── */
@@ -765,29 +821,19 @@ footer { max-width: 100%; overflow-x: clip; }
                 </div>
             </div>
 
+            {{-- Zone already decides the period, so only one picker is shown. --}}
+            <input type="hidden" id="pwPeriod" value="">
             <div class="pw-row">
                 <div class="pw-field">
                     <label class="cu-label" for="{{ app()->getLocale() === 'fa' ? 'pwDate-jalali' : 'pwDate' }}">{{ __('Date') }}</label>
                     <x-jalali-date name="pwDate" id="pwDate" class="cu-input" dir="ltr" autocomplete="off" />
                 </div>
                 <div class="pw-field">
-                    <label class="cu-label" for="pwPeriod">{{ __('Period') }}</label>
-                    <select id="pwPeriod" class="cu-select">
-                        <option value="">{{ __('Anytime') }}</option>
-                        @foreach($periodMeta as $pkey => $pmeta)
-                            @if($pkey !== '__none')
-                                <option value="{{ $pkey }}">{{ $pmeta['label'] }}</option>
-                            @endif
-                        @endforeach
+                    <label class="cu-label" for="pwZone">{{ __('Day zone') }}</label>
+                    <select id="pwZone" class="cu-select">
+                        <option value="">{{ __('No zone') }}</option>
                     </select>
                 </div>
-            </div>
-            <div class="pw-field">
-                <label class="cu-label" for="pwZone">{{ __('Day zone') }}</label>
-                <select id="pwZone" class="cu-select">
-                    <option value="">{{ __('No zone') }}</option>
-                </select>
-                <p class="cu-hint">{{ __('Optional. Choosing a zone fills the period.') }}</p>
             </div>
             <div class="pw-row">
                 <div class="pw-field">
@@ -1337,7 +1383,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (zoneSel) {
         zoneSel.addEventListener('change', function () {
             var opt = zoneSel.options[zoneSel.selectedIndex];
-            if (opt && opt.dataset.period) periodSel.value = opt.dataset.period;
+            periodSel.value = (opt && opt.dataset.period) ? opt.dataset.period : '';
         });
     }
     function pwSyncZonesForDate() { pwFillZones(dateInput.value, zoneSel ? zoneSel.value : ''); }

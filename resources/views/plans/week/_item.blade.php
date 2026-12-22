@@ -21,7 +21,7 @@
     $isWorkout = !empty($item->workout_day_id);
     $wsId = ($ws && isset($ws->id)) ? $ws->id : null;
 @endphp
-<div class="pw-item{{ $isDone ? ' is-done' : '' }}"
+<div class="pw-item{{ $isDone ? ' is-done' : '' }}{{ $isBundle ? ' is-bundle' : '' }}"
      draggable="true"
      data-item
      data-id="{{ $item->id }}"
@@ -38,32 +38,36 @@
      data-bundle="{{ $isBundle ? '1' : '0' }}>
     <span class="pw-grip" title="{{ __('Drag to move') }}"><i class="bi bi-grip-vertical"></i></span>
     <div class="pw-item-main">
-        <p class="pw-item-title">{{ $displayTitle }}</p>
         @if($isBundle)
-            <p style="margin:0 0 4px;font-size:11px;color:#64748b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ app_num($bTotal) }} {{ __('topics') }}@if($item->expected_quantity !== null) · {{ app_num(rtrim(rtrim(number_format((float) $item->expected_quantity, 1, '.', ''), '0'), '.')) }} {{ $item->quantity_unit ?? '' }}@endif @if($item->expected_minutes) · {{ app_num($item->expected_minutes) }}{{ __('min') }}@endif</p>
-            <div style="display:flex;gap:2px;margin:0 0 4px;" aria-hidden="true">
-                @foreach($bMembers as $bm)
-                    <span style="flex:1;height:5px;border-radius:3px;{{ ($bm->status ?? null) === 'done' ? 'background:#059669;' : 'background:#fff;border:1px solid #cbd5e1;' }}"></span>
-                @endforeach
+            <div class="pw-bundle-head">
+                <span class="pw-bundle-ico" aria-hidden="true"><i class="bi bi-collection"></i></span>
+                <p class="pw-item-title pw-bundle-title">{{ $displayTitle }}</p>
+                <span class="pw-bundle-count">{{ app_num($bDone) }}/{{ app_num($bTotal) }}</span>
             </div>
-            <p style="margin:0 0 4px;font-size:11px;font-weight:800;color:#065f46;font-variant-numeric:tabular-nums;">{{ app_num($bDone) }}/{{ app_num($bTotal) }}</p>
-            <details style="margin:0 0 4px;">
-                <summary style="font-size:11.5px;font-weight:800;color:#047857;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;">{{ __('Members') }}</summary>
-                <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+            <div class="pw-bundle-progress" role="img" aria-label="{{ app_num($bDone) }}/{{ app_num($bTotal) }}">
+                <span style="width:{{ $bTotal > 0 ? (int) round($bDone / $bTotal * 100) : 0 }}%;"></span>
+            </div>
+            <p class="pw-bundle-sub">{{ app_num($bTotal) }} {{ __('topics') }}</p>
+            <details class="pw-bundle-members">
+                <summary><i class="bi bi-chevron-down" aria-hidden="true"></i> {{ __('Members') }} <span class="pw-bundle-n">{{ app_num($bTotal) }}</span></summary>
+                <div class="pw-bundle-list">
                     @foreach($bMembers as $bm)
-                        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#334155;">
-                            <button type="button" data-bundle-check data-task="{{ $bm->task_id }}" data-checked="{{ ($bm->status ?? null) === 'done' ? '1' : '0' }}" aria-label="{{ __('Toggle member') }}" style="width:44px;height:44px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;cursor:pointer;flex-shrink:0;">{{ ($bm->status ?? null) === 'done' ? '☑' : '☐' }}</button>
-                            <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
-                            @if($bm->planned_quantity !== null)<span style="color:#94a3b8;font-variant-numeric:tabular-nums;">{{ app_num(rtrim(rtrim(number_format((float) $bm->planned_quantity, 1, '.', ''), '0'), '.')) }} {{ $bm->quantity_unit ?? '' }}</span>@endif
-                            <a href="{{ route('tasks.show', $bm->task_id) }}" style="color:#059669;font-size:11px;" aria-label="{{ __('Open task') }}">↗</a>
+                        @php $bmDone = ($bm->status ?? null) === 'done'; @endphp
+                        <div class="pw-bundle-row{{ $bmDone ? ' is-done' : '' }}">
+                            <button type="button" class="pw-bundle-check" data-bundle-check data-task="{{ $bm->task_id }}" data-checked="{{ $bmDone ? '1' : '0' }}" aria-pressed="{{ $bmDone ? 'true' : 'false' }}" aria-label="{{ __('Toggle member') }}">{{ $bmDone ? '☑' : '☐' }}</button>
+                            <span class="pw-bundle-name">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
+                            @if($bm->planned_quantity !== null)<span class="pw-bundle-qty">{{ app_num(rtrim(rtrim(number_format((float) $bm->planned_quantity, 1, '.', ''), '0'), '.')) }} {{ $bm->quantity_unit ?? '' }}</span>@endif
+                            <a class="pw-bundle-link" href="{{ route('tasks.show', $bm->task_id) }}" aria-label="{{ __('Open task') }}"><i class="bi bi-box-arrow-up-left" aria-hidden="true"></i></a>
                         </div>
                     @endforeach
                 </div>
             </details>
+        @else
+            <p class="pw-item-title">{{ $displayTitle }}</p>
         @endif
         <div class="pw-item-meta">
             @if($isBundle)
-                <span class="pw-chip" style="background:#ede9fe;color:#5b21b6;"><i class="bi bi-collection"></i> {{ __('Bundle') }}</span>
+                {{-- bundle type is shown by the card header icon --}}
             @elseif($item->task?->project)
                 <span class="pw-chip project"><i class="bi bi-folder"></i> {{ $item->task->project->name }}</span>
             @elseif($item->task_id)
