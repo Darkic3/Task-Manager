@@ -41,15 +41,15 @@
         @if($isBundle)
             <div class="pw-bundle-head">
                 <span class="pw-bundle-ico" aria-hidden="true"><i class="bi bi-collection"></i></span>
-                <p class="pw-item-title pw-bundle-title">{{ $displayTitle }}</p>
+                <p class="pw-item-title pw-bundle-title" title="{{ $displayTitle }}">{{ $displayTitle }}</p>
             </div>
             <div class="pw-bundle-status">
-                <div class="pw-bundle-progress" role="img" aria-label="{{ app_num($bDone) }} / {{ app_num($bTotal) }}">
+                <div class="pw-bundle-progress" role="img" aria-label="{{ __(':done of :total done', ['done' => app_num($bDone), 'total' => app_num($bTotal)]) }}">
                     <span style="width:{{ $bTotal > 0 ? (int) round($bDone / $bTotal * 100) : 0 }}%;"></span>
                 </div>
-                <span class="pw-bundle-count">{{ app_num($bDone) }}/{{ app_num($bTotal) }}</span>
+                <span class="pw-bundle-count">{{ __(':done of :total done', ['done' => app_num($bDone), 'total' => app_num($bTotal)]) }}</span>
             </div>
-            <p class="pw-bundle-sub">{{ app_num($bTotal) }} {{ __('topics') }} · {{ app_num($bDone) }} {{ __('done') }}</p>
+            <p class="pw-bundle-sub">{{ app_num($bTotal) }} {{ __('topics') }}@if($item->expected_minutes) · {{ app_num($item->expected_minutes) }} {{ __('min') }}@endif</p>
             <details class="pw-bundle-members">
                 <summary>
                     <span class="pw-bundle-sum-l"><i class="bi bi-chevron-down" aria-hidden="true"></i> {{ __('Members') }}</span>
