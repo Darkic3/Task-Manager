@@ -42,26 +42,40 @@
             <div class="pw-bundle-head">
                 <span class="pw-bundle-ico" aria-hidden="true"><i class="bi bi-collection"></i></span>
                 <p class="pw-item-title pw-bundle-title">{{ $displayTitle }}</p>
+            </div>
+            <div class="pw-bundle-status">
+                <div class="pw-bundle-progress" role="img" aria-label="{{ app_num($bDone) }} / {{ app_num($bTotal) }}">
+                    <span style="width:{{ $bTotal > 0 ? (int) round($bDone / $bTotal * 100) : 0 }}%;"></span>
+                </div>
                 <span class="pw-bundle-count">{{ app_num($bDone) }}/{{ app_num($bTotal) }}</span>
             </div>
-            <div class="pw-bundle-progress" role="img" aria-label="{{ app_num($bDone) }}/{{ app_num($bTotal) }}">
-                <span style="width:{{ $bTotal > 0 ? (int) round($bDone / $bTotal * 100) : 0 }}%;"></span>
-            </div>
-            <p class="pw-bundle-sub">{{ app_num($bTotal) }} {{ __('topics') }}</p>
+            <p class="pw-bundle-sub">{{ app_num($bTotal) }} {{ __('topics') }} · {{ app_num($bDone) }} {{ __('done') }}</p>
             <details class="pw-bundle-members">
-                <summary><i class="bi bi-chevron-down" aria-hidden="true"></i> {{ __('Members') }} <span class="pw-bundle-n">{{ app_num($bTotal) }}</span></summary>
+                <summary>
+                    <span class="pw-bundle-sum-l"><i class="bi bi-chevron-down" aria-hidden="true"></i> {{ __('Members') }}</span>
+                    <span class="pw-bundle-n">{{ app_num($bTotal) }}</span>
+                </summary>
                 <div class="pw-bundle-list">
                     @foreach($bMembers as $bm)
                         @php $bmDone = ($bm->status ?? null) === 'done'; @endphp
                         <div class="pw-bundle-row{{ $bmDone ? ' is-done' : '' }}">
                             <button type="button" class="pw-bundle-check" data-bundle-check data-task="{{ $bm->task_id }}" data-checked="{{ $bmDone ? '1' : '0' }}" aria-pressed="{{ $bmDone ? 'true' : 'false' }}" aria-label="{{ __('Toggle member') }}">{{ $bmDone ? '☑' : '☐' }}</button>
                             <span class="pw-bundle-name">{{ $bm->task?->title ?? ('#'.$bm->task_id) }}</span>
-                            @if($bm->planned_quantity !== null)<span class="pw-bundle-qty">{{ app_num(rtrim(rtrim(number_format((float) $bm->planned_quantity, 1, '.', ''), '0'), '.')) }} {{ $bm->quantity_unit ?? '' }}</span>@endif
-                            <a class="pw-bundle-link" href="{{ route('tasks.show', $bm->task_id) }}" aria-label="{{ __('Open task') }}"><i class="bi bi-box-arrow-up-left" aria-hidden="true"></i></a>
+                            <div class="pw-bundle-meta">
+                                @if($bm->planned_quantity !== null)<span class="pw-bundle-qty">{{ app_num(rtrim(rtrim(number_format((float) $bm->planned_quantity, 1, '.', ''), '0'), '.')) }} {{ $bm->quantity_unit ?? '' }}</span>@endif
+                                <a class="pw-bundle-link" href="{{ route('tasks.show', $bm->task_id) }}" aria-label="{{ __('Open task') }}"><i class="bi bi-box-arrow-up-left" aria-hidden="true"></i></a>
+                            </div>
                         </div>
                     @endforeach
                 </div>
             </details>
+            @php $bUnrecorded = isset($unrecordedBundles) && isset($unrecordedBundles[(int) $item->id]); @endphp
+            @if($bUnrecorded)
+                <div class="pw-bundle-note">
+                    <span>{{ __('Result not recorded') }}</span>
+                    <button type="button" data-bundle-finish="{{ $item->id }}">{{ __('Record result') }}</button>
+                </div>
+            @endif
         @else
             <p class="pw-item-title">{{ $displayTitle }}</p>
         @endif
@@ -137,13 +151,7 @@
     </div>
     <div class="pw-item-actions">
         @if($isBundle)
-            @php $bUnrecorded = isset($unrecordedBundles) && isset($unrecordedBundles[(int) $item->id]); @endphp
-            @if($bUnrecorded)
-                <span class="pw-chip" style="background:#f8fafc;border:1px dashed #cbd5e1;color:#475569;">{{ __('Result not recorded') }}</span>
-            @endif
-            @if($bUnrecorded)
-                <button type="button" class="pw-mini-btn pw-primary-act" data-bundle-finish="{{ $item->id }}" title="{{ __('Record result') }}" aria-label="{{ __('Record result') }}" style="border-color:#059669;color:#059669;width:auto;padding:0 10px;min-height:44px;font-size:12px;font-weight:800;">{{ __('Record') }}</button>
-            @else
+            @if(!$bUnrecorded)
                 <button type="button" class="pw-mini-btn pw-primary-act" data-bundle-timer="{{ $item->id }}" title="{{ __('Start') }}" aria-label="{{ __('Start') }}" style="border-color:#059669;color:#059669;"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
             @endif
             <details class="pw-item-menu">
