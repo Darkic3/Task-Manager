@@ -66,6 +66,7 @@ class PlanWeekController extends Controller
                 'items.task.project' => fn ($q) => $q->select('id', 'name'),
                 'items.members.task' => fn ($q) => $q->select('id', 'title', 'project_id', 'status'),
                 'items.members.task.project' => fn ($q) => $q->select('id', 'name'),
+                'items.zone' => fn ($q) => $q->select('id', 'name', 'legacy_period'),
             ])
             ->first();
 
@@ -188,6 +189,16 @@ class PlanWeekController extends Controller
             $days[$k]['isRest'] = ! empty($restDays[$key]);
             $days[$k]['unplanned'] = $reviewDays[$key] ?? [];
             $days[$k]['planned'] = (int) $d['items']->sum('expected_minutes');
+            // Zones applicable on this date (weekday rules + overrides), so
+            // the add/edit modal can offer the right zone per day.
+            $days[$k]['zones'] = collect(app(\App\Services\DayZoneService::class)->resolveForDate($user, $d['date']))
+                ->map(fn ($row) => [
+                    'id' => (int) $row['zone']->id,
+                    'name' => (string) $row['name'],
+                    'start_time' => $row['start_time'],
+                    'end_time' => $row['end_time'],
+                    'period' => $row['zone']->legacy_period,
+                ])->values()->all();
         }
 
         // Project picker for pw-modal: same order as Tasks > Projects view

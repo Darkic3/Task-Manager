@@ -30,6 +30,7 @@
      data-start-time="{{ $item->start_time ? substr((string) $item->start_time, 0, 5) : '' }}"
      data-end-time="{{ $item->end_time ? substr((string) $item->end_time, 0, 5) : '' }}"
      data-task-id="{{ $item->task_id ?? '' }}"
+     data-zone-id="{{ $item->day_zone_id ?? '' }}"
      data-title="{{ $item->title ?? '' }}"
      data-expected-minutes="{{ $item->expected_minutes ?? '' }}"
      data-expected-quantity="{{ $item->expected_quantity !== null ? rtrim(rtrim(number_format((float) $item->expected_quantity, 2, '.', ''), '0'), '.') : '' }}"
@@ -71,6 +72,9 @@
                 <span class="pw-chip" style="background:#ede9fe;color:#5b21b6;"><i class="bi bi-lightning-charge"></i> {{ __('Workout') }}</span>
             @else
                 <span class="pw-chip standalone"><i class="bi bi-sticky"></i> {{ __('Personal') }}</span>
+            @endif
+            @if($item->zone)
+                <span class="pw-chip" style="background:#e0f2fe;color:#075985;"><i class="bi bi-broadcast-pin"></i> {{ $item->zone->name }}</span>
             @endif
             @if($item->start_time && $item->end_time)
                 <span class="pw-chip"><i class="bi bi-clock"></i> {{ substr((string) $item->start_time, 0, 5) }}–{{ substr((string) $item->end_time, 0, 5) }}</span>

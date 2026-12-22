@@ -179,6 +179,16 @@ footer { max-width: 100%; overflow-x: clip; }
 }
 .pw-add-btn i { flex-shrink: 0; }
 .pw-add-btn:hover { border-color: #059669; color: #059669; background: #ecfdf5; }
+.pw-day-add {
+    margin-inline-start: auto; width: 34px; height: 34px; border-radius: 50%;
+    border: none; background: linear-gradient(135deg,#059669,#0d9488); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; cursor: pointer; flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(5,150,105,.3);
+}
+.pw-day-add:hover { filter: brightness(1.08); }
+.pw-day-add:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+@media(max-width:720px){ .pw-day-add { width: 40px; height: 40px; font-size: 17px; } }
 @media(max-width:720px){
     .pw-day-foot{ padding: 10px; }
     .pw-add-btn{ min-height: 44px; font-size: 12.5px; }
@@ -462,6 +472,7 @@ footer { max-width: 100%; overflow-x: clip; }
 .pw-quickadd-input { font-size:14px; }
 .pw-board[data-mode="review"] .pw-quickadd,
 .pw-board[data-mode="review"] .pw-day-foot .pw-add-btn[data-add],
+.pw-board[data-mode="review"] .pw-day-add,
 .pw-board[data-mode="review"] ~ #pwFab { display:none !important; }
 /* compact card: one-line title + one-line meta; share chips on hover/focus only */
 .pw-item-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -828,6 +839,13 @@ footer { max-width: 100%; overflow-x: clip; }
                     </select>
                 </div>
             </div>
+            <div class="pw-field">
+                <label class="cu-label" for="pwZone">{{ __('Day zone') }}</label>
+                <select id="pwZone" class="cu-select">
+                    <option value="">{{ __('No zone') }}</option>
+                </select>
+                <p class="cu-hint">{{ __('Optional. Choosing a zone fills the period.') }}</p>
+            </div>
             <div class="pw-row">
                 <div class="pw-field">
                     <label class="cu-label" for="pwStart">{{ __('Start') }}</label>
@@ -975,6 +993,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var storeUrl = @json(route('plans.items.store'));
     var bulkUrl = @json(route('plans.items.bulk'));
     var weekStart = @json($week->toDateString());
+    var pwDayZones = @json(collect($days)->mapWithKeys(fn ($d) => [$d['date']->toDateString() => $d['zones'] ?? []])->all());
 
     function post(url, data) {
         return fetch(url, {
@@ -1221,6 +1240,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var titleInput = document.getElementById('pwTitle');
     var dateInput = document.getElementById('pwDate');
     var periodSel = document.getElementById('pwPeriod');
+    var zoneSel = document.getElementById('pwZone');
     var startInput = document.getElementById('pwStart');
     var endInput = document.getElementById('pwEnd');
     var minutesInput = document.getElementById('pwMinutes');
@@ -1340,6 +1360,7 @@ document.addEventListener('DOMContentLoaded', function () {
         titleInput.value = '';
         startInput.value = '';
         endInput.value = '';
+        if (zoneSel) zoneSel.value = '';
         minutesInput.value = '';
         qtyInput.value = '';
         qtyUnitInput.value = '';
@@ -1349,19 +1370,57 @@ document.addEventListener('DOMContentLoaded', function () {
         setMode('task');
     }
 
-    board.querySelectorAll('[data-add]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            lastOpener = btn;
-            resetForm();
-            pwSetDate(btn.dataset.date);
-            periodSel.value = '';
-            setMode(btn.dataset.add === 'personal' ? 'personal' : 'task');
-            openModal();
-            if (mode === 'task') {
-                searchInput.focus();
-                if (typeof pwFetchBrowse === 'function') pwFetchBrowse();
-            } else titleInput.focus();
+    function pwFillZones(dateKey, selectedId) {
+        if (!zoneSel) return;
+        var zones = pwDayZones[dateKey] || [];
+        zoneSel.innerHTML = '';
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = @json(__('No zone'));
+        zoneSel.appendChild(none);
+        zones.forEach(function (z) {
+            var o = document.createElement('option');
+            o.value = String(z.id);
+            var range = (z.start_time && z.end_time)
+                ? ' (' + String(z.start_time).slice(0, 5) + '–' + String(z.end_time).slice(0, 5) + ')'
+                : '';
+            o.textContent = z.name + range;
+            o.dataset.period = z.period || '';
+            zoneSel.appendChild(o);
         });
+        zoneSel.value = selectedId ? String(selectedId) : '';
+        if (zoneSel.value !== String(selectedId || '')) zoneSel.value = '';
+    }
+    if (zoneSel) {
+        zoneSel.addEventListener('change', function () {
+            var opt = zoneSel.options[zoneSel.selectedIndex];
+            if (opt && opt.dataset.period) periodSel.value = opt.dataset.period;
+        });
+    }
+    function pwSyncZonesForDate() { pwFillZones(dateInput.value, zoneSel ? zoneSel.value : ''); }
+    dateInput.addEventListener('change', pwSyncZonesForDate);
+    var jalaliDateInput = document.getElementById('pwDate-jalali');
+    if (jalaliDateInput) jalaliDateInput.addEventListener('change', function () { setTimeout(pwSyncZonesForDate, 0); });
+
+    function pwOpenAddFor(btn) {
+        lastOpener = btn;
+        resetForm();
+        pwSetDate(btn.dataset.date);
+        pwFillZones(btn.dataset.date, '');
+        periodSel.value = '';
+        setMode(btn.dataset.add === 'personal' ? 'personal' : 'task');
+        openModal();
+        if (mode === 'task') {
+            searchInput.focus();
+            if (typeof pwFetchBrowse === 'function') pwFetchBrowse();
+        } else titleInput.focus();
+    }
+    /* Delegated so the + button keeps working after a column refresh. */
+    board.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-day-add], [data-add]') : null;
+        if (!btn || !board.contains(btn)) return;
+        e.preventDefault();
+        pwOpenAddFor(btn);
     });
 
     var searchTimer = null;
@@ -1958,6 +2017,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var payload = {
             date: dateInput.value,
             period: periodSel.value === '' ? null : periodSel.value,
+            day_zone_id: zoneSel && zoneSel.value !== '' ? parseInt(zoneSel.value, 10) : null,
             start_time: startInput.value === '' ? null : startInput.value,
             end_time: endInput.value === '' ? null : endInput.value,
             expected_minutes: minutesInput.value === '' ? null : parseInt(minutesInput.value, 10),
@@ -2140,6 +2200,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 editingId = null;
                 setMode('bundle');
                 pwSetDate(card.dataset.date);
+                pwFillZones(card.dataset.date, card.dataset.zoneId || '');
                 periodSel.value = card.dataset.period || '';
                 startInput.value = card.dataset.startTime || '';
                 endInput.value = card.dataset.endTime || '';
@@ -2160,6 +2221,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 titleInput.value = card.dataset.title;
             }
             pwSetDate(card.dataset.date);
+            pwFillZones(card.dataset.date, card.dataset.zoneId || '');
             periodSel.value = card.dataset.period || '';
             startInput.value = card.dataset.startTime || '';
             endInput.value = card.dataset.endTime || '';
@@ -2532,7 +2594,7 @@ document.addEventListener('DOMContentLoaded', function () {
             period: periodSel.value === '' ? null : periodSel.value,
             start_time: startInput.value === '' ? null : startInput.value,
             end_time: endInput.value === '' ? null : endInput.value,
-            day_zone_id: null,
+            day_zone_id: zoneSel && zoneSel.value !== '' ? parseInt(zoneSel.value, 10) : null,
             title: document.getElementById('pwBundleTitle').value.trim() || null,
             total_minutes: document.getElementById('pwBundleTotal').value === '' ? null : parseInt(document.getElementById('pwBundleTotal').value, 10),
             members: bundleMembers.map(function (m) { return { task_id: m.task_id, planned_quantity: m.quantity, quantity_unit: m.unit, planned_minutes: m.minutes }; }),
@@ -2571,6 +2633,10 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (j) {
                 if (!j.ok) { showPwError(failMsg); return; }
                 var closed = !!j.item.session_closed_at;
+                pwSetDate(j.item.date || dateInput.value);
+                pwFillZones(j.item.date || dateInput.value, j.item.day_zone_id || '');
+                startInput.value = j.item.start_time || '';
+                endInput.value = j.item.end_time || '';
                 document.getElementById('pwBundleTitle').value = j.item.title || '';
                 document.getElementById('pwBundleTitle').disabled = closed;
                 bundleMembers = (j.members || []).map(function (m) {
@@ -2752,6 +2818,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function openModalPrefill(o) {
         resetForm();
         pwSetDate(o.date);
+        pwFillZones(o.date, '');
         periodSel.value = '';
         if (o.taskId) {
             setMode('task');

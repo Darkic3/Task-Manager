@@ -17,7 +17,8 @@
         <span class="pw-day-count" data-day-count>{{ app_num($day['items']->count()) }}</span>
         @if($day['isToday'])<span class="pw-today-dot">{{ __('Today') }}</span>@endif
         @if($isRest)<span class="pw-rest-dot" title="{{ __('Rest day') }}">🌙</span>@endif
-        <a class="pw-mini-btn" href="{{ route('planner.index', ['view' => 'day', 'date' => $day['date']->toDateString()]) }}" style="margin-inline-start:auto;" title="{{ __('Day details') }}" aria-label="{{ __('Day details') }}"><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <button type="button" class="pw-day-add" data-day-add data-date="{{ $day['date']->toDateString() }}" title="{{ __('Add to this day') }}" aria-label="{{ __('Add to this day') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+        <a class="pw-mini-btn" href="{{ route('planner.index', ['view' => 'day', 'date' => $day['date']->toDateString()]) }}" title="{{ __('Day details') }}" aria-label="{{ __('Day details') }}"><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         <button type="button" class="pw-day-toggle" data-day-toggle aria-expanded="true" aria-label="{{ __('Collapse day') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
     </div>
     @if($capPct !== null)

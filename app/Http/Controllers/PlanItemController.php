@@ -491,6 +491,15 @@ class PlanItemController extends Controller
         $date = Carbon::parse($data['date'])->toDateString();
         abort_unless($plan->contains($date), 422, __('The date is outside the selected week.'));
 
+        // Zone is the source of truth: when only a zone is picked, mirror its
+        // legacy period so the card lands in the matching day group.
+        if (! empty($data['day_zone_id']) && empty($data['period'])) {
+            $zone = DayZone::where('id', $data['day_zone_id'])->where('user_id', $user->id)->first();
+            if ($zone && $zone->legacy_period) {
+                $data['period'] = $zone->legacy_period;
+            }
+        }
+
         // G1: a parent task becomes a bundle (or its single remaining leaf)
         // instead of a plain single-task card.
         if (! empty($data['task_id']) && Task::where('parent_id', $data['task_id'])->exists()) {
@@ -583,6 +592,13 @@ class PlanItemController extends Controller
 
         $date = Carbon::parse($data['date'])->toDateString();
         abort_unless($plan->contains($date), 422, __('The date is outside the selected week.'));
+
+        if (! empty($data['day_zone_id']) && empty($data['period'])) {
+            $zone = DayZone::where('id', $data['day_zone_id'])->where('user_id', $user->id)->first();
+            if ($zone && $zone->legacy_period) {
+                $data['period'] = $zone->legacy_period;
+            }
+        }
 
         // Only open tasks in active projects (or no project) can be allocated.
         $allowedIds = Project::activeIdsForUser($user->id);
@@ -1254,6 +1270,9 @@ class PlanItemController extends Controller
             'task_status' => $item->task?->status,
             'date' => $item->date->toDateString(),
             'period' => $item->period,
+            'start_time' => $item->start_time ? substr((string) $item->start_time, 0, 5) : null,
+            'end_time' => $item->end_time ? substr((string) $item->end_time, 0, 5) : null,
+            'day_zone_id' => $item->day_zone_id,
             'expected_minutes' => $item->expected_minutes,
             'expected_quantity' => $item->expected_quantity !== null ? (float) $item->expected_quantity : null,
             'quantity_unit' => $item->quantity_unit,
