@@ -344,36 +344,14 @@
     paintGaps(mins);
   }
 
-  /* One live marker on the rail: the real clock, placed inside the now zone. */
-  function paintNowLine(nowZone, mins) {
+  /* The current zone already has its own green header. Never draw a floating
+     clock over the rows; just clear any older marker. */
+  function paintNowLine() {
     var col = body.querySelector('.pl-today-railcol');
     if (!col) return;
-    var today = new Date();
-    var todayKey = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
     var mark = col.querySelector('.pl-today-nowmark');
-    if (!nowZone || date !== todayKey) {
-      col.style.removeProperty('--plt-now-line');
-      if (mark) mark.remove();
-      return;
-    }
-    var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
-    var y = top;
-    var start = toMinutes(nowZone.getAttribute('data-start'));
-    var end = toMinutes(nowZone.getAttribute('data-end'));
-    if (start !== null && end !== null && end > start) {
-      var ratio = Math.max(0, Math.min(1, ((mins || 0) - start) / (end - start)));
-      y = top + ratio * nowZone.offsetHeight;
-    }
-    col.style.setProperty('--plt-now-line', y.toFixed(1) + 'px');
-    if (!mark) {
-      mark = document.createElement('span');
-      mark.className = 'pl-today-nowmark';
-      col.appendChild(mark);
-    }
-    mark.style.top = y.toFixed(1) + 'px';
-    mark.dir = 'ltr';
-    mark.title = i18n.now;
-    mark.textContent = pad2(Math.floor((mins || 0) / 60)) + ':' + pad2((mins || 0) % 60);
+    if (mark) mark.remove();
+    col.style.removeProperty('--plt-now-line');
   }
 
   /* Only future gaps of today stay hidden; short gaps show as a quiet notch. */

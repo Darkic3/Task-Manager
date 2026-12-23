@@ -652,36 +652,15 @@
     });
   }
 
-  /* One live marker on the rail: the real clock, placed inside the now zone. */
+  /* Mark overlapping clocked rows. The current zone is shown by its own
+     green header; no floating clock is drawn over the rows. */
   function paintRail() {
     var col = body.querySelector('.pl-today-railcol');
     if (!col) return;
     markOverlaps();
-    var nowZone = col.querySelector('.pl-today-group.is-now');
     var mark = col.querySelector('.pl-today-nowmark');
-    if (!nowZone || date !== todayStr()) {
-      col.style.removeProperty('--plt-now-line');
-      if (mark) mark.remove();
-      return;
-    }
-    var top = Math.max(0, nowZone.offsetTop - col.offsetTop);
-    var y = top;
-    var start = toMinutes(nowZone.getAttribute('data-start'));
-    var end = toMinutes(nowZone.getAttribute('data-end'));
-    if (start !== null && end !== null && end > start) {
-      var ratio = Math.max(0, Math.min(1, (state.nowMin - start) / (end - start)));
-      y = top + ratio * nowZone.offsetHeight;
-    }
-    col.style.setProperty('--plt-now-line', y.toFixed(1) + 'px');
-    if (!mark) {
-      mark = document.createElement('span');
-      mark.className = 'pl-today-nowmark';
-      col.appendChild(mark);
-    }
-    mark.style.top = y.toFixed(1) + 'px';
-    mark.dir = 'ltr';
-    mark.title = (state.labels && state.labels.now) || i18n.now || 'Now';
-    mark.textContent = num(state.clock);
+    if (mark) mark.remove();
+    col.style.removeProperty('--plt-now-line');
   }
 
   /* ── store helpers ──────────────────────────────────────────── */

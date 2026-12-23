@@ -1781,20 +1781,9 @@
     #plTodayHost .pl-today-routine-strip .pl-today-row.is-routine { padding-inline-start: 10px; }
 }
 
-/* ═══ V3: live now marker, zone meter, row overlap marks, 2-line titles ═ */
-#plTodayHost .pl-today-nowmark {
-    position: absolute; inset-inline-start: 0; width: 58px; text-align: end;
-    transform: translateY(-50%); z-index: 4; pointer-events: none;
-    padding-inline-end: 2px; line-height: 1.7;
-    font-size: 10.5px; font-weight: 700; color: var(--pt-ok);
-    font-variant-numeric: tabular-nums; direction: ltr;
-    background: var(--pt-surface); border-radius: 6px;
-}
-#plTodayHost .pl-today-nowmark::after {
-    content: ''; position: absolute; top: 50%; inset-inline-start: 8px; width: 8px; height: 8px;
-    margin-top: -4px; border-radius: 50%; background: var(--pt-ok);
-    box-shadow: 0 0 0 3px var(--pt-ok-soft);
-}
+/* ═══ V3: zone meter, row overlap marks, 2-line titles ═══════════ */
+/* the old floating clock over rows is gone; the now zone keeps its green header */
+#plTodayHost .pl-today-nowmark { display: none !important; }
 
 /* zone capacity meter in the header */
 #plTodayHost .pl-today-group.is-zone .pl-today-group-meter {
