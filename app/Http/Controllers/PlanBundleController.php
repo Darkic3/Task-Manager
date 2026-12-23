@@ -255,6 +255,16 @@ class PlanBundleController extends Controller
         return response()->json(['ok' => true, 'task_id' => $task, 'status' => $member->status]);
     }
 
+    /** Undo a recorded result and return the box to not done. */
+    public function revert(Request $request, PlanItem $item)
+    {
+        abort_if((int) $item->user_id !== (int) Auth::id(), 403);
+        abort_if(! $item->is_bundle, 422, __('Not a bundle.'));
+        \App\Services\Plan\BundleSessionService::revert($request->user(), $item);
+
+        return response()->json(['ok' => true]);
+    }
+
     public function finish(FinishBundleRequest $request, PlanItem $item)
     {
         abort_if($item->user_id !== Auth::id(), 403);

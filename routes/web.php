@@ -485,6 +485,7 @@ Route::patch('/time/entries/{entry}/duration', [TimeTrackingController::class, '
     Route::get('/plans/bundles/{item}/candidates', [PlanBundleController::class, 'candidates'])->name('plans.bundles.candidates');
     Route::patch('/plans/bundles/{item}/members/{task}', [PlanBundleController::class, 'updateMember'])->name('plans.bundles.members.update');
     Route::post('/plans/bundles/{item}/finish', [PlanBundleController::class, 'finish'])->name('plans.bundles.finish');
+    Route::post('/plans/bundles/{item}/revert', [PlanBundleController::class, 'revert'])->name('plans.bundles.revert');
     Route::get('/plans/bundles/{item}/finish-sheet', [PlanBundleController::class, 'finishSheet'])->name('plans.bundles.finish-sheet');
     Route::get('/plans/bundles/{item}', [PlanBundleController::class, 'show'])->name('plans.bundles.show');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');

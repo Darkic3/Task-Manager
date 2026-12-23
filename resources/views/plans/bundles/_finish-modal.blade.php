@@ -65,6 +65,21 @@
 }
 .bf-summary[hidden] { display: none; }
 .bf-summary b { font-weight: 700; color: var(--bf-ink); }
+.bf-undo {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; border-radius: 8px;
+    background: var(--bf-danger-soft); border: 1px solid color-mix(in srgb, var(--bf-danger) 25%, #fff);
+    color: var(--bf-danger); font-size: 12px; font-weight: 500;
+}
+.bf-undo[hidden] { display: none; }
+.bf-undo span { flex: 1 1 160px; min-width: 0; }
+.bf-undo button {
+    flex: 0 0 auto; min-height: 34px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--bf-danger) 40%, #fff);
+    background: var(--bf-surface); color: var(--bf-danger);
+    font: inherit; font-size: 12px; font-weight: 600;
+}
+.bf-undo button:disabled { opacity: .55; cursor: default; }
 .bf-quick { display: flex; gap: 8px; }
 .bf-quick button {
     flex: 1; min-height: 40px; border-radius: 8px; cursor: pointer;
@@ -131,6 +146,7 @@
     #bundleFinishBackdrop .pw-modal { width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
     #bundleFinishBackdrop .bf-member-states button,
     #bundleFinishBackdrop .bf-qty { min-height: 44px; }
+    .bf-undo button { min-height: 44px; }
 }
 </style>
 <div class="pw-modal-backdrop" id="bundleFinishBackdrop" hidden>
@@ -144,6 +160,10 @@
         <div class="pw-modal-body" id="bundleFinishBody">
             <p class="cu-hint" id="bundleFinishMeta"></p>
             <div class="bf-summary" id="bundleFinishSummary" hidden></div>
+            <div class="bf-undo" id="bundleUndoBox" hidden>
+                <span>{{ __('Result recorded. Edit and save, or undo it.') }}</span>
+                <button type="button" id="bundleUndo">{{ __('Undo result') }}</button>
+            </div>
             <div class="bf-quick">
                 <button type="button" id="bundleAllDone">{{ __('Did all of it') }}</button>
                 <button type="button" id="bundleSomeDone">{{ __('Did part of it') }}</button>
@@ -202,6 +222,8 @@
         error: @json(__('Error')),
         pages: @json(__('pages')),
         done: @json(__('Done')),
+        undone: @json(__('Result undone')),
+        undoConfirm: @json(__('Undo this result and return the box to not done?')),
     };
     var backdrop = document.getElementById('bundleFinishBackdrop');
     if (!backdrop) return;
@@ -248,6 +270,7 @@
             var status = document.getElementById('bundleFinishStatus');
             status.hidden = !state.closed;
             status.textContent = state.closed ? L.done : '';
+            document.getElementById('bundleUndoBox').hidden = !state.closed;
             paintSummary();
             paintActivity();
             renderMembers();
@@ -268,6 +291,17 @@
     }
 
     function closeFinish() { backdrop.hidden = true; }
+    function refreshAfterResult() {
+        if (window.PlannerTodayVue && window.PlannerTodayVue.refreshRow) {
+            window.PlannerTodayVue.refreshRow('plan:' + state.itemId);
+        } else if (window.PlannerToday && window.PlannerToday.refresh) {
+            window.PlannerToday.refresh();
+        }
+    }
+    function showErr(msg) {
+        document.getElementById('bundleFinishErrorText').textContent = msg || L.error;
+        document.getElementById('bundleFinishError').hidden = false;
+    }
     window.openBundleFinish = openFinish;
     backdrop.addEventListener('click', function (e) { if (e.target === backdrop || e.target.closest('[data-bundle-close]')) closeFinish(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !backdrop.hidden) closeFinish(); });
@@ -337,6 +371,30 @@
         paintSummary();
     }
 
+    document.getElementById('bundleUndo').addEventListener('click', function () {
+        if (!state.closed || !state.itemId) return;
+        if (!window.confirm(L.undoConfirm)) return;
+        var undoBtn = document.getElementById('bundleUndo');
+        undoBtn.disabled = true;
+        document.getElementById('bundleFinishError').hidden = true;
+        post('/plans/bundles/' + state.itemId + '/revert', {})
+            .then(function (res) {
+                undoBtn.disabled = false;
+                if (!res.body || !res.body.ok) {
+                    showErr((res.body && res.body.message) || L.error);
+                    return;
+                }
+                state.closed = false;
+                closeFinish();
+                refreshAfterResult();
+                if (window.pwToast) pwToast(L.undone);
+            })
+            .catch(function () {
+                undoBtn.disabled = false;
+                showErr(L.error);
+            });
+    });
+
     document.getElementById('bundleFinishSave').addEventListener('click', function () {
         var err = document.getElementById('bundleFinishError');
         err.hidden = true;
@@ -360,11 +418,7 @@
                 return;
             }
             closeFinish();
-            if (window.PlannerTodayVue && window.PlannerTodayVue.refreshRow) {
-                window.PlannerTodayVue.refreshRow('plan:' + state.itemId);
-            } else if (window.PlannerToday && window.PlannerToday.refresh) {
-                window.PlannerToday.refresh();
-            }
+            refreshAfterResult();
             if (res.body.entry) {
                 document.dispatchEvent(new CustomEvent('tlx:entry', { detail: res.body.entry }));
             }

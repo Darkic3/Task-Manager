@@ -172,7 +172,7 @@
                         <button type="button" class="pl-today-bundle-btn is-primary" data-bundle-finish="{{ $itemId }}">
                             <i class="bi {{ $closed ? 'bi-pencil' : 'bi-flag' }}" aria-hidden="true"></i>{{ $closed ? __('Details') : __('Record result') }}
                         </button>
-                        @if(in_array('bundle_members', $actions, true))
+                        @if(in_array('bundle_members', $actions, true) && ! $closed)
                             <button type="button" class="pl-today-bundle-btn" data-plt-form-toggle="{{ $formId('box') }}">
                                 <i class="bi bi-pencil" aria-hidden="true"></i>{{ __('Edit box topics') }}
                             </button>

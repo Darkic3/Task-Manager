@@ -42,12 +42,17 @@ final class BundleSessionService
             $isRefinish = $locked->session_closed_at !== null;
             if ($isRefinish) {
                 self::assertRefinishAllowed($locked);
+                self::deleteUnusedRemainders($locked);
                 TimeEntryTaskShare::where('user_id', $user->id)
                     ->whereIn('time_entry_id', TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)->pluck('id'))
                     ->delete();
             }
 
             $members = $locked->members()->with('task:id,user_id,project_id,status,parent_id')->orderBy('sort_order')->orderBy('id')->get();
+            $previousStates = [];
+            foreach ($members as $m) {
+                $previousStates[(int) $m->task_id] = $m->status;
+            }
             abort_if($members->isEmpty(), 422, __('A bundle needs at least one topic.'));
             $byTask = [];
             foreach ($payload['members'] ?? [] as $m) {
@@ -81,6 +86,18 @@ final class BundleSessionService
                 $weights[$tid] = ($w !== null && $w > 0) ? $w : 1.0;
             }
 
+            $activeIds = array_keys(array_filter($states, fn ($s) => $s !== 'skipped'));
+            if ($isRefinish && $activeIds === []) {
+                // Clearing every topic of a recorded box = undo the result.
+                self::resetRecordedSession($user, $locked, $members);
+                self::forgetGoalCaches($user, $locked);
+                return [
+                    'summary' => ['done' => 0, 'total' => count($states), 'minutes' => 0, 'pages' => 0],
+                    'remainder_item_id' => null,
+                    'entry' => null,
+                ];
+            }
+
             // Entries: stop running, take unstopped-without-shares or create manual.
             $running = TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)
                 ->whereIn('status', [TimeEntry::STATUS_RUNNING, TimeEntry::STATUS_PAUSED])->get();
@@ -89,13 +106,22 @@ final class BundleSessionService
             }
             $entries = TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)
                 ->where('status', TimeEntry::STATUS_STOPPED)->orderBy('started_at')->orderBy('id')->get();
+            // Refinish with an emptied duration removes the recorded time of the
+            // box instead of keeping the old minutes.
+            $clearTime = $isRefinish && array_key_exists('duration_minutes', $payload)
+                && ($payload['duration_minutes'] === null || (int) $payload['duration_minutes'] <= 0);
+            if ($clearTime) {
+                TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $entries->pluck('id'))->delete();
+                TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)->delete();
+                $entries = collect();
+            }
             $sharedIds = TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $entries->pluck('id'))->pluck('time_entry_id')->unique()->flip();
             $fresh = $entries->reject(fn ($e) => isset($sharedIds[$e->id]))->values();
             $entrySource = null;
-            $requestedMinutes = array_key_exists('duration_minutes', $payload) && $payload['duration_minutes'] !== null
+            $requestedMinutes = ! $clearTime && array_key_exists('duration_minutes', $payload) && $payload['duration_minutes'] !== null
                 ? (int) $payload['duration_minutes']
                 : null;
-            if ($fresh->isEmpty() && $requestedMinutes !== null) {
+            if (! $clearTime && $fresh->isEmpty() && $requestedMinutes !== null) {
                 $mins = $requestedMinutes;
                 abort_if($mins <= 0, 422, __('Enter a valid duration.'));
                 $end = now();
@@ -113,7 +139,7 @@ final class BundleSessionService
                 ])]);
                 $entries = $entries->concat($fresh)->values();
                 $entrySource = TimeEntry::SOURCE_MANUAL;
-            } elseif ($fresh->isEmpty()) {
+            } elseif (! $clearTime && $fresh->isEmpty()) {
                 // H3: no timer ran and no typed duration — record the planned
                 // duration as assumed instead of failing the finish.
                 class_exists(BundleService::class);
@@ -141,7 +167,7 @@ final class BundleSessionService
                     $entries = $entries->concat($fresh)->values();
                     $entrySource = TimeEntry::SOURCE_ASSUMED;
                 }
-            } elseif ($requestedMinutes !== null) {
+            } elseif (! $clearTime && $requestedMinutes !== null) {
                 // Refinish/edit: apply the edited duration instead of keeping the
                 // old (possibly assumed) total, so the displayed time matches.
                 $desired = max(0, $requestedMinutes) * 60;
@@ -173,8 +199,10 @@ final class BundleSessionService
                         ->where('status', TimeEntry::STATUS_STOPPED)->orderBy('started_at')->orderBy('id')->get();
                 }
             }
-            abort_if($fresh->isEmpty(), 422, __('No recorded time for this session.'));
-            $entrySource ??= (($fresh->first()->source ?? null) ?: TimeEntry::SOURCE_TIMER);
+            abort_if(! $clearTime && $fresh->isEmpty(), 422, __('No recorded time for this session.'));
+            if ($fresh->isNotEmpty()) {
+                $entrySource ??= (($fresh->first()->source ?? null) ?: TimeEntry::SOURCE_TIMER);
+            }
 
             // Total pages distribution.
             $activeIds = array_keys(array_filter($states, fn ($s) => $s !== 'skipped'));
@@ -268,6 +296,21 @@ final class BundleSessionService
                 ]);
             }
 
+            // Edit: topics that were done before and are no longer done reopen,
+            // so the topic and its section do not stay completed by mistake.
+            if ($isRefinish) {
+                foreach ($members as $m) {
+                    $tid = (int) $m->task_id;
+                    if (($previousStates[$tid] ?? null) !== 'done' || $states[$tid] === 'done') {
+                        continue;
+                    }
+                    $prevTask = Task::where('id', $tid)->where('user_id', $user->id)->first();
+                    if ($prevTask && $prevTask->status === 'completed') {
+                        self::reopenTask($prevTask);
+                    }
+                }
+            }
+
             // Complete done tasks via canonical path (no separate study entries).
             // Then walk up: a section whose children are all completed closes
             // here too, in the same transaction.
@@ -295,6 +338,12 @@ final class BundleSessionService
             /* Optional note: one record per box keeps the project history and
                the speed average fed by the same numbers (minutes + pages). */
             $note = isset($payload['note']) ? trim((string) $payload['note']) : '';
+            if ($note === '' && $isRefinish) {
+                \App\Models\DayLog::where('user_id', $user->id)
+                    ->where('plan_item_id', $locked->id)
+                    ->where('kind', \App\Models\DayLog::KIND_ACTIVITY)
+                    ->delete();
+            }
             if ($note !== '') {
                 $guardMinutes = (int) round(((int) $fresh->sum('duration_seconds')) / 60);
                 \App\Models\DayLog::updateOrCreate(
@@ -391,19 +440,102 @@ final class BundleSessionService
             ];
             $result = ['summary' => $summary, 'remainder_item_id' => $remainderId];
             $entryMinutes = (int) round(((int) $fresh->sum('duration_seconds')) / 60);
-            $result['entry'] = [
-                'id' => (int) $fresh->first()->id,
-                'source' => $entrySource,
-                'duration_minutes' => $entryMinutes,
-                'pages' => $totalPages,
-                'summary' => ExecutionRecorder::summaryText($entryMinutes, $totalPages),
-            ];
+            if ($fresh->isNotEmpty()) {
+                $result['entry'] = [
+                    'id' => (int) $fresh->first()->id,
+                    'source' => $entrySource,
+                    'duration_minutes' => $entryMinutes,
+                    'pages' => $totalPages,
+                    'summary' => ExecutionRecorder::summaryText($entryMinutes, $totalPages),
+                ];
+            } else {
+                $result['entry'] = null;
+            }
             if ($cacheKey) {
                 Cache::put($cacheKey, $result, now()->addMinutes(10));
             }
 
             return $result;
         });
+    }
+
+    /**
+     * Undo a recorded bundle session. Removes the session's time, pages, note
+     * and unused remainder box, resets the topics to pending and reopens the
+     * topics/sections this session had completed. The box returns to not done.
+     *
+     * @return array{ok:bool}
+     */
+    public static function revert(User $user, PlanItem $item): array
+    {
+        abort_if(! $item->is_bundle || (int) $item->user_id !== (int) $user->id, 422, __('Not a bundle.'));
+
+        return DB::transaction(function () use ($user, $item) {
+            $locked = PlanItem::where('id', $item->id)->lockForUpdate()->firstOrFail();
+            abort_if((int) $locked->user_id !== (int) $user->id, 403);
+            abort_if($locked->session_closed_at === null, 422, __('This session is not recorded.'));
+            self::assertRefinishAllowed($locked);
+            self::deleteUnusedRemainders($locked);
+
+            $members = $locked->members()->with('task')->orderBy('sort_order')->orderBy('id')->get();
+            self::resetRecordedSession($user, $locked, $members);
+            self::forgetGoalCaches($user, $locked);
+
+            return ['ok' => true];
+        });
+    }
+
+    /** Remove the recorded result of a box, reset topics and reopen its tasks. */
+    private static function resetRecordedSession(User $user, PlanItem $locked, $members): void
+    {
+        $entryIds = TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)->pluck('id');
+        TimeEntryTaskShare::where('user_id', $user->id)->whereIn('time_entry_id', $entryIds)->delete();
+        TimeEntry::where('user_id', $user->id)->where('plan_item_id', $locked->id)->delete();
+        \App\Models\DayLog::where('user_id', $user->id)->where('plan_item_id', $locked->id)
+            ->where('kind', \App\Models\DayLog::KIND_ACTIVITY)->delete();
+
+        foreach ($members as $m) {
+            $wasDone = $m->status === 'done';
+            $m->update(['status' => 'pending', 'done_quantity' => null]);
+            if ($m->task && (int) $m->task->user_id === (int) $user->id) {
+                ProjectRateStatsService::markStaleForTask($m->task);
+                if ($wasDone && $m->task->status === 'completed') {
+                    self::reopenTask($m->task);
+                }
+            }
+        }
+
+        $locked->update([
+            'session_closed_at' => null,
+            'execution_status' => PlanItem::EXEC_NOT_STARTED,
+        ]);
+    }
+
+    private static function forgetGoalCaches(User $user, PlanItem $locked): void
+    {
+        GoalCache::bump($user->id);
+        if ($goal = \App\Models\Goal::forUser($user->id)->active()->first()) {
+            \App\Services\Goals\GoalWeekCardService::forget($user, $goal, WeeklyPlan::weekStartFor($locked->date));
+        }
+    }
+
+    /** Reopen a topic completed by mistake and reopen its completed ancestors. */
+    private static function reopenTask(Task $task): void
+    {
+        $task->forceFill(['status' => 'to_do', 'completed_at' => null])->save();
+        $task->reopenCompletedAncestors();
+        ProjectRateStatsService::markStaleForTask($task->fresh());
+    }
+
+    /** Refinish/revert: drop the remainder box of an earlier finish when it was never used. */
+    private static function deleteUnusedRemainders(PlanItem $locked): void
+    {
+        $rems = PlanItem::where('continued_from_id', $locked->id)->get();
+        foreach ($rems as $r) {
+            $r->members()->get()->each->delete();
+            $r->moves()->get()->each->delete();
+            $r->delete();
+        }
     }
 
     private static function assertRefinishAllowed(PlanItem $locked): void
