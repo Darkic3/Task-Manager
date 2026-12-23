@@ -312,10 +312,9 @@
               '</button>' +
             '</li>' +
           '</ul>' +
-          '<div v-if="row.payload.plan_item_id || hasMembers" class="pl-today-bundle-foot">' +
-            '<button v-if="row.payload.plan_item_id" type="button" class="pl-today-bundle-btn is-primary" :data-bundle-finish="row.payload.plan_item_id">' +
+          '<div v-if="row.payload.plan_item_id" class="pl-today-bundle-foot">' +
+            '<button type="button" class="pl-today-bundle-btn is-primary" :data-bundle-finish="row.payload.plan_item_id">' +
               '<i class="bi" :class="closed ? \'bi-pencil\' : \'bi-flag\'" aria-hidden="true"></i>{{ closed ? labels.details : labels.record_result }}</button>' +
-            '<button v-if="hasMembers" type="button" class="pl-today-bundle-btn" :data-plt-form-toggle="formId(\'box\')"><i class="bi bi-pencil" aria-hidden="true"></i>{{ labels.edit_box }}</button>' +
           '</div>' +
         '</div>' +
       '</details>' +
@@ -423,7 +422,7 @@
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
-            '<span v-if="zone.has_clock" class="pl-today-group-range" dir="ltr">{{ rangeLabel }}</span>' +
+            '<span v-if="zone.has_clock" class="pl-today-group-range"><bdi dir="ltr">{{ rangeLabel }}</bdi></span>' +
             '<span v-if="zone.is_empty && freeLabel" class="pl-today-group-free">{{ freeLabel }}</span>' +
             '<span v-if="!zone.is_empty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(zone.rows.length) }} {{ labels.done }}</span>' +
           '</span>' +

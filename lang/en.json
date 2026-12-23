@@ -871,5 +871,11 @@
     "Speed not defined": "Speed not defined",
     "Less than 70% of tasks have volume": "Less than 70% of tasks have volume",
     "Add to this day": "Add to this day",
-    "Optional. Choosing a zone fills the period.": "Optional. Choosing a zone fills the period."
+    "Optional. Choosing a zone fills the period.": "Optional. Choosing a zone fills the period.",
+    "Result": "Result",
+    "Edit box": "Edit box",
+    "Add topic": "Add topic",
+    "Topics": "Topics",
+    "Undo the recorded result first to edit the box.": "Undo the recorded result first to edit the box.",
+    "Only open topics from the same project and section can join the box.": "Only open topics from the same project and section can join the box."
 }

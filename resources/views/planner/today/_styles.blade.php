@@ -1615,8 +1615,9 @@
 #plTodayHost .pl-today-group.is-zone .pl-today-group-range {
     position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
     width: 58px; text-align: end; font-size: 10.5px; font-weight: 600;
-    color: var(--pt-ink-3); direction: ltr; letter-spacing: 0;
+    color: var(--pt-ink-3); letter-spacing: 0;
 }
+#plTodayHost .pl-today-group-range bdi { direction: ltr; unicode-bidi: isolate; }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-done::before { content: '·'; margin-inline-end: 6px; color: var(--pt-ink-3); }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-name { font-size: 13.5px; font-weight: 700; color: var(--pt-ink); }
 #plTodayHost .pl-today-group.is-zone.is-now .pl-today-group-name { color: var(--pt-ok); }
@@ -1758,7 +1759,7 @@
     }
     #plTodayHost .pl-today-group.is-zone .pl-today-group-range {
         position: static; transform: none; width: auto; text-align: start;
-        direction: rtl; font-size: 11px; color: var(--pt-ink-3);
+        font-size: 11px; color: var(--pt-ink-3);
     }
     #plTodayHost .pl-today-group.is-zone + .pl-today-group.is-zone::before { inset-inline-start: var(--pt-rail-sm); }
     #plTodayHost .pl-today-railcol::before, #plTodayHost .pl-today-railcol::after { inset-inline-start: 5px; }
@@ -1797,7 +1798,7 @@
 
 /* zone capacity meter in the header */
 #plTodayHost .pl-today-group.is-zone .pl-today-group-meter {
-    display: block; flex: 1 1 48px; max-width: 140px; min-width: 36px; padding: 0;
+    display: block; flex: 0 1 88px; width: 88px; max-width: 88px; min-width: 36px; padding: 0;
     margin-inline-start: auto;
 }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-bar {
@@ -1850,7 +1851,6 @@
 #plTodayHost .pl-today-row { transition: background-color .15s ease; }
 
 @media (max-width: 640px) {
-    #plTodayHost .pl-today-group.is-zone .pl-today-group-range { direction: ltr; }
     #plTodayHost .pl-today-group.is-zone .pl-today-group-meter { display: none; }
     #plTodayHost .pl-today-gap-notch::before { inset-inline-start: var(--pt-rail-sm); }
     #plTodayHost .pl-today-gap-notch::after { inset-inline-start: 2px; }

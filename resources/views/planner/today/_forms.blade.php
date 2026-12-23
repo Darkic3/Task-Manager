@@ -8,7 +8,8 @@
         default => 'not_started',
     };
 @endphp
-@if($itemId)
+@php $isBundleRow = ($row['kind'] ?? '') === 'bundle'; @endphp
+@if($itemId && ! $isBundleRow)
     <div class="pl-today-form" id="{{ $formId('done') }}" hidden>
         <form data-plt-form data-plt-done data-plt-method="POST"
               action="{{ route('plans.items.execution', $itemId) }}"
@@ -26,7 +27,7 @@
         </form>
     </div>
 @endif
-@if($itemId && in_array('edit_actuals', $actions, true))
+@if($itemId && ! $isBundleRow && in_array('edit_actuals', $actions, true))
     <div class="pl-today-form" id="{{ $formId('actuals') }}" hidden>
         <form data-plt-form data-plt-method="POST" action="{{ route('plans.items.execution', $itemId) }}">
             <div class="pl-today-form-grid">
@@ -48,7 +49,7 @@
         </form>
     </div>
 @endif
-@if($itemId && in_array('set_time', $actions, true))
+@if($itemId && ! $isBundleRow && in_array('set_time', $actions, true))
     <div class="pl-today-form" id="{{ $formId('time') }}" hidden>
         <form data-plt-form data-plt-method="POST" action="{{ route('plans.items.move', $itemId) }}">
             <input type="hidden" name="date" value="{{ $date }}">
@@ -78,31 +79,6 @@
             <div class="pl-today-form-foot">
                 <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
                 <button type="submit">{{ __('Save') }}</button>
-            </div>
-        </form>
-    </div>
-@endif
-@if($itemId && in_array('bundle_members', $actions, true) && !empty($meta['members']))
-    <div class="pl-today-form" id="{{ $formId('box') }}" hidden>
-        <form data-plt-form data-plt-form-kind="box" data-plt-method="POST"
-              action="{{ route('plans.bundles.members.sync', $itemId) }}"
-              data-box-candidates-url="{{ route('plans.bundles.candidates', $itemId) }}">
-            <p class="pl-today-form-hint">{{ __('Uncheck a topic to remove it. All topics stay in one project and section.') }}</p>
-            <div class="pl-today-box-edit">
-                @foreach($meta['members'] as $member)
-                    <label class="pl-today-box-edit-row">
-                        <input type="checkbox" data-box-keep value="{{ $member['task_id'] }}" checked>
-                        <span>{{ $member['title'] }}</span>
-                    </label>
-                @endforeach
-            </div>
-            <div class="pl-today-box-add" data-box-candidates hidden>
-                <span class="pl-today-box-add-title">{{ __('Add topics from this section') }}</span>
-                <div data-box-candidate-list></div>
-            </div>
-            <div class="pl-today-form-foot">
-                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
-                <button type="submit">{{ __('Save box') }}</button>
             </div>
         </form>
     </div>

@@ -83,6 +83,7 @@ class PlanBundleController extends Controller
                     $rows = $rows->sortBy(fn ($m) => array_search((int) $m['task_id'], array_map('intval', $order)))->values();
                 }
                 $userId = $item->user_id;
+                $previous = $item->members()->get()->keyBy('task_id');
                 $taskIds = $rows->pluck('task_id')->map(fn ($v) => (int) $v)->all();
                 abort_if(count($taskIds) !== count(array_unique($taskIds)), 422, __('Duplicate topics.'));
                 $tasks = \App\Models\Task::where('user_id', $userId)->whereIn('id', $taskIds)->get()->keyBy('id');
@@ -99,7 +100,13 @@ class PlanBundleController extends Controller
                 $prepared = BundleService::distributeMinutes($prepared, $data['total_minutes'] ?? null);
                 $item->members()->delete();
                 foreach ($prepared as $i => $row) {
-                    $item->members()->create($row + ['user_id' => $userId, 'status' => 'pending', 'sort_order' => $i]);
+                    $old = $previous->get((int) $row['task_id']);
+                    $item->members()->create($row + [
+                        'user_id' => $userId,
+                        'status' => $old->status ?? 'pending',
+                        'done_quantity' => $old->done_quantity ?? null,
+                        'sort_order' => $i,
+                    ]);
                 }
                 $units = collect($prepared)->filter(fn ($r) => ($r['planned_quantity'] ?? null) !== null)->pluck('quantity_unit')->unique()->values();
                 $single = $units->count() === 1 ? $units->first() : null;
@@ -174,7 +181,16 @@ class PlanBundleController extends Controller
         ];
 
         return response()->json(['ok' => true,
-            'item' => ['id' => $item->id, 'title' => $item->title, 'session_closed_at' => $item->session_closed_at],
+            'item' => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'date' => $item->date->toDateString(),
+                'period' => $item->period,
+                'start_time' => $item->start_time ? substr((string) $item->start_time, 0, 5) : null,
+                'end_time' => $item->end_time ? substr((string) $item->end_time, 0, 5) : null,
+                'day_zone_id' => $item->day_zone_id,
+                'session_closed_at' => $item->session_closed_at,
+            ],
             'members' => $item->members->map(fn ($m) => [
                 'task_id' => (int) $m->task_id,
                 'title' => $m->task?->title ?? ('#'.$m->task_id),

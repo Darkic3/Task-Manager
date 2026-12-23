@@ -46,7 +46,7 @@
             <span class="pl-today-group-names">
                 <span class="pl-today-group-name">{{ $label }}</span>
                 @if($hasClock)
-                    <span class="pl-today-group-range" dir="ltr">{{ $startLabel }}–{{ $endLabel }}</span>
+                    <span class="pl-today-group-range"><bdi dir="ltr">{{ $startLabel }}–{{ $endLabel }}</bdi></span>
                 @endif
                 @if($freeLabel !== '')
                     <span class="pl-today-group-free">{{ $freeLabel }}</span>

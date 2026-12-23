@@ -3134,5 +3134,11 @@
     "The shape of the day": "مسیر امروز",
     "Goal progress": "پیشرفت هدف",
     "Add to this day": "افزودن به این روز",
-    "Optional. Choosing a zone fills the period.": "اختیاری. با انتخاب زون، بازه هم پر می‌شود."
+    "Optional. Choosing a zone fills the period.": "اختیاری. با انتخاب زون، بازه هم پر می‌شود.",
+    "Result": "نتیجه",
+    "Edit box": "ویرایش مجموعه",
+    "Add topic": "افزودن موضوع",
+    "Topics": "موضوع‌ها",
+    "Undo the recorded result first to edit the box.": "برای ویرایش مجموعه، ابتدا نتیجهٔ ثبت‌شده را برگردانید.",
+    "Only open topics from the same project and section can join the box.": "فقط موضوع‌های بازِ همان پروژه و بخش می‌توانند به مجموعه اضافه شوند."
 }

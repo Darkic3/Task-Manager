@@ -15,6 +15,9 @@
         'bundle_members', 'bundle_finish', 'block', 'goal_class',
         'routine_log', 'routine_slip', 'routine_skip', 'routine_postpone',
     ]));
+    if ($kind === 'bundle') {
+        $menu = array_values(array_diff($menu, ['edit_actuals', 'set_time']));
+    }
     $canToggle = in_array('toggle', $actions, true) && ($taskId || $isRoutine);
     $canComplete = in_array('complete', $actions, true) && $itemId;
     $hasRun = $canComplete || $isRoutine || (in_array('focus', $menu, true) && $taskId) || (in_array('study', $menu, true) && $taskId);
@@ -99,7 +102,7 @@
                 <i class="bi bi-three-dots" aria-hidden="true"></i>
             </summary>
             <div class="pl-today-menu-list">
-                @if($itemId)
+                @if($itemId && $kind !== 'bundle')
                     <button type="button" data-plt-form-toggle="{{ $formId('done') }}">
                         <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done with time') }}
                     </button>
@@ -145,12 +148,6 @@
                             <i class="bi bi-list-check" aria-hidden="true"></i> {{ __('Details') }}
                         </button>
                     @endif
-                @endif
-                @if($kind === 'bundle' && !empty($payload['parent_task_id']))
-                    <span class="pl-today-menu-cap">{{ __('Bundle') }}</span>
-                    <button type="button" data-plt-action="task-rename" data-plt-task="{{ $payload['parent_task_id'] }}" data-plt-value="{{ $row['title'] }}">
-                        <i class="bi bi-input-cursor-text" aria-hidden="true"></i> {{ __('Rename') }}
-                    </button>
                 @endif
                 @if($hasTime)
                     <span class="pl-today-menu-cap">{{ __('Time & effort') }}</span>

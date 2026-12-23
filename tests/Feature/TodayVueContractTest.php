@@ -78,9 +78,11 @@ class TodayVueContractTest extends TestCase
         $this->assertArrayHasKey('update_url', $bundle['members'][0]);
         $this->assertIsArray($bundle['actions']);
         $this->assertIsArray($bundle['chips']);
+        /* The box sheet owns every form now: no inline box or done forms. */
         $this->assertStringContainsString('pl-today-menu', $bundle['html']['actions']);
-        $this->assertStringContainsString('data-plt-form-toggle', $bundle['html']['actions']);
-        $this->assertStringContainsString('data-plt-form', $bundle['html']['forms']);
+        $this->assertStringContainsString('data-plt-action', $bundle['html']['actions']);
+        $this->assertStringNotContainsString('Done with time', $bundle['html']['actions']);
+        $this->assertSame('', trim((string) $bundle['html']['forms']));
     }
 
     public function test_bundle_row_carries_the_recorded_session_and_modal_hook(): void
