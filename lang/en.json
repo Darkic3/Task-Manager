@@ -877,5 +877,10 @@
     "Add topic": "Add topic",
     "Topics": "Topics",
     "Undo the recorded result first to edit the box.": "Undo the recorded result first to edit the box.",
-    "Only open topics from the same project and section can join the box.": "Only open topics from the same project and section can join the box."
+    "Only open topics from the same project and section can join the box.": "Only open topics from the same project and section can join the box.",
+    "Add as": "Add as",
+    "One box": "One box",
+    "Separate tasks": "Separate tasks",
+    "The selected tasks become one box on today.": "The selected tasks become one box on today.",
+    "Each task gets its own row on today with the same time box.": "Each task gets its own row on today with the same time box."
 }

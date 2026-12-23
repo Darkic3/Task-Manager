@@ -82,6 +82,19 @@
             <div class="pta-picked" id="plTodayAddPicked" hidden></div>
 
             <div class="pta-box">
+                <div class="pta-kind" id="plTodayAddKind" hidden>
+                    <span class="pl-qa-label">{{ __('Add as') }}</span>
+                    <div class="pta-modes" role="group" aria-label="{{ __('Add as') }}">
+                        <button type="button" class="pta-mode active" data-pta-kind="bundle" aria-pressed="true">
+                            <i class="bi bi-collection" aria-hidden="true"></i> {{ __('One box') }}
+                        </button>
+                        <button type="button" class="pta-mode" data-pta-kind="separate" aria-pressed="false">
+                            <i class="bi bi-list-ul" aria-hidden="true"></i> {{ __('Separate tasks') }}
+                        </button>
+                    </div>
+                    <p class="pta-hint" data-pta-kind-hint="bundle">{{ __('The selected tasks become one box on today.') }}</p>
+                    <p class="pta-hint" data-pta-kind-hint="separate" hidden>{{ __('Each task gets its own row on today with the same time box.') }}</p>
+                </div>
                 <span class="pl-qa-label">{{ __('Time box') }}</span>
                 <div class="pta-modes" role="group" aria-label="{{ __('Time box') }}">
                     <button type="button" class="pta-mode active" data-pta-mode="zone">
@@ -260,6 +273,10 @@ body.pl-modal-open .swal2-container{z-index:2000!important;}
 #plTodayAdd [data-pta-panel][hidden]{display:none;}
 #plTodayAdd [data-pta-panel="existing"]{max-height:min(78vh,760px);}
 #plTodayAdd .pta-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#f1f5f9;border-radius:12px;padding:4px;margin-top:6px;}
+#plTodayAdd .pta-kind{margin-top:8px;}
+#plTodayAdd .pta-kind[hidden]{display:none;}
+#plTodayAdd .pta-kind .pta-modes{grid-template-columns:repeat(2,1fr);}
+#plTodayAdd .pta-kind .pta-hint[hidden]{display:none;}
 #plTodayAdd .pta-mode{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;background:transparent;border-radius:9px;min-height:34px;font:inherit;font-size:11.5px;font-weight:800;color:#64748b;cursor:pointer;transition:all .16s;}
 #plTodayAdd .pta-mode:hover{background:rgba(255,255,255,.6);}
 #plTodayAdd .pta-mode.active{background:#fff;color:#5b21b6;border-color:#ddd6fe;box-shadow:0 3px 10px rgba(124,58,237,.12);}

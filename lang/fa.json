@@ -3140,5 +3140,10 @@
     "Add topic": "افزودن موضوع",
     "Topics": "موضوع‌ها",
     "Undo the recorded result first to edit the box.": "برای ویرایش مجموعه، ابتدا نتیجهٔ ثبت‌شده را برگردانید.",
-    "Only open topics from the same project and section can join the box.": "فقط موضوع‌های بازِ همان پروژه و بخش می‌توانند به مجموعه اضافه شوند."
+    "Only open topics from the same project and section can join the box.": "فقط موضوع‌های بازِ همان پروژه و بخش می‌توانند به مجموعه اضافه شوند.",
+    "Add as": "افزودن به صورت",
+    "One box": "یک مجموعه",
+    "Separate tasks": "تسک‌های جداگانه",
+    "The selected tasks become one box on today.": "تسک‌های انتخاب‌شده یک مجموعه در امروز می‌شوند.",
+    "Each task gets its own row on today with the same time box.": "هر تسک با همین بازهٔ زمانی، یک ردیف جداگانه در امروز می‌گیرد."
 }

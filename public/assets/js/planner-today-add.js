@@ -34,6 +34,7 @@
   var shown = [];           // task rows of the current list
   var current = '';         // '' = roots, '0' = no project, else project id
   var mode = 'zone';        // zone | clock | none
+  var kind = 'bundle';      // bundle = one box, separate = one row per task
   var zoneId = '';          // '' = no zone
   var browsing = false;
   var busy = false;
@@ -149,7 +150,21 @@
       var allOn = shown.length > 0 && shown.every(function (t) { return picked.has(Number(t.id)); });
       selectAllEl.textContent = allOn ? L('deselectall', 'Deselect all') : L('selectall', 'Select all here');
     }
+    syncKind();
     syncDuration();
+  }
+  /* Only 2+ selected tasks can become a box. One task is always a single row. */
+  function syncKind() {
+    var wrap = document.getElementById('plTodayAddKind');
+    if (wrap) wrap.hidden = picked.size < 2;
+    root.querySelectorAll('[data-pta-kind]').forEach(function (b) {
+      var on = b.getAttribute('data-pta-kind') === kind;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-pta-kind-hint]').forEach(function (p) {
+      p.hidden = p.getAttribute('data-pta-kind-hint') !== kind;
+    });
   }
   function refreshChecked() {
     listEl.querySelectorAll('[data-pta-task]').forEach(function (row) {
@@ -501,9 +516,8 @@
       start_time: null,
       end_time: null,
       day_zone_id: null,
-      // 2+ tasks become ONE bundle card with this time box, a single task
-      // stays a single item. Never two timed rows on top of each other.
-      mode: picked.size >= 2 ? 'bundle' : 'single',
+      // The user picks: 2+ tasks as ONE box, or each task as its own row.
+      mode: (picked.size >= 2 && kind === 'bundle') ? 'bundle' : 'single',
     };
     if (mode === 'clock') {
       payload.start_time = startEl.value || null;
@@ -599,6 +613,8 @@
     if (e.target.closest('[data-pta-close]')) { close(); return; }
     var tabBtn = e.target.closest('[data-pta-tab]');
     if (tabBtn) { open(tabBtn.getAttribute('data-pta-tab')); return; }
+    var kindBtn = e.target.closest('[data-pta-kind]');
+    if (kindBtn) { kind = kindBtn.getAttribute('data-pta-kind') || 'bundle'; syncKind(); return; }
     var modeBtn = e.target.closest('[data-pta-mode]');
     if (modeBtn) { setMode(modeBtn.getAttribute('data-pta-mode')); return; }
     var newZoneBtn = e.target.closest('[data-pta-new-zone]');
@@ -675,6 +691,7 @@
   }, true);
 
   syncMode();
+  syncKind();
 
   window.PlannerTodayAdd = {
     open: open,
