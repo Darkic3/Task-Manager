@@ -1911,7 +1911,13 @@
 #plTodayHost .pl-today-group.is-zone .pl-today-group-name { font-size: 13.5px; font-weight: 700; color: #252a38; }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-done { font-size: 11.5px; font-weight: 600; color: var(--pt-ink-3); }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-done::before { color: #d5d3e0; margin-inline-end: 5px; }
-#plTodayHost .pl-today-group.is-zone .pl-today-group-range { font-size: 11.5px; font-weight: 700; color: #8e93a2; }
+#plTodayHost .pl-today-group.is-zone .pl-today-group-range {
+    position: static; transform: none; inset: auto; width: auto; max-width: none;
+    text-align: start; flex: none; white-space: nowrap;
+    font-size: 11.5px; font-weight: 600; color: #8e93a2;
+}
+#plTodayHost .pl-today-group-names { gap: 6px; overflow: visible; }
+#plTodayHost .pl-today-group-range + .pl-today-group-done::before { margin-inline-start: 0; }
 #plTodayHost .pl-today-group.is-zone .pl-today-group-meter {
     flex: 0 0 96px; width: 96px; max-width: 96px; min-width: 36px; padding: 0;
 }
