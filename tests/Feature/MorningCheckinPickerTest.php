@@ -35,11 +35,12 @@ class MorningCheckinPickerTest extends TestCase
             ->get(route('planner.index'));
 
         $response->assertOk();
-        // Compact picker instance for this routine/day.
-        $response->assertSee('tp-row-' . $routine->id, false);
-        // Shared picker JS is loaded.
-        $response->assertSee('TimePicker', false);
-        // Scheduled 07:00 default rendered with Persian digits.
+        // Routine time log: a text box to type in, a pick list and a Now button.
+        $response->assertSee('pl-timelog-input', false);
+        $response->assertSee('data-pl-time-select', false);
+        $response->assertSee('data-pl-time-now', false);
+        // Scheduled 07:00 default rendered in the input and the pick list.
+        $response->assertSee('value="07:00"', false);
         $response->assertSee('۰۷:۰۰', false);
         // No native time input left for the routine log box.
         $response->assertDontSee('pl-time-field', false);

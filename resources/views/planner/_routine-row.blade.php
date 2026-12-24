@@ -476,14 +476,38 @@
             @php $isTimeLog = $routine->isTimeValue(); $logVal = $logValues['value'] ?? null; @endphp
             <div class="pl-log {{ $isTimeLog ? 'is-time' : '' }}" data-log-value data-kind="{{ $isTimeLog ? 'time' : 'number' }}" data-routine="{{ $routine->id }}" data-date="{{ $routineDate->toDateString() }}" data-url="{{ $logUrl }}">
                 @if($isTimeLog)
-                    <x-time-picker :id="'tp-row-' . $routine->id . '-' . $routineDate->toDateString()"
-                                   :value="\App\Models\Routine::minutesToTimeValue($logVal ?? $routine->scheduledReferenceMinutes())"
-                                   :compact="true" />
+                    @php
+                        $tpTime = \App\Models\Routine::minutesToTimeValue($logVal ?? $routine->scheduledReferenceMinutes()) ?: now()->format('H:i');
+                        $tpFa   = fn ($s) => strtr((string) $s, ['0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹']);
+                        $tpGrid = [];
+                        for ($tpM = 0; $tpM < 1440; $tpM += 15) {
+                            $tpGrid[] = sprintf('%02d:%02d', intdiv($tpM, 60), $tpM % 60);
+                        }
+                        if (! in_array($tpTime, $tpGrid, true)) {
+                            $tpGrid[] = $tpTime;
+                            sort($tpGrid);
+                        }
+                    @endphp
+                    <div class="pl-timelog" data-pl-timelog>
+                        <input type="text" class="pl-timelog-input" data-tp-value
+                               value="{{ $tpTime }}" dir="ltr" inputmode="numeric" autocomplete="off"
+                               maxlength="5" spellcheck="false" enterkeyhint="done"
+                               placeholder="HH:MM"
+                               aria-label="{{ __($routine->value_label ?: $routine->trackingLabel()) }}"
+                               title="{{ __('Type a time like 7:30 or pick from the list') }}">
+                        <select class="pl-timelog-select" data-pl-time-select aria-label="{{ __('Pick a time') }}">
+                            <option value="">{{ __('Pick time…') }}</option>
+                            @foreach($tpGrid as $tpOpt)
+                                <option value="{{ $tpOpt }}" @selected($tpOpt === $tpTime)>{{ $tpFa($tpOpt) }}</option>
+                            @endforeach
+                        </select>
+                        <button type="button" class="pl-timelog-now" data-pl-time-now title="{{ __('Set to now') }}">{{ __('Now') }}</button>
+                    </div>
                 @else
                     <input type="number" step="any" min="0" placeholder="{{ __($routine->value_label ?: $routine->trackingLabel()) }}"
                            value="{{ $logVal }}" aria-label="{{ __($routine->value_label ?: $routine->trackingLabel()) }}">
                 @endif
-                <button type="button" onclick="logRoutineValue(this)"><i class="bi bi-check2"></i> {{ __('Log') }}</button>
+                <button type="button" data-log-save onclick="logRoutineValue(this)"><i class="bi bi-check2"></i> {{ __('Log') }}</button>
                 @if($logVal !== null && $logVal !== '')<span class="pl-log-saved">✓ {{ $isTimeLog ? \App\Models\Routine::minutesToTimeValue($logVal) : $logVal }}</span>@endif
             </div>
         @endif

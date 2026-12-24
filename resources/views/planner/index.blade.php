@@ -1443,6 +1443,28 @@
         border:1px solid #bbf7d0;border-radius:20px;padding:2px 10px;
         font-variant-numeric:tabular-nums;
     }
+    /* Time logs: type a time, pick from the list, or tap Now. */
+    .pl-log .pl-timelog{display:flex;align-items:center;gap:6px;flex:1 1 100%;min-width:0;}
+    .pl-log .pl-timelog-input{
+        width:86px;height:40px;padding:0 8px;text-align:center;
+        border:1.5px solid #d8dbe3;border-radius:11px;background:#fff;
+        font-size:16px;font-weight:800;letter-spacing:.02em;color:#1a1d23;
+        font-variant-numeric:tabular-nums;outline:none;
+        transition:border-color .15s,box-shadow .15s;
+    }
+    .pl-log .pl-timelog-input:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.14);}
+    .pl-log .pl-timelog-input.is-invalid{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.12);}
+    .pl-log .pl-timelog-select{
+        flex:1;min-width:0;height:40px;padding:0 8px;
+        border:1.5px solid #d8dbe3;border-radius:11px;background:#fff;
+        font-size:14px;font-weight:700;color:#1a1d23;outline:none;
+        transition:border-color .15s,box-shadow .15s;
+    }
+    .pl-log .pl-timelog-select:focus{border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.14);}
+    .pl-log .pl-timelog-now{height:40px;padding:0 12px;border-radius:11px;white-space:nowrap;font-size:12.5px;}
+    .pl-modal-body .pl-log .pl-timelog-input,
+    .pl-modal-body .pl-log .pl-timelog-select,
+    .pl-modal-body .pl-log .pl-timelog-now{height:42px;}
     .pl-logsets{display:flex;flex-direction:column;gap:6px;margin-top:7px;}
     .pl-logset{display:flex;align-items:center;gap:5px;flex-wrap:wrap;background:#fafbfc;border:1px solid #eef0f3;border-radius:8px;padding:5px 8px;}
     .pl-logset-name{font-size:11.5px;font-weight:700;color:#3d4149;flex:1;min-width:90px;}
@@ -4784,15 +4806,45 @@ body:has(.pl-task-menu.is-open)::before {
         return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     }
 
+    /* Accepts "7:30", "0730", "730", "7" and Persian/Arabic digits. */
+    function plParseTimeInput(raw) {
+        if (raw == null) return null;
+        let s = String(raw).trim();
+        if (!s) return null;
+        s = s.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+             .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+             .replace(/[٫.,،\s]/g, ':');
+        let h, m;
+        if (s.includes(':')) {
+            const parts = s.split(':');
+            if (!/^\d{1,2}$/.test(parts[0] || '')) return null;
+            if (parts[1] !== undefined && parts[1] !== '' && !/^\d{1,2}$/.test(parts[1])) return null;
+            h = parseInt(parts[0], 10);
+            m = parts[1] ? parseInt(parts[1].padEnd(2, '0'), 10) : 0;
+        } else if (/^\d{1,2}$/.test(s)) {
+            h = parseInt(s, 10); m = 0;
+        } else if (/^\d{3,4}$/.test(s)) {
+            h = parseInt(s.slice(0, s.length - 2), 10);
+            m = parseInt(s.slice(-2), 10);
+        } else {
+            return null;
+        }
+        if (h > 23 || m > 59) return null;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    }
+
     async function logRoutineValue(btn) {
         const box = btn.closest('[data-log-value]');
         const input = box.querySelector('input[data-tp-value]') || box.querySelector('input');
         const isTime = box.dataset.kind === 'time';
         let value;
         if (isTime) {
-            if (!input.value) { input.focus(); return; }
-            const [h, m] = input.value.split(':').map(Number);
-            value = h * 60 + (m || 0);   /* stored as minutes from midnight */
+            const hm = plParseTimeInput(input.value);
+            if (!hm) { input.classList.add('is-invalid'); input.focus(); return; }
+            input.classList.remove('is-invalid');
+            if (input.type !== 'hidden') input.value = hm;
+            const [h, m] = hm.split(':').map(Number);
+            value = h * 60 + m;   /* stored as minutes from midnight */
         } else {
             value = parseFloat(input.value);
             if (isNaN(value)) { input.focus(); return; }
@@ -4877,14 +4929,54 @@ body:has(.pl-task-menu.is-open)::before {
         }
     }
 
+    /* Routine time log: keep the text box and the pick list in sync. */
+    document.addEventListener('input', function (e) {
+        const inp = e.target instanceof Element ? e.target.closest('.pl-timelog-input') : null;
+        if (!inp) return;
+        inp.classList.remove('is-invalid');
+        const sel = inp.closest('[data-pl-timelog]')?.querySelector('[data-pl-time-select]');
+        if (sel) sel.value = plParseTimeInput(inp.value) || '';
+    });
+    document.addEventListener('change', function (e) {
+        const sel = e.target instanceof Element ? e.target.closest('[data-pl-time-select]') : null;
+        if (!sel || !sel.value) return;
+        const inp = sel.closest('[data-pl-timelog]')?.querySelector('.pl-timelog-input');
+        if (inp) { inp.value = sel.value; inp.classList.remove('is-invalid'); }
+    });
+    document.addEventListener('click', function (e) {
+        const nowBtn = e.target instanceof Element ? e.target.closest('[data-pl-time-now]') : null;
+        if (!nowBtn) return;
+        const wrap = nowBtn.closest('[data-pl-timelog]');
+        const inp = wrap ? wrap.querySelector('.pl-timelog-input') : null;
+        if (!inp) return;
+        const n = new Date();
+        const hm = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+        inp.value = hm;
+        inp.classList.remove('is-invalid');
+        const sel = wrap.querySelector('[data-pl-time-select]');
+        if (sel) sel.value = sel.querySelector('option[value="' + hm + '"]') ? hm : '';
+    });
+    document.addEventListener('focusout', function (e) {
+        const inp = e.target instanceof Element ? e.target.closest('.pl-timelog-input') : null;
+        if (!inp) return;
+        const hm = plParseTimeInput(inp.value);
+        if (!hm) return;
+        inp.value = hm;
+        inp.classList.remove('is-invalid');
+        const sel = inp.closest('[data-pl-timelog]')?.querySelector('[data-pl-time-select]');
+        if (sel) sel.value = sel.querySelector('option[value="' + hm + '"]') ? hm : '';
+    });
+
     /* Enter in a routine log input submits that row like clicking "ثبت". */
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
-        const inp = e.target instanceof Element ? e.target.closest('.pl-log input, .pl-logset input') : null;
+        const inp = e.target instanceof Element
+            ? (e.target.closest('.pl-log input, .pl-logset input') || e.target.closest('.pl-log select'))
+            : null;
         if (!inp) return;
         e.preventDefault();
         const box = inp.closest('[data-log-value], [data-log-sets]');
-        const btn = box ? box.querySelector('button') : null;
+        const btn = box ? (box.querySelector('[data-log-save]') || box.querySelector('button')) : null;
         if (btn) btn.click();
     });
 
