@@ -44,28 +44,40 @@ class PlannerTodayController extends Controller
     }
 
     /** One small slice of the day (?part=rail|nownext|goal|queue) so each
-     *  section of the Vue island can load, fail and retry on its own. */
+     *  section of the Vue island can load, fail and retry on its own.
+     *  Only the rail needs the full board build; the side parts read just
+     *  their own data so they stay cheap and can load in parallel with it. */
     private function part(Request $request, TodayBoardService $board, TodayContractService $contract, Carbon $day, string $part)
     {
-        $payload = $board->forDay($request->user(), $day, true);
-        $data = $contract->contract($payload);
-        $fields = [
-            'rail' => ['zones', 'unzoned', 'routines', 'periods', 'labels', 'counts', 'summary', 'now_next'],
-            'nownext' => ['now_next', 'labels'],
-            'goal' => ['goal', 'labels'],
-            'queue' => ['decision_queue', 'labels'],
-        ][$part];
-        $out = ['ok' => true, 'date' => $day->toDateString(), 'part' => $part];
-        foreach ($fields as $field) {
-            $out[$field] = $data[$field] ?? null;
+        $user = $request->user();
+        $dateStr = $day->toDateString();
+        $out = ['ok' => true, 'date' => $dateStr, 'part' => $part];
+
+        if ($part === 'rail') {
+            $payload = $board->forDay($user, $day, true);
+            $data = $contract->contract($payload, ['daypath', 'legend', 'empty']);
+            foreach (['zones', 'unzoned', 'routines', 'periods', 'labels', 'counts', 'summary', 'now_next'] as $field) {
+                $out[$field] = $data[$field] ?? null;
+            }
+            $out['html_parts'] = $data['html_parts'] ?? [];
+
+            return response()->json($out)->header('Cache-Control', 'no-store');
         }
-        $partKeys = match ($part) {
-            'rail' => ['daypath', 'legend', 'empty'],
-            'nownext' => ['nownext'],
-            'goal' => ['goal'],
-            'queue' => ['queue'],
-        };
-        $out['html_parts'] = array_intersect_key($data['html_parts'] ?? [], array_flip($partKeys));
+
+        $out['labels'] = $contract->labels();
+        if ($part === 'goal') {
+            $goal = $board->goalForDay($user, $day);
+            $out['goal'] = $goal;
+            $out['html_parts'] = ['goal' => view('planner.today._goal', ['goalData' => $goal])->render()];
+        } elseif ($part === 'queue') {
+            $queue = $board->decisionQueue($user);
+            $out['decision_queue'] = $queue;
+            $out['html_parts'] = ['queue' => view('planner.today._queue', ['decisionQueue' => $queue, 'date' => $dateStr])->render()];
+        } else {
+            $nowNext = $board->nowNext($user, $day);
+            $out['now_next'] = $nowNext;
+            $out['html_parts'] = ['nownext' => view('planner.today._nownext', ['nowNext' => $nowNext, 'date' => $dateStr])->render()];
+        }
 
         return response()->json($out)->header('Cache-Control', 'no-store');
     }

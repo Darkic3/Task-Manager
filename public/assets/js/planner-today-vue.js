@@ -483,6 +483,25 @@
   var NowBar = { props: ['html'], template: '<div class="pl-nowbar-slot" v-html="html"></div>' };
   var DayPath = { props: ['html'], template: '<div class="pl-daypath-slot" v-html="html"></div>' };
   var PartSkel = { template: '<div class="pl-today-part-skel" aria-hidden="true"><i></i><i></i></div>' };
+  /* Full-board placeholder shown the moment the island mounts, so the box
+     keeps its shape while the rail data loads. */
+  var BoardSkel = {
+    template:
+      '<div class="pl-today-skelboard" aria-hidden="true">' +
+        '<div class="pl-skel-chips"><i style="width:82px"></i><i style="width:58px"></i><i style="width:78px"></i><i class="is-pct" style="width:46px"></i></div>' +
+        '<div class="pl-skel-zone">' +
+          '<div class="pl-skel-head"><i class="is-dot"></i><i class="is-name" style="width:96px"></i><i class="is-time" style="width:62px"></i><i class="is-meter"></i></div>' +
+          '<div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:62%"></i></div>' +
+          '<div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:44%"></i></div>' +
+          '<div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:54%"></i></div>' +
+        '</div>' +
+        '<div class="pl-skel-zone">' +
+          '<div class="pl-skel-head"><i class="is-dot"></i><i class="is-name" style="width:74px"></i><i class="is-time" style="width:62px"></i><i class="is-meter"></i></div>' +
+          '<div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:70%"></i></div>' +
+          '<div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:38%"></i></div>' +
+        '</div>' +
+      '</div>',
+  };
   var PartErr = {
     props: ['part', 'label', 'retryLabel'],
     template: '<div class="pl-today-part-err" role="alert"><span>{{ label }}</span>' +
@@ -494,7 +513,7 @@
       RailZone: RailZone, RailGroup: RailGroup, RowBoundary: RowBoundary,
       RowTask: RowTask, RowBundle: RowBundle, RowRoutine: RowRoutine, RowWorkout: RowWorkout,
       RowFree: RowFree, RowGeneric: RowGeneric, NowBar: NowBar, DayPath: DayPath,
-      PartSkel: PartSkel, PartErr: PartErr,
+      PartSkel: PartSkel, BoardSkel: BoardSkel, PartErr: PartErr,
     },
     data: function () { return { state: state, date: date }; },
     computed: {
@@ -566,12 +585,13 @@
           '<part-err v-else part="queue" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
         '</div>' +
         '<div class="pl-today-part" data-part="rail">' +
-          '<part-skel v-if="state.parts.rail === \'loading\'"></part-skel>' +
+          '<board-skel v-if="state.parts.rail === \'loading\'"></board-skel>' +
           '<part-err v-else-if="state.parts.rail === \'error\'" part="rail" :label="labels.loading || \'…\'" :retry-label="labels.retry || \'Retry\'"></part-err>' +
           '<template v-else>' +
             '<template v-if="hasRows">' +
               '<div v-if="state.zones.length" class="pl-today-railcol">' +
-                '<rail-zone v-for="z in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
+                '<rail-zone v-for="(z, zi) in state.zones" :key="z.group_key" :zone="z" :date="date" :labels="labels"' +
+                  ' :style="{ \'--zi\': zi }"' +
                   ' :now-min="state.nowMin" :clock="state.clock" :now-title="labels.now"></rail-zone>' +
               '</div>' +
               '<rail-group v-if="untimedRows.length" group-key="unzoned" variant="unzoned" :rows="untimedRows"' +
@@ -795,7 +815,9 @@
   }
   function refreshRail(force) {
     if (!force && !canReload()) return Promise.resolve(null);
-    return loadPart('rail').then(function (json) { loadOtherParts(); return json; });
+    var rail = loadPart('rail');
+    loadOtherParts();
+    return rail;
   }
 
   /* Full refresh of the island: rail first, then the rest in parallel.
@@ -807,14 +829,16 @@
     var menus = openMenuSnapshot();
     var scroller = document.querySelector('main');
     var scrollTop = scroller ? scroller.scrollTop : (window.scrollY || 0);
-    return loadPart('rail').then(function (json) {
+    var rail = loadPart('rail');
+    loadOtherParts();
+    return rail.then(function (json) {
       restoreOpenMenus(menus);
       Vue.nextTick(function () {
         if (scroller) scroller.scrollTop = scrollTop; else window.scrollTo(0, scrollTop);
       });
       state.loading = false;
       body.removeAttribute('aria-busy');
-      return loadOtherParts().then(function () { return json; });
+      return json;
     });
   }
 
@@ -985,10 +1009,9 @@
   }
   function boot() {
     try { mountApp(); } catch (err) { fallbackToServer(); return; }
-    loadPart('rail').then(function (json) {
-      if (!json) return null;
-      return loadOtherParts();
-    });
+    /* Goal and queue are tiny parts that load next to the rail. */
+    loadPart('rail');
+    loadOtherParts();
   }
   /* planner-today.js loads as a later deferred script and provides the URL
      builder; wait for it before the first request. */

@@ -36,8 +36,49 @@ class TodayContractService
         return $this->contract($payload);
     }
 
-    /** Full day contract from a board payload (same data the HTML body uses). */
-    public function contract(array $payload): array
+    /** UI labels shared by every part of the board (no DB work). */
+    public function labels(): array
+    {
+        return [
+            'details' => __('Details'),
+            'today_goal' => __('Today goal'),
+            'open_tasks' => __('Open tasks'),
+            'decisions' => __('Decisions'),
+            'open_word' => __('open'),
+            'goal_setup' => __('Set up your goal'),
+            'day_progress' => __('Day progress'),
+            'close' => __('Close'),
+            'retry' => __('Retry'),
+            'loading' => __('Loading…'),
+            'unzoned' => __('No time slot'),
+            'unzoned_hint' => __('Tasks without a time'),
+            'routines' => __('Routines'),
+            'routines_hint' => __('Repeating habits'),
+            'free' => __('Free'),
+            'log' => __('Log'),
+            'log_work' => __('Log work'),
+            'min' => __('min'),
+            'pages' => __('pages'),
+            'nothing_planned' => __('Nothing planned yet.'),
+            'add' => __('Add'),
+            'add_aria' => '+ '.__('Add'),
+            'done' => __('Done'),
+            'not_done' => __('Mark as not done'),
+            'open' => __('Open'),
+            'execution_box' => __('Execution box'),
+            'topics' => __('topics'),
+            'record_result' => __('Record result'),
+            'edit_box' => __('Edit box topics'),
+            'overlap' => __('Two timed activities overlap — consider moving one.'),
+            'now' => __('Now'),
+            'routine' => __('Routine'),
+            'simple_view' => __('Simple view'),
+        ];
+    }
+
+    /** Full day contract from a board payload (same data the HTML body uses).
+     *  $htmlKeys limits which server-rendered html parts get rendered. */
+    public function contract(array $payload, ?array $htmlKeys = null): array
     {
         $date = (string) $payload['date'];
         $zones = $payload['zones'] ?? [];
@@ -60,56 +101,36 @@ class TodayContractService
             'goal' => $payload['goal'] ?? [],
             'decision_queue' => $payload['decision_queue'] ?? ['total' => 0],
             'periods' => $payload['periods'] ?? [],
-            'labels' => [
-                'details' => __('Details'),
-                'today_goal' => __('Today goal'),
-                'open_tasks' => __('Open tasks'),
-                'decisions' => __('Decisions'),
-                'open_word' => __('open'),
-                'goal_setup' => __('Set up your goal'),
-                'day_progress' => __('Day progress'),
-                'close' => __('Close'),
-                'retry' => __('Retry'),
-                'loading' => __('Loading…'),
-                'unzoned' => __('No time slot'),
-                'unzoned_hint' => __('Tasks without a time'),
-                'routines' => __('Routines'),
-                'routines_hint' => __('Repeating habits'),
-                'free' => __('Free'),
-                'log' => __('Log'),
-                'log_work' => __('Log work'),
-                'min' => __('min'),
-                'pages' => __('pages'),
-                'nothing_planned' => __('Nothing planned yet.'),
-                'add' => __('Add'),
-                'add_aria' => '+ '.__('Add'),
-                'done' => __('Done'),
-                'not_done' => __('Mark as not done'),
-                'open' => __('Open'),
-                'execution_box' => __('Execution box'),
-                'topics' => __('topics'),
-                'record_result' => __('Record result'),
-                'edit_box' => __('Edit box topics'),
-                'overlap' => __('Two timed activities overlap — consider moving one.'),
-                'now' => __('Now'),
-                'routine' => __('Routine'),
-                'simple_view' => __('Simple view'),
-            ],
-            'html_parts' => [
-                'nownext' => view('planner.today._nownext', ['nowNext' => $payload['now_next'] ?? [], 'date' => $date])->render(),
-                'daypath' => view('planner.today._daypath', [
-                    'zones' => $zones,
-                    'summary' => $payload['summary'] ?? [],
-                    'counts' => $payload['counts'] ?? [],
-                    'date' => $date,
-                    'hm' => $hm,
-                ])->render(),
-                'legend' => view('planner.today._legend', ['zones' => $zones, 'unzoned' => $payload['unzoned'] ?? [], 'routines' => $payload['routines'] ?? [], 'date' => $date])->render(),
-                'queue' => view('planner.today._queue', ['decisionQueue' => $payload['decision_queue'] ?? ['total' => 0], 'date' => $date])->render(),
-                'goal' => view('planner.today._goal', ['goalData' => $payload['goal'] ?? []])->render(),
-                'empty' => view('planner.today._empty', ['date' => $date])->render(),
-            ],
+            'labels' => $this->labels(),
+            'html_parts' => $this->htmlParts($payload, $zones, $date, $hm, $htmlKeys),
         ];
+    }
+
+    /** Render only the requested server HTML parts (all by default). */
+    private function htmlParts(array $payload, array $zones, string $date, callable $hm, ?array $htmlKeys): array
+    {
+        $make = [
+            'nownext' => fn () => view('planner.today._nownext', ['nowNext' => $payload['now_next'] ?? [], 'date' => $date])->render(),
+            'daypath' => fn () => view('planner.today._daypath', [
+                'zones' => $zones,
+                'summary' => $payload['summary'] ?? [],
+                'counts' => $payload['counts'] ?? [],
+                'date' => $date,
+                'hm' => $hm,
+            ])->render(),
+            'legend' => fn () => view('planner.today._legend', ['zones' => $zones, 'unzoned' => $payload['unzoned'] ?? [], 'routines' => $payload['routines'] ?? [], 'date' => $date])->render(),
+            'queue' => fn () => view('planner.today._queue', ['decisionQueue' => $payload['decision_queue'] ?? ['total' => 0], 'date' => $date])->render(),
+            'goal' => fn () => view('planner.today._goal', ['goalData' => $payload['goal'] ?? []])->render(),
+            'empty' => fn () => view('planner.today._empty', ['date' => $date])->render(),
+        ];
+        $out = [];
+        foreach ($make as $key => $render) {
+            if ($htmlKeys === null || in_array($key, $htmlKeys, true)) {
+                $out[$key] = $render();
+            }
+        }
+
+        return $out;
     }
 
     /** One row by key, with its zone summary (or its untimed group) for in-place replacement. */

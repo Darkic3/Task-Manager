@@ -64,6 +64,22 @@ class TodayBoardService
         ];
     }
 
+    /** Goal card only (cheap part: no timeline or routines query). */
+    public function goalForDay(User $user, Carbon $day): array
+    {
+        return $this->goalFrom($this->view->dayData($user, $day));
+    }
+
+    private function goalFrom(array $dayData): array
+    {
+        return [
+            'card' => $dayData['goalCard'] ?? null,
+            'day_targets' => $dayData['goalDayTargets'] ?? [],
+            'day_projects' => $dayData['goalDayProjects'] ?? [],
+            'rest' => $dayData['goalRest'] ?? null,
+        ];
+    }
+
     public function forDay(User $user, Carbon $day, bool $gaps = true): array
     {
         $timeline = $this->view->timeline($user, $day, $gaps);
@@ -267,12 +283,7 @@ class TodayBoardService
             'summary' => $timeline['summary'] ?? [],
             'pending_past_count' => (int) ($timeline['pending_past_count'] ?? 0),
             'counts' => $counts,
-            'goal' => [
-                'card' => $dayData['goalCard'] ?? null,
-                'day_targets' => $dayData['goalDayTargets'] ?? [],
-                'day_projects' => $dayData['goalDayProjects'] ?? [],
-                'rest' => $dayData['goalRest'] ?? null,
-            ],
+            'goal' => $this->goalFrom($dayData),
             'now_next' => $nowNext,
             'decision_queue' => $this->decisionQueue($user),
             'periods' => $dayData['periodMeta'] ?? [],

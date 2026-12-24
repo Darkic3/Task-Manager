@@ -2053,4 +2053,53 @@
     #plTodayHost .pl-today-cmdbar { margin-bottom: 10px; }
 }
 
+/* ═══ V5: instant board skeleton + staged zone reveal ══════════ */
+#plTodayHost .pl-today-sr {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+#plTodayHost .pl-today-skelboard { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 4px; min-height: 220px; }
+#plTodayHost .pl-skel-chips { display: flex; gap: 6px; align-items: center; }
+#plTodayHost .pl-skel-chips i {
+    display: block; height: 26px; border-radius: 999px;
+    background: linear-gradient(90deg, #f3f1fa 0%, #e9e6f4 50%, #f3f1fa 100%);
+    background-size: 200% 100%; animation: pltSkel 1.3s linear infinite;
+}
+#plTodayHost .pl-skel-chips i.is-pct { margin-inline-start: auto; }
+#plTodayHost .pl-skel-zone { display: flex; flex-direction: column; padding-inline-start: var(--pt-rail); }
+#plTodayHost .pl-skel-head { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 2px; }
+#plTodayHost .pl-skel-head i,
+#plTodayHost .pl-skel-row i {
+    display: block; flex: none; border-radius: 999px;
+    background: linear-gradient(90deg, #f3f1fa 0%, #e9e6f4 50%, #f3f1fa 100%);
+    background-size: 200% 100%; animation: pltSkel 1.3s linear infinite;
+}
+#plTodayHost .pl-skel-head i.is-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: #e4e1f0; animation: none;
+}
+#plTodayHost .pl-skel-head i.is-name { height: 13px; }
+#plTodayHost .pl-skel-head i.is-time { height: 10px; opacity: .75; }
+#plTodayHost .pl-skel-head i.is-meter {
+    margin-inline-start: auto; width: 96px; height: 4px; background: #eeecf5; animation: none;
+}
+#plTodayHost .pl-skel-row {
+    display: flex; align-items: center; gap: 10px; min-height: 46px;
+    border-bottom: 1px solid #f2f1f7;
+}
+#plTodayHost .pl-skel-row:last-child { border-bottom: 0; }
+#plTodayHost .pl-skel-row i.is-tick { width: 28px; height: 28px; border-radius: 9px; }
+#plTodayHost .pl-skel-row i.is-line { height: 12px; }
+
+@keyframes pltZoneIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#plTodayHost .pl-today-part > .pl-today-railcol > .pl-today-group.is-zone,
+#plTodayHost .pl-today-part > .pl-today-group.is-unzoned {
+    animation: pltZoneIn .26s ease both; animation-delay: calc(var(--zi, 0) * 45ms);
+}
+
+@media (max-width: 640px) {
+    #plTodayHost .pl-skel-zone { padding-inline-start: var(--pt-rail-sm); }
+    #plTodayHost .pl-skel-head i.is-meter { display: none; }
+    #plTodayHost .pl-today-skelboard { gap: 12px; }
+}
+
 </style>

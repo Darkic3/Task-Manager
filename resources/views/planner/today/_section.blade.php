@@ -32,7 +32,21 @@
             </button>
         </div>
         <div id="plTodayBody" class="pl-today-body" aria-live="polite">
-            <div class="pl-today-skel">{{ __('Loading today plan…') }}</div>
+            <div class="pl-today-skelboard" role="status">
+                <span class="pl-today-sr">{{ __('Loading today plan…') }}</span>
+                <div class="pl-skel-chips" aria-hidden="true"><i style="width:82px"></i><i style="width:58px"></i><i style="width:78px"></i><i class="is-pct" style="width:46px"></i></div>
+                <div class="pl-skel-zone" aria-hidden="true">
+                    <div class="pl-skel-head"><i class="is-dot"></i><i class="is-name" style="width:96px"></i><i class="is-time" style="width:62px"></i><i class="is-meter"></i></div>
+                    <div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:62%"></i></div>
+                    <div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:44%"></i></div>
+                    <div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:54%"></i></div>
+                </div>
+                <div class="pl-skel-zone" aria-hidden="true">
+                    <div class="pl-skel-head"><i class="is-dot"></i><i class="is-name" style="width:74px"></i><i class="is-time" style="width:62px"></i><i class="is-meter"></i></div>
+                    <div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:70%"></i></div>
+                    <div class="pl-skel-row"><i class="is-tick"></i><i class="is-line" style="width:38%"></i></div>
+                </div>
+            </div>
         </div>
     </div>
 
