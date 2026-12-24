@@ -88,6 +88,7 @@ class DayTimelineService
         $logs = DayLog::where('user_id', $user->id)
             ->where('kind', DayLog::KIND_ACTIVITY)
             ->whereBetween('date', [$fromKey, $toKey])
+            ->with(['project:id,name', 'goal:id,title'])
             ->get();
 
         $sessions = WorkoutSession::where('user_id', $user->id)
@@ -524,13 +525,25 @@ class DayTimelineService
             }
         }
 
+        $project = $log->project ? ['id' => (int) $log->project->id, 'name' => (string) $log->project->name] : null;
+        $goal = $log->goal ? ['id' => (int) $log->goal->id, 'title' => (string) $log->goal->title] : null;
+        $subtitleParts = [];
+        if ($goal) {
+            $subtitleParts[] = $goal['title'];
+        }
+        if ($project) {
+            $subtitleParts[] = $project['name'];
+        }
+
         return [
             'key' => "dl:{$log->id}",
             'source' => 'daylog',
             'origin' => 'unplanned',
             'state' => 'completed',
             'title' => $log->title,
-            'subtitle' => null,
+            'subtitle' => $subtitleParts ? implode(' · ', $subtitleParts) : null,
+            'project' => $project,
+            'goal' => $goal,
             'start' => $this->clock($log->start_time),
             'end' => $this->clock($log->end_time),
             'planned_minutes' => 0,

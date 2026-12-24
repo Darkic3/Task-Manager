@@ -40,6 +40,8 @@ class DayLog extends Model
         'is_quit',
         'time_entry_id',
         'plan_item_id',
+        'project_id',
+        'goal_id',
         'law_id',
         'law_direction',
         'goal_class',
@@ -84,6 +86,18 @@ class DayLog extends Model
     public function planItem()
     {
         return $this->belongsTo(PlanItem::class);
+    }
+
+    /** Project this activity is attributed to (optional). */
+    public function project()
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    /** Goal this activity is attributed to (optional). */
+    public function goal()
+    {
+        return $this->belongsTo(Goal::class);
     }
 
     /**
@@ -132,6 +146,8 @@ class DayLog extends Model
             'mood_picked' => (bool) $this->mood_picked,
             'is_quit' => (bool) $this->is_quit,
             'time_entry_id' => $this->time_entry_id,
+            'project_id' => $this->project_id !== null ? (int) $this->project_id : null,
+            'goal_id' => $this->goal_id !== null ? (int) $this->goal_id : null,
             'law_id' => $this->law_id,
             'law_direction' => $this->law_direction !== null ? (int) $this->law_direction : null,
             'law' => $this->relationLoaded('law') && $this->law ? [

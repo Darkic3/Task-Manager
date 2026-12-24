@@ -209,6 +209,8 @@ class PlanExecutionController extends Controller
             'start_time' => ['nullable', 'date_format:H:i'],
             'end_time' => ['nullable', 'date_format:H:i'],
             'duration_seconds' => ['nullable', 'integer', 'min:1', 'max:86400'],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
+            'goal_id' => ['nullable', 'integer', Rule::exists('goals', 'id')->where('user_id', Auth::id())],
         ]);
 
         $log = Auth::user()->dayLogs()->create([
@@ -218,6 +220,8 @@ class PlanExecutionController extends Controller
             'note' => $data['note'] ?? null,
             'amount' => $data['amount'] ?? null,
             'amount_unit' => $data['amount_unit'] ?? null,
+            'project_id' => $data['project_id'] ?? null,
+            'goal_id' => $data['goal_id'] ?? null,
             'goal_class' => $data['goal_class'] ?? null,
             'start_time' => $data['start_time'] ?? null,
             'end_time' => $data['end_time'] ?? null,

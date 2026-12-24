@@ -53,6 +53,23 @@
         }
     }
 @endphp
+@php
+    $routineModel = $kind === 'routine'
+        ? app(\App\Services\Plan\TodayRoutineStore::class)->get((int) ($payload['routine_id'] ?? 0))
+        : null;
+@endphp
+@if($routineModel)
+    <div class="pl-today-row is-routine is-routine-card is-{{ $state }} {{ $isSettled ? 'is-settled' : '' }}"
+         data-row-key="{{ $row['key'] }}"
+         data-row-kind="{{ $kind }}"
+         data-time="{{ $row['start'] ?? '' }}"
+         data-end="{{ $row['end'] ?? '' }}"
+         data-plt-task=""
+         data-plt-item=""
+         data-actions="{{ implode(',', $actions) }}">
+        @include('planner._routine-row', ['routine' => $routineModel, 'routineDate' => \Carbon\Carbon::parse($date), 'count' => true])
+    </div>
+@else
 <div class="pl-today-row is-{{ $kind }} is-{{ $state }} {{ $isSettled ? 'is-settled' : '' }}"
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
@@ -224,3 +241,4 @@
         @endif
     </div>
 </div>
+@endif

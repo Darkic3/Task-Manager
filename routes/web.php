@@ -489,6 +489,7 @@ Route::patch('/time/entries/{entry}/duration', [TimeTrackingController::class, '
     Route::get('/plans/bundles/{item}/finish-sheet', [PlanBundleController::class, 'finishSheet'])->name('plans.bundles.finish-sheet');
     Route::get('/plans/bundles/{item}', [PlanBundleController::class, 'show'])->name('plans.bundles.show');
     Route::patch('/plans/daylogs/{dayLog}/goal-class', [DayLogController::class, 'updateGoalClass'])->name('plans.daylogs.goal-class');
+    Route::patch('/plans/daylogs/{dayLog}/meta', [DayLogController::class, 'updateMeta'])->name('plans.daylogs.meta');
     Route::get('/plans/items/{item}/history', [PlanItemController::class, 'history'])->name('plans.items.history');
     Route::get('/plans/tasks/{task}/estimate', [\App\Http\Controllers\TaskEstimateController::class, 'show'])->name('plans.tasks.estimate');
     Route::post('/plans/tasks/{task}/estimate-save', [\App\Http\Controllers\TaskEstimateController::class, 'save'])->name('plans.tasks.estimate.save');

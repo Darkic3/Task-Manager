@@ -15,6 +15,11 @@
         $projectOptions = \App\Models\Project::where('user_id', auth()->id())
             ->orderBy('name')
             ->get(['id', 'name', 'parent_id']);
+        $goalOptions = \App\Models\Goal::forUser(auth()->id())->active()
+            ->orderBy('title')
+            ->get(['id', 'title']);
+    } else {
+        $goalOptions = collect();
     }
 @endphp
 <div class="pl-qa" id="plTodayAdd" hidden
@@ -217,6 +222,26 @@
                         <option value="neutral">{{ __('Neutral') }}</option>
                         <option value="leak">{{ __('Off track') }}</option>
                     </select>
+                    <div class="pl-qa-row">
+                        <div class="pl-qa-field">
+                            <span class="pl-qa-label">{{ __('Goal') }}</span>
+                            <select name="goal_id" class="pta-select">
+                                <option value="">{{ __('No goal') }}</option>
+                                @foreach($goalOptions as $goalOption)
+                                    <option value="{{ $goalOption->id }}">{{ $goalOption->title }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="pl-qa-field">
+                            <span class="pl-qa-label">{{ __('Project') }}</span>
+                            <select name="project_id" class="pta-select">
+                                <option value="">{{ __('No project') }}</option>
+                                @foreach($projectOptions as $projectOption)
+                                    <option value="{{ $projectOption->id }}">{{ $projectOption->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
                     <div class="pl-qa-actions pl-qa-actions-split">
                         <button type="button" class="pl-qa-secondary" data-pta-close>{{ __('Cancel') }}</button>
                         <button type="submit" class="pta-submit">{{ __('Save') }}</button>

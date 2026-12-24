@@ -590,12 +590,16 @@
     if (!title) return;
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
+    var goalEl = form.querySelector('[name="goal_id"]');
+    var projectEl = form.querySelector('[name="project_id"]');
     post(logUrl, {
       title: title,
       date: date,
       start_time: form.querySelector('[name="start_time"]').value || null,
       end_time: form.querySelector('[name="end_time"]').value || null,
       goal_class: form.querySelector('[name="goal_class"]').value || null,
+      goal_id: goalEl && goalEl.value ? Number(goalEl.value) : null,
+      project_id: projectEl && projectEl.value ? Number(projectEl.value) : null,
     }).then(function (res) {
       btn.disabled = false;
       if (!res.ok || res.body.ok === false) throw new Error(res.body.message || L('error', 'Something went wrong.'));

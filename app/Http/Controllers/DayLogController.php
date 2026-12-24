@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class DayLogController extends Controller
 {
@@ -130,6 +131,47 @@ class DayLogController extends Controller
         $dayLog->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Change where a standalone activity log sits: another date, new clock
+     * times, and/or a goal or project it belongs to. Used by the Today row
+     * menu (move / assign). Linked allocations and time entries stay fixed.
+     */
+    public function updateMeta(Request $request, DayLog $dayLog)
+    {
+        $this->owned($dayLog);
+        abort_unless($dayLog->kind === DayLog::KIND_ACTIVITY, 422, __('Only activity logs can be changed.'));
+        abort_unless($dayLog->plan_item_id === null && $dayLog->time_entry_id === null, 422, __('This log is linked to a plan item.'));
+
+        $data = $request->validate([
+            'date' => ['sometimes', 'date', 'before_or_equal:today'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'end_time' => ['nullable', 'date_format:H:i'],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
+            'goal_id' => ['nullable', 'integer', Rule::exists('goals', 'id')->where('user_id', Auth::id())],
+        ]);
+
+        $start = array_key_exists('start_time', $data) ? $data['start_time'] : $dayLog->start_time;
+        $end = array_key_exists('end_time', $data) ? $data['end_time'] : $dayLog->end_time;
+        if (! empty($start) && ! empty($end) && $end <= $start) {
+            throw ValidationException::withMessages(['end_time' => __('End time must be after the start time.')]);
+        }
+
+        $dayLog->fill($data);
+
+        /* Both clocks set: the stored duration follows them. */
+        if (! empty($dayLog->start_time) && ! empty($dayLog->end_time)) {
+            [$sh, $sm] = array_map('intval', explode(':', substr((string) $dayLog->start_time, 0, 5)));
+            [$eh, $em] = array_map('intval', explode(':', substr((string) $dayLog->end_time, 0, 5)));
+            $minutes = ($eh * 60 + $em) - ($sh * 60 + $sm);
+            if ($minutes > 0) {
+                $dayLog->duration_seconds = $minutes * 60;
+            }
+        }
+        $dayLog->save();
+
+        return response()->json(['ok' => true, 'entry' => $dayLog->fresh()->loadMissing(['law', 'lawEvent'])->toClientArray()]);
     }
 
     /**
@@ -288,6 +330,8 @@ class DayLogController extends Controller
             'is_quit' => ['nullable', 'boolean'],
             'time_entry_id' => ['nullable', 'integer', Rule::exists('time_entries', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
             'plan_item_id' => ['nullable', 'integer', Rule::exists('plan_items', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
+            'goal_id' => ['nullable', 'integer', Rule::exists('goals', 'id')->where('user_id', Auth::id()), 'prohibited_if:kind,journal'],
             'law_id' => ['nullable', 'integer', 'min:1'],
             'law_direction' => ['nullable', 'integer', Rule::in([1, -1])],
             'goal_class' => ['nullable', Rule::in(DayLog::GOAL_CLASSES), 'prohibited_if:kind,journal'],

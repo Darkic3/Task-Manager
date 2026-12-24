@@ -1718,6 +1718,28 @@
 #plTodayHost .pl-today-row.is-routine .pl-today-title { font-weight: 600; }
 #plTodayHost .pl-today-routine-strip .pl-today-routine-slot { flex-basis: 100%; width: 100%; }
 
+/* routines in the timeline reuse the full routine card of the routines box */
+#plTodayHost .pl-today-row.is-routine-card {
+    display: block; padding: 0; min-height: 0; margin-block: 2px;
+    background: none; border: 0; border-radius: 0;
+}
+#plTodayHost .pl-today-row.is-routine-card:hover,
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine-card:hover { background: none; }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine-card {
+    margin-inline-start: var(--pt-rail); padding: 0; gap: 0; align-items: stretch;
+    border: 0; border-radius: 0; background: none;
+}
+#plTodayHost .pl-today-routine-strip .pl-today-row.is-routine-card {
+    margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; background: none;
+}
+#plTodayHost .pl-today-row.is-routine-card .pl-task.pl-routine {
+    margin: 0; width: 100%; box-sizing: border-box;
+}
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine-card::after { top: 18px; }
+@media (max-width: 640px) {
+    #plTodayHost .pl-today-group-body.has-clock > .pl-today-row.is-routine-card { margin-inline-start: var(--pt-rail-sm); }
+}
+
 /* routine actions: ring tick, round ✗, tomorrow pill, details chevron */
 #plTodayHost .pl-today-act.is-routine-skip {
     order: 0; width: 24px; min-width: 24px; height: 24px; padding: 0;

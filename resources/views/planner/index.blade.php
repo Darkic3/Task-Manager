@@ -3164,7 +3164,9 @@ body:has(.pl-task-menu.is-open)::before {
              never wipes it; <template> never renders on its own. --}}
         <template id="plEmptyTpl">@include('planner._empty-day')</template>
 
-        {{-- Routines second: repeating habits, visually calmer than tasks --}}
+        {{-- Routines second: repeating habits, visually calmer than tasks.
+             On the merged Today view the routine cards live inside #plTodayHost. --}}
+        @if(($todayView ?? 'timeline') !== 'today')
         <div class="pl-section pl-section-habit">
             <div class="pl-section-head">
                 <i class="bi bi-arrow-repeat" style="color:#7c3aed;"></i>
@@ -3180,6 +3182,7 @@ body:has(.pl-task-menu.is-open)::before {
                 @endforelse
             </div>
         </div>
+        @endif
         </div>{{-- /Main work grid --}}
 
         {{-- LOWER: Day Log (wide) + side rail (workout, secondary) --}}
@@ -6450,6 +6453,9 @@ body:has(.pl-task-menu.is-open)::before {
             }
             const json = await res.json();
             plInsertRow('plRoutinesBody', json.html);
+            if (!document.getElementById('plRoutinesBody') && window.PlannerToday && typeof window.PlannerToday.refresh === 'function') {
+                window.PlannerToday.refresh();
+            }
             refreshRoutineCounters();
             if (window.plRefreshDayProgress) window.plRefreshDayProgress();
             if (keepOpen) {

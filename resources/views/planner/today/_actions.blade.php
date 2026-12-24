@@ -9,10 +9,12 @@
     $blockOverride = $meta['block_override'] ?? ($payload['single_entry']['override'] ?? 'auto');
     $blockNext = ['auto' => 'block', 'block' => 'skip', 'skip' => 'auto'][$blockOverride] ?? 'block';
     $blockIcon = ['auto' => 'bi-square', 'block' => 'bi-square-fill', 'skip' => 'bi-slash-circle'][$blockOverride] ?? 'bi-square';
+    $isDaylog = ($kind === 'daylog') && ! empty($payload['daylog_id']);
     $menu = array_values(array_intersect($actions, [
         'postpone', 'clear_day', 'fail', 'unfail', 'rename', 'estimate', 'assign_zone',
         'focus', 'study', 'edit_actuals', 'set_time', 'carry', 'skip', 'replace', 'destroy',
         'bundle_members', 'bundle_finish', 'block', 'goal_class',
+        'daylog_move', 'daylog_link', 'daylog_destroy',
         'routine_log', 'routine_slip', 'routine_skip', 'routine_postpone',
     ]));
     if ($kind === 'bundle') {
@@ -96,12 +98,31 @@
     @endif
 @endif
 <div class="pl-today-actions-rest">
-    @if($itemId || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)
+    @if($itemId || $isDaylog || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)
         <details class="pl-today-menu" name="plt-row-open">
             <summary class="pl-today-act is-menu" aria-label="{{ __('More actions') }}" title="{{ __('More actions') }}">
                 <i class="bi bi-three-dots" aria-hidden="true"></i>
             </summary>
             <div class="pl-today-menu-list">
+                @if($isDaylog)
+                    <span class="pl-today-menu-cap">{{ __('This log') }}</span>
+                    @if(in_array('daylog_move', $menu, true))
+                        <button type="button" data-plt-form-toggle="{{ $formId('daylog-move') }}">
+                            <i class="bi bi-calendar-event" aria-hidden="true"></i> {{ __('Move / edit time') }}
+                        </button>
+                    @endif
+                    @if(in_array('daylog_link', $menu, true))
+                        <button type="button" data-plt-form-toggle="{{ $formId('daylog-link') }}">
+                            <i class="bi bi-bullseye" aria-hidden="true"></i> {{ __('Assign to goal / project') }}
+                        </button>
+                    @endif
+                    @if(in_array('daylog_destroy', $menu, true))
+                        <button type="button" class="danger" data-plt-action="daylog-destroy"
+                                data-plt-url="{{ route('day-logs.destroy', $payload['daylog_id']) }}">
+                            <i class="bi bi-trash" aria-hidden="true"></i> {{ __('Delete log') }}
+                        </button>
+                    @endif
+                @endif
                 @if($itemId && $kind !== 'bundle')
                     <button type="button" data-plt-form-toggle="{{ $formId('done') }}">
                         <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done with time') }}

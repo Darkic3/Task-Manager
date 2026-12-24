@@ -316,6 +316,20 @@ class TodayContractService
             ? '#plRoutinesBody'
             : ($taskId ? route('tasks.show', $taskId) : null);
 
+        /* Full routine card (same partial as the routines box) so a routine
+           row on the Today board has every capability of the routines box. */
+        $routineCard = '';
+        if ($kind === 'routine') {
+            $routineModel = app(TodayRoutineStore::class)->get((int) ($payload['routine_id'] ?? 0));
+            if ($routineModel) {
+                $routineCard = view('planner._routine-row', [
+                    'routine' => $routineModel,
+                    'routineDate' => \Carbon\Carbon::parse($date),
+                    'count' => true,
+                ])->render();
+            }
+        }
+
         $shared = [
             'row' => $row,
             'kind' => $kind,
@@ -354,6 +368,7 @@ class TodayContractService
                 'daybar' => view('planner.today._daybar', $shared)->render(),
                 'forms' => view('planner.today._forms', $shared)->render(),
                 'routine' => $kind === 'routine' ? view('planner.today._routine-panel', $shared)->render() : '',
+                'routine_card' => $routineCard,
             ],
         ];
     }

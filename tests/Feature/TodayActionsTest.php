@@ -98,7 +98,9 @@ class TodayActionsTest extends TestCase
         $this->assertStringContainsString('pl-today-group is-zone', $html);
         $this->assertStringContainsString('data-plt-action="plan-complete"', $html);
         $this->assertStringContainsString('data-plt-action="task-toggle"', $html);
-        $this->assertStringContainsString('data-plt-action="routine-toggle"', $html);
+        $this->assertStringContainsString('data-routine-item', $html);
+        $this->assertStringContainsString('pl-task pl-routine', $html);
+        $this->assertStringContainsString('routine-check-box', $html);
         $this->assertStringContainsString('data-plt-form-toggle', $html);
         $this->assertStringContainsString('data-pltoday-add', $html);
     }

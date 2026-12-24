@@ -37,6 +37,7 @@
     timerStarted: 'Timer started',
     timerError: 'Could not start the timer',
     studySaved: 'Study session saved ✓',
+    deleteLog: 'Delete this log? This cannot be undone.',
   };
   var i18nEl = document.getElementById('plTodayI18n');
   if (i18nEl) {
@@ -168,7 +169,10 @@
     var message = (entry && entry.summary) || json.message || null;
     try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
     var done = rowKey && vueActive()
-      ? window.PlannerTodayVue.refreshRow(rowKey).then(function () { if (!vueActive()) refresh(); })
+      ? window.PlannerTodayVue.refreshRow(rowKey).catch(function () {
+          /* The row left this day (deleted or moved): reload the rail. */
+          return window.PlannerTodayVue.refreshRail ? window.PlannerTodayVue.refreshRail() : refresh();
+        }).then(function () { if (!vueActive()) refresh(); })
       : refresh();
     return done.then(function () {
       if (message) showToast(message, entry);
@@ -613,6 +617,16 @@
         return send(actionUrl, 'PATCH', { state: btn.getAttribute('data-plt-next') }).then(after);
       case 'goal-class':
         return send(actionUrl, 'PATCH', { goal_class: btn.getAttribute('data-plt-goal') }).then(after);
+      case 'daylog-destroy': {
+        var logConfirm = i18n.deleteLog || 'Delete this log? This cannot be undone.';
+        var askLogDelete = typeof window.confirmSwal === 'function'
+          ? window.confirmSwal(logConfirm, { isDelete: true })
+          : Promise.resolve(window.confirm(logConfirm));
+        return askLogDelete.then(function (ok) {
+          if (!ok) return;
+          return send(actionUrl, 'DELETE', {}).then(after);
+        });
+      }
       case 'routine-toggle':
       case 'routine-skip':
       case 'routine-postpone':

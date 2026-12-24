@@ -9,6 +9,7 @@
     };
 @endphp
 @php $isBundleRow = ($row['kind'] ?? '') === 'bundle'; @endphp
+@php $isDaylog = ($row['kind'] ?? '') === 'daylog' && ! empty($payload['daylog_id']); @endphp
 @if($itemId && ! $isBundleRow)
     <div class="pl-today-form" id="{{ $formId('done') }}" hidden>
         <form data-plt-form data-plt-done data-plt-method="POST"
@@ -89,6 +90,61 @@
             <div class="pl-today-form-grid">
                 <label>{{ __('Date') }}<input type="date" name="due_date" value="{{ $date }}" required></label>
             </div>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Save') }}</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if($isDaylog && in_array('daylog_move', $actions, true))
+    <div class="pl-today-form" id="{{ $formId('daylog-move') }}" hidden>
+        <form data-plt-form data-plt-method="PATCH" action="{{ route('plans.daylogs.meta', $payload['daylog_id']) }}">
+            <div class="pl-today-form-grid">
+                <label>{{ __('Date') }}<input type="date" name="date" value="{{ $date }}" max="{{ now()->toDateString() }}" required></label>
+                <label>{{ __('Start') }}<input type="time" name="start_time" value="{{ $row['start'] }}"></label>
+                <label>{{ __('End') }}<input type="time" name="end_time" value="{{ $row['end'] }}"></label>
+            </div>
+            <p class="pl-today-form-hint">{{ __('Move this log to another day or change its time.') }}</p>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Save') }}</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if($isDaylog && in_array('daylog_link', $actions, true))
+    @php
+        $logGoals = auth()->check()
+            ? \App\Models\Goal::forUser(auth()->id())->active()->orderBy('title')->get(['id', 'title'])
+            : collect();
+        $logProjects = auth()->check()
+            ? \App\Models\Project::where('user_id', auth()->id())->orderBy('name')->get(['id', 'name'])
+            : collect();
+        $logGoalId = (int) ($payload['goal_id'] ?? 0);
+        $logProjectId = (int) ($payload['project_id'] ?? 0);
+    @endphp
+    <div class="pl-today-form" id="{{ $formId('daylog-link') }}" hidden>
+        <form data-plt-form data-plt-method="PATCH" action="{{ route('plans.daylogs.meta', $payload['daylog_id']) }}">
+            <div class="pl-today-form-grid">
+                <label>{{ __('Goal') }}
+                    <select name="goal_id">
+                        <option value="">{{ __('No goal') }}</option>
+                        @foreach($logGoals as $logGoal)
+                            <option value="{{ $logGoal->id }}" @if($logGoalId === (int) $logGoal->id) selected @endif>{{ $logGoal->title }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label>{{ __('Project') }}
+                    <select name="project_id">
+                        <option value="">{{ __('No project') }}</option>
+                        @foreach($logProjects as $logProject)
+                            <option value="{{ $logProject->id }}" @if($logProjectId === (int) $logProject->id) selected @endif>{{ $logProject->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+            <p class="pl-today-form-hint">{{ __('Pick the goal or project this work belongs to.') }}</p>
             <div class="pl-today-form-foot">
                 <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
                 <button type="submit">{{ __('Save') }}</button>

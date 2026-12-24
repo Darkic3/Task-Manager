@@ -103,6 +103,8 @@ class TodayRowFactory
             'plan_item_id' => isset($raw['plan_item_id']) ? (int) $raw['plan_item_id'] : null,
             'time_entry_id' => isset($ids['time_entry_id']) ? (int) $ids['time_entry_id'] : null,
             'daylog_id' => isset($ids['daylog_id']) ? (int) $ids['daylog_id'] : null,
+            'project_id' => ! empty($raw['project']['id']) ? (int) $raw['project']['id'] : null,
+            'goal_id' => ! empty($raw['goal']['id']) ? (int) $raw['goal']['id'] : null,
             'workout_day_id' => isset($ids['workout_day_id']) ? (int) $ids['workout_day_id'] : null,
             'session_id' => isset($ids['session_id']) ? (int) $ids['session_id'] : null,
             'routine_id' => $routineId,
@@ -310,7 +312,7 @@ class TodayRowFactory
             return array_merge($actions, ['open']);
         }
         if ($kind === TodayRow::KIND_DAYLOG) {
-            return ['goal_class', 'open'];
+            return ['goal_class', 'daylog_move', 'daylog_link', 'daylog_destroy', 'open'];
         }
 
         if (! empty($raw['single_entry'])) {

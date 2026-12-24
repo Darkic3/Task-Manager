@@ -85,6 +85,7 @@ class TodayBoardService
         $timeline = $this->view->timeline($user, $day, $gaps);
         $dayData = $this->view->dayData($user, $day);
         $routinesData = $this->routines->getDayRoutinesData($user, $day);
+        app(TodayRoutineStore::class)->setMany($routinesData['today']);
 
         $routineRows = [];
         $all = [];

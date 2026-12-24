@@ -230,7 +230,17 @@
 
   var RowTask = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(false) };
 
-  var RowRoutine = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(true) };
+  /* A routine row shows the same full card as the routines box. The card HTML
+     comes from the server; its buttons are the shared routine handlers. */
+  var RowRoutine = {
+    props: rowProps,
+    template:
+      '<div class="pl-today-row is-routine is-routine-card" :class="\'is-\' + row.state"' +
+      ' :data-row-key="row.key" data-row-kind="routine" :data-time="row.start || \'\'" :data-end="row.end || \'\'"' +
+      ' data-plt-task="" data-plt-item="" :data-actions="(row.actions || []).join(\',\')">' +
+      '<div class="pl-today-routine-card" v-html="row.html && row.html.routine_card"></div>' +
+      '</div>',
+  };
 
   var RowWorkout = { props: rowProps, mixins: [rowCommon], template: simpleRowTemplate(false) };
 
