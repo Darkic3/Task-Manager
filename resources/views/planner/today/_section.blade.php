@@ -92,6 +92,8 @@
 
     <div id="plTodayReview" class="pl-today-review" hidden></div>
 
+    <div id="plTodayModalBackdrop" class="pl-today-modal-backdrop" hidden></div>
+
     @include('plans.bundles._finish-modal')
 
     <div id="plTodayCloseBar" class="pl-today-closebar" hidden>

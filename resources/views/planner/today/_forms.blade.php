@@ -10,6 +10,8 @@
 @endphp
 @php $isBundleRow = ($row['kind'] ?? '') === 'bundle'; @endphp
 @php $isDaylog = ($row['kind'] ?? '') === 'daylog' && ! empty($payload['daylog_id']); @endphp
+@php $isSimpleTask = in_array($row['kind'] ?? 'plan', ['task', 'plan', 'standalone'], true) && ! $isBundleRow && ($taskId || $itemId); @endphp
+@if(! $isSimpleTask)
 @if($itemId && ! $isBundleRow)
     <div class="pl-today-form" id="{{ $formId('done') }}" hidden>
         <form data-plt-form data-plt-done data-plt-method="POST"
@@ -90,6 +92,59 @@
             <div class="pl-today-form-grid">
                 <label>{{ __('Date') }}<input type="date" name="due_date" value="{{ $date }}" required></label>
             </div>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Save') }}</button>
+            </div>
+        </form>
+    </div>
+@endif
+@endif
+@if($isSimpleTask)
+    @php $zoneIdNow = (int) ($payload['zone_id'] ?? 0); @endphp
+    <div class="pl-today-form pl-today-schedule" id="{{ $formId('schedule') }}" hidden
+         data-plt-schedule
+         data-item-id="{{ $itemId ?? '' }}"
+         data-task-id="{{ $taskId ?? '' }}"
+         data-title="{{ $row['title'] ?? '' }}"
+         data-expected-minutes="{{ $meta['expected_minutes'] ?? '' }}"
+         data-expected-quantity="{{ $meta['expected_quantity'] ?? '' }}"
+         data-unit="{{ $meta['quantity_unit'] ?? '' }}">
+        <div class="pl-today-form-head">
+            <span class="pl-today-form-title">{{ __('Time & day') }}</span>
+            <button type="button" data-plt-form-close aria-label="{{ __('Close') }}">✕</button>
+        </div>
+        <form data-plt-form data-plt-schedule-form
+              data-update-url="{{ $itemId ? route('plans.items.update', $itemId) : '' }}"
+              data-add-url="{{ route('plans.add') }}"
+              data-schedule-url="{{ $taskId ? route('planner.tasks.schedule', $taskId) : '' }}">
+            <div class="pl-today-form-grid">
+                <label>{{ __('Date') }}<input type="date" name="date" value="{{ $date }}" required></label>
+                <label>{{ __('Day zone') }}
+                    <select name="day_zone_id">
+                        <option value="" data-start="" data-end="" data-period="">{{ __('No time slot') }}</option>
+                        @foreach(($zones ?? []) as $zoneOption)
+                            @php
+                                $zoId = (int) ($zoneOption['id'] ?? 0);
+                                $zoStart = !empty($zoneOption['start_time']) ? substr((string) $zoneOption['start_time'], 0, 5) : '';
+                                $zoEnd = !empty($zoneOption['end_time']) ? substr((string) $zoneOption['end_time'], 0, 5) : '';
+                            @endphp
+                            @if($zoId)
+                                <option value="{{ $zoId }}"
+                                        data-start="{{ $zoStart }}" data-end="{{ $zoEnd }}"
+                                        data-period="{{ $zoneOption['legacy_period'] ?? '' }}"
+                                        @if($zoneIdNow === $zoId) selected @endif>
+                                    {{ __($zoneOption['name'] ?? '') }}@if($zoStart) ({{ app_num($zoStart) }}–{{ app_num($zoEnd) }})@endif
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                </label>
+                <label>{{ __('Approximate time') }}
+                    <input type="time" name="start_time" value="{{ $row['start'] ?? '' }}" step="900">
+                </label>
+            </div>
+            <p class="pl-today-form-hint">{{ __('Pick a zone, a day, or an approximate time. A different day moves the task.') }}</p>
             <div class="pl-today-form-foot">
                 <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
                 <button type="submit">{{ __('Save') }}</button>

@@ -231,7 +231,7 @@
     <div class="pl-today-forms">
         @include('planner.today._forms', [
             'row' => $row, 'actions' => $actions, 'payload' => $payload,
-            'meta' => $meta, 'date' => $date, 'formId' => $formId,
+            'meta' => $meta, 'zones' => $zones ?? [], 'date' => $date, 'formId' => $formId,
         ])
         @if($kind === 'routine')
             @include('planner.today._routine-panel', [

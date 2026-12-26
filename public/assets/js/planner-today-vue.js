@@ -914,7 +914,7 @@
     var actionUrl = el.getAttribute('data-plt-url');
     var op = optimistic(action, el);
     var targetUrl = el.getAttribute('data-plt-url');
-    var method = 'POST';
+    var method = action === 'plan-remove' ? 'DELETE' : 'POST';
     var payload = {};
     if (action === 'task-postpone') payload = { mode: el.getAttribute('data-plt-mode') || 'clear' };
     if (action === 'bundle-member') payload = { status: el.getAttribute('data-plt-status') || 'done' };
@@ -957,6 +957,11 @@
     api(targetUrl, method, payload).then(function (json) {
       if (json && json.message) toast(json.message);
       try { if (window.TM && window.TM.sync) window.TM.sync(); } catch (_) {}
+      if (REMOVING[action]) {
+        return refreshRail().then(function () {
+          document.dispatchEvent(new CustomEvent('pltoday:loaded', { detail: { date: date, partial: true } }));
+        });
+      }
       return refreshAfterAction(op.key);
     }).catch(function () {
       op.undo();

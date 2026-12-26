@@ -2124,4 +2124,43 @@
     #plTodayHost .pl-today-skelboard { gap: 12px; }
 }
 
+/* ═══ V6: modal forms + safe menu layering ═════════════════════ */
+#plTodayHost .pl-today-menu[open] { z-index: 1451; }
+#plTodayHost .pl-today-menu-list { z-index: 1450; }
+#plTodayHost .pl-today-modal-backdrop {
+    position: fixed; inset: 0; z-index: 1490;
+    background: rgba(15, 23, 42, .42); backdrop-filter: blur(2px);
+}
+#plTodayHost .pl-today-modal-backdrop[hidden] { display: none; }
+#plTodayHost .pl-today-form:not([hidden]) {
+    position: fixed; z-index: 1500; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(440px, calc(100vw - 24px)); max-height: min(82vh, 600px);
+    overflow: auto; margin: 0; padding: 14px;
+    border: 1px solid var(--pt-line, #eae8f2); border-radius: 16px;
+    background: #fff; box-shadow: 0 24px 60px -20px rgba(15, 23, 42, .5);
+}
+#plTodayHost .pl-today-form-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--pt-ink, #232838);
+}
+#plTodayHost .pl-today-form-head button {
+    width: 28px; height: 28px; border: 0; background: none; border-radius: 8px;
+    color: var(--pt-ink-3, #989eac); font-size: 13px; cursor: pointer;
+}
+#plTodayHost .pl-today-form-head button:hover { background: var(--pt-surface-2, #f8f8fb); color: var(--pt-ink, #232838); }
+#plTodayHost .pl-today-form:not([hidden]) .pl-today-form-grid { flex-direction: column; gap: 10px; }
+#plTodayHost .pl-today-form:not([hidden]) label { font-size: 11.5px; }
+#plTodayHost .pl-today-form:not([hidden]) input,
+#plTodayHost .pl-today-form:not([hidden]) select { min-height: 40px; font-size: 13px; }
+#plTodayHost .pl-today-form:not([hidden]) .pl-today-form-foot { margin-top: 14px; }
+#plTodayHost .pl-today-form:not([hidden]) .pl-today-form-foot button { min-height: 38px; }
+@media (max-width: 640px) {
+    #plTodayHost .pl-today-form:not([hidden]) {
+        top: auto; bottom: 0; left: 0; right: 0; transform: none;
+        width: 100%; max-width: 100%; max-height: 86vh;
+        border-radius: 16px 16px 0 0;
+        padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
 </style>

@@ -107,6 +107,7 @@ class TodayBoardService
                 'id' => $zoneId,
                 'name' => $zone['zone']['name'] ?? '',
                 'kind' => $zone['zone']['kind'] ?? null,
+                'legacy_period' => $zone['zone']['legacy_period'] ?? null,
                 'start_time' => $zone['zone']['start_time'] ?? null,
                 'end_time' => $zone['zone']['end_time'] ?? null,
                 'capacity_minutes' => (int) ($zone['zone']['capacity_minutes'] ?? 0),

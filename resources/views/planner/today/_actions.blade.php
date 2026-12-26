@@ -40,6 +40,8 @@
     $hasTimer = in_array('timer', $actions, true);
     $hasDaybar = ($taskId && $kind === 'task')
         || ($itemId && in_array($kind, ['plan', 'bundle', 'standalone'], true));
+    $isSimpleTask = in_array($kind, ['task', 'plan', 'standalone'], true)
+        && ($taskId || $itemId);
 
     /* One primary tick per row: square for tasks/plans, ring for routines. */
     $tick = null;
@@ -98,12 +100,54 @@
     @endif
 @endif
 <div class="pl-today-actions-rest">
-    @if($itemId || $isDaylog || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)
+    @if($isSimpleTask || $itemId || $isDaylog || $hasRun || $hasTime || $hasMove || $hasClose || $hasLog || $hasGoal || $hasTimer || $hasDaybar)
         <details class="pl-today-menu" name="plt-row-open">
             <summary class="pl-today-act is-menu" aria-label="{{ __('More actions') }}" title="{{ __('More actions') }}">
                 <i class="bi bi-three-dots" aria-hidden="true"></i>
             </summary>
             <div class="pl-today-menu-list">
+                @if($isSimpleTask)
+                    @if(! $isDone)
+                        @if($itemId)
+                            <button type="button" data-plt-action="plan-complete" data-plt-url="{{ route('plans.items.execution', $itemId) }}">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
+                            </button>
+                        @elseif($taskId)
+                            <button type="button" data-plt-action="task-toggle" data-plt-url="{{ route('planner.tasks.toggle', $taskId) }}">
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
+                            </button>
+                        @endif
+                    @endif
+                    @if($hasTimer)
+                        @if($itemId)
+                            <button type="button" data-plt-action="plan-timer" data-plt-item="{{ $itemId }}" data-plt-task="{{ $taskId ?? '' }}">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start timer') }}
+                            </button>
+                        @elseif($taskId)
+                            <button type="button" data-plt-action="task-timer" data-plt-task="{{ $taskId }}"
+                                    data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start Timer') }}
+                            </button>
+                        @endif
+                    @endif
+                    <button type="button" data-plt-form-toggle="{{ $formId('schedule') }}">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('Time & day') }}
+                    </button>
+                    @if($itemId)
+                        <button type="button" data-plt-action="plan-remove" data-plt-url="{{ route('plans.items.destroy', $itemId) }}">
+                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {{ __('Remove from today') }}
+                        </button>
+                    @elseif($taskId)
+                        <button type="button" data-plt-action="task-postpone" data-plt-mode="clear" data-plt-url="{{ route('planner.tasks.postpone', $taskId) }}">
+                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {{ __('Remove from today') }}
+                        </button>
+                    @endif
+                    @if($taskId && in_array('destroy', $menu, true))
+                        <button type="button" class="danger" data-plt-action="task-destroy" data-plt-url="{{ route('tasks.destroy', $taskId) }}" data-plt-title="{{ $row['title'] }}">
+                            <i class="bi bi-trash3" aria-hidden="true"></i> {{ __('Delete task') }}
+                        </button>
+                    @endif
+                @else
                 @if($isDaylog)
                     <span class="pl-today-menu-cap">{{ __('This log') }}</span>
                     @if(in_array('daylog_move', $menu, true))
@@ -259,6 +303,7 @@
                     'row' => $row, 'kind' => $kind, 'payload' => $payload,
                     'date' => $date, 'formId' => $formId,
                 ])
+                @endif
             </div>
         </details>
     @endif

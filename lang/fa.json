@@ -3149,5 +3149,8 @@
     "One box": "یک مجموعه",
     "Separate tasks": "تسک‌های جداگانه",
     "The selected tasks become one box on today.": "تسک‌های انتخاب‌شده یک مجموعه در امروز می‌شوند.",
-    "Each task gets its own row on today with the same time box.": "هر تسک با همین بازهٔ زمانی، یک ردیف جداگانه در امروز می‌گیرد."
+    "Each task gets its own row on today with the same time box.": "هر تسک با همین بازهٔ زمانی، یک ردیف جداگانه در امروز می‌گیرد.",
+    "Time & day": "زمان و روز",
+    "Approximate time": "ساعت تقریبی",
+    "Pick a zone, a day, or an approximate time. A different day moves the task.": "یک زون، روز یا ساعت تقریبی انتخاب کن. اگر روز را عوض کنی، تسک از امروز حذف می‌شود."
 }

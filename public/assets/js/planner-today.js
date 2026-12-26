@@ -22,6 +22,7 @@
   var date = host.getAttribute('data-date') || '';
   var toastEl = document.getElementById('plTodayToast');
   var entryEditEl = document.getElementById('plTodayEntryEdit');
+  var modalBackdrop = document.getElementById('plTodayModalBackdrop');
   var toastEntry = null;
   var toastTimer = null;
   var i18n = {
@@ -133,6 +134,46 @@
       return window.promptSwal(message, value == null ? '' : String(value), opts || {});
     }
     return Promise.resolve(window.prompt(message, value == null ? '' : value));
+  }
+
+  function anyOpenForm() {
+    return host.querySelector('.pl-today-form:not([hidden])');
+  }
+
+  function syncModalBackdrop() {
+    if (!modalBackdrop) return;
+    modalBackdrop.hidden = !anyOpenForm();
+  }
+
+  function closeOpenForms(except) {
+    host.querySelectorAll('.pl-today-form').forEach(function (box) {
+      if (box === except || box.hidden) return;
+      box.hidden = true;
+      if (box.id) {
+        host.querySelectorAll('[data-plt-form-toggle="' + box.id + '"]').forEach(function (b) {
+          b.setAttribute('aria-expanded', 'false');
+        });
+      }
+    });
+    syncModalBackdrop();
+  }
+
+  function syncScheduleZone(timeInput) {
+    var rowBox = timeInput.closest ? timeInput.closest('[data-plt-schedule]') : null;
+    if (!rowBox) return;
+    var select = rowBox.querySelector('select[name="day_zone_id"]');
+    if (!select) return;
+    var value = String(timeInput.value || '');
+    if (!/^\d{2}:\d{2}$/.test(value)) return;
+    var match = null;
+    Array.prototype.forEach.call(select.options, function (opt) {
+      if (match) return;
+      var s = opt.getAttribute('data-start');
+      var e = opt.getAttribute('data-end');
+      if (!s || !e) return;
+      if (value >= s && value < e) match = opt;
+    });
+    if (match) select.value = match.value;
   }
 
   function showToast(message, entry) {
@@ -491,6 +532,7 @@
         body.innerHTML = json.html;
         body.style.minHeight = '';
         body.classList.remove('is-busy');
+        syncModalBackdrop();
         lastPayload = json;
         if (countEl) countEl.textContent = json.counts ? String(json.counts.items || '') : '';
         applyZoneStates(body);
@@ -507,6 +549,7 @@
         body.classList.remove('is-busy');
         body.innerHTML = '';
         body.appendChild(errorBox());
+        syncModalBackdrop();
         body.removeAttribute('aria-busy');
       });
   }
@@ -698,6 +741,10 @@
   host.addEventListener('click', function (e) {
     if (!e.target.closest) return;
 
+    if (modalBackdrop && e.target === modalBackdrop) {
+      closeOpenForms();
+      return;
+    }
     if (e.target.closest('[data-pl-today-retry]')) {
       refresh();
       return;
@@ -752,21 +799,14 @@
       var formBox = formId ? document.getElementById(formId) : null;
       if (formBox) {
         var willOpen = formBox.hidden;
-        host.querySelectorAll('.pl-today-form').forEach(function (box) {
-          if (box === formBox) return;
-          box.hidden = true;
-          if (box.id) {
-            host.querySelectorAll('[data-plt-form-toggle="' + box.id + '"]').forEach(function (b) {
-              b.setAttribute('aria-expanded', 'false');
-            });
-          }
-        });
+        closeOpenForms(formBox);
         formBox.hidden = !willOpen;
         if (formId) {
           host.querySelectorAll('[data-plt-form-toggle="' + formId + '"]').forEach(function (b) {
             b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
           });
         }
+        syncModalBackdrop();
         if (willOpen) {
           loadBoxCandidates(formBox);
           var first = formBox.querySelector('input,select,textarea');
@@ -789,6 +829,7 @@
           });
         }
       }
+      syncModalBackdrop();
       return;
     }
 
@@ -818,6 +859,17 @@
     if (dateInput) dateInput.hidden = select.value !== 'date';
   });
 
+  host.addEventListener('input', function (e) {
+    var timeInput = e.target.closest ? e.target.closest('[data-plt-schedule] input[name="start_time"]') : null;
+    if (timeInput) syncScheduleZone(timeInput);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && anyOpenForm()) closeOpenForms();
+  });
+
+  document.addEventListener('pltoday:loaded', syncModalBackdrop);
+
   host.addEventListener('submit', function (e) {
     var reviewForm = e.target.closest ? e.target.closest('form[data-plt-review-form]') : null;
     if (reviewForm) {
@@ -828,6 +880,65 @@
     var form = e.target.closest ? e.target.closest('form[data-plt-form]') : null;
     if (!form) return;
     e.preventDefault();
+
+    /* Time & day modal: zone, date and approximate time for one task row. */
+    if (form.hasAttribute('data-plt-schedule-form')) {
+      var schedBox = form.closest('[data-plt-schedule]');
+      if (!schedBox) return;
+      var sf = new FormData(form);
+      var schedDate = sf.get('date');
+      var schedZoneRaw = sf.get('day_zone_id');
+      var schedTime = sf.get('start_time');
+      var schedZone = schedZoneRaw ? Number(schedZoneRaw) : null;
+      var schedItem = Number(schedBox.getAttribute('data-item-id') || 0);
+      var schedTask = Number(schedBox.getAttribute('data-task-id') || 0);
+      var zoneSelect = form.querySelector('[name="day_zone_id"]');
+      var zoneOpt = zoneSelect && zoneSelect.options ? zoneSelect.options[zoneSelect.selectedIndex] : null;
+      var schedPeriod = zoneOpt ? (zoneOpt.getAttribute('data-period') || null) : null;
+      var schedBtn = form.querySelector('[type="submit"]');
+      if (schedBtn) schedBtn.disabled = true;
+      var schedReq;
+      if (schedItem && form.getAttribute('data-update-url')) {
+        var em = schedBox.getAttribute('data-expected-minutes');
+        var eq = schedBox.getAttribute('data-expected-quantity');
+        var qUnit = schedBox.getAttribute('data-unit');
+        schedReq = send(form.getAttribute('data-update-url'), 'PUT', {
+          task_id: schedTask || null,
+          title: schedTask ? null : (schedBox.getAttribute('data-title') || null),
+          date: schedDate,
+          day_zone_id: schedZone,
+          period: schedPeriod,
+          start_time: schedTime || null,
+          end_time: null,
+          expected_minutes: em ? Number(em) : null,
+          expected_quantity: eq ? Number(eq) : null,
+          quantity_unit: qUnit || null,
+          workout_day_id: null,
+        });
+      } else if (schedTask) {
+        if (schedZone || schedTime) {
+          schedReq = send(addUrl || form.getAttribute('data-add-url'), 'POST', {
+            task_ids: [schedTask],
+            date: schedDate,
+            day_zone_id: schedZone,
+            start_time: schedTime || null,
+          });
+        } else {
+          schedReq = send(form.getAttribute('data-schedule-url'), 'POST', { due_date: schedDate });
+        }
+      }
+      if (!schedReq) { if (schedBtn) schedBtn.disabled = false; return; }
+      schedReq
+        .then(function (json) {
+          var sFormBox = form.closest('.pl-today-form');
+          if (sFormBox) sFormBox.hidden = true;
+          syncModalBackdrop();
+          return after(json || {}, null);
+        })
+        .catch(function (err) { showToast(err.message || i18n.generic); })
+        .finally(function () { if (schedBtn) schedBtn.disabled = false; });
+      return;
+    }
 
     /* ✓ with time: minutes, or start/end, then complete the task as well. */
     if (form.hasAttribute('data-plt-done')) {
@@ -856,6 +967,7 @@
         .then(function (json) {
           var box = form.closest('.pl-today-form');
           if (box) box.hidden = true;
+          syncModalBackdrop();
           var rowEl = form.closest('[data-row-key]');
           return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
         })
@@ -898,6 +1010,7 @@
       .then(function (json) {
         var formBox = form.closest('.pl-today-form');
         if (formBox) formBox.hidden = true;
+        syncModalBackdrop();
         var rowEl = form.closest('[data-row-key]');
         return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
       })
@@ -947,6 +1060,7 @@
 
   if (body) {
     body.addEventListener('dragstart', function (e) {
+      if (e.target.closest && e.target.closest('.pl-today-form')) { e.preventDefault(); return; }
       var row = e.target.closest ? e.target.closest('.pl-today-row[draggable="true"]') : null;
       if (!row) return;
       dragRow = row;

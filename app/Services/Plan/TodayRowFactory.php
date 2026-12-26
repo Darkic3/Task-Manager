@@ -115,6 +115,12 @@ class TodayRowFactory
         $meta = [
             'source' => $source,
             'origin' => $origin,
+            'period' => $raw['period'] ?? null,
+            'expected_minutes' => isset($raw['expected_minutes'])
+                ? (int) $raw['expected_minutes']
+                : ((int) ($raw['planned_minutes'] ?? 0) > 0 ? (int) $raw['planned_minutes'] : null),
+            'expected_quantity' => $raw['expected_quantity'] ?? null,
+            'quantity_unit' => $raw['quantity_unit'] ?? null,
             'is_bundle' => $isBundle,
             'members' => $raw['members'] ?? [],
             'members_done' => (int) ($raw['members_done'] ?? 0),
