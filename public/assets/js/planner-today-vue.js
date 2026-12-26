@@ -73,7 +73,7 @@
       var tag = String(ae.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return true;
     }
-    return !!body.querySelector('.pl-today-form:not([hidden])');
+    return !!document.querySelector('.pl-today-form:not([hidden])');
   }
 
   /* Display helpers only: Persian digits and tabular numerals for text nodes.

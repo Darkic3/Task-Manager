@@ -44,7 +44,9 @@
 
 /* zone bands — one minimal band per time zone, with a clear clock range */
 #plTodayHost .pl-today-group{position:relative;margin-top:8px;padding:0;}
-#plTodayHost .pl-today-group.is-zone{margin-top:20px;border:1px solid color-mix(in srgb,var(--zone-c,#a78bfa) 16%,#f4f1fb);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(24,20,50,.03);}
+#plTodayHost .pl-today-group.is-zone{margin-top:20px;border:1px solid color-mix(in srgb,var(--zone-c,#a78bfa) 16%,#f4f1fb);border-radius:14px;background:#fff;overflow:visible;box-shadow:0 1px 2px rgba(24,20,50,.03);}
+#plTodayHost .pl-today-group.is-zone > .pl-today-group-head{border-radius:12px 12px 0 0;}
+#plTodayHost .pl-today-group.is-zone > .pl-today-group-body:last-child{border-radius:0 0 12px 12px;}
 #plTodayHost .pl-today-group.is-zone:first-child{margin-top:6px;}
 #plTodayHost .pl-today-group.is-zone::before{content:'';position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:var(--zone-c,#a78bfa);opacity:.55;}
 #plTodayHost .pl-today-group.is-zone.is-now{border-color:#d1fae5;box-shadow:0 6px 16px -16px rgba(4,120,87,.55);}
@@ -2115,7 +2117,9 @@
 @keyframes pltZoneIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 #plTodayHost .pl-today-part > .pl-today-railcol > .pl-today-group.is-zone,
 #plTodayHost .pl-today-part > .pl-today-group.is-unzoned {
-    animation: pltZoneIn .26s ease both; animation-delay: calc(var(--zi, 0) * 45ms);
+    /* No fill-mode: a lasting transform/opacity effect creates a stacking
+       context that traps open menus and modals under later boxes. */
+    animation: pltZoneIn .26s ease; animation-delay: calc(var(--zi, 0) * 45ms);
 }
 
 @media (max-width: 640px) {
@@ -2125,6 +2129,7 @@
 }
 
 /* ═══ V6: modal forms + safe menu layering ═════════════════════ */
+#plTodayHost .pl-today-row:has(.pl-today-menu[open]) { z-index: 50; }
 #plTodayHost .pl-today-menu[open] { z-index: 1451; }
 #plTodayHost .pl-today-menu-list { z-index: 1450; }
 #plTodayHost .pl-today-modal-backdrop {
@@ -2133,9 +2138,9 @@
 }
 #plTodayHost .pl-today-modal-backdrop[hidden] { display: none; }
 #plTodayHost .pl-today-form:not([hidden]) {
-    position: fixed; z-index: 1500; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: min(440px, calc(100vw - 24px)); max-height: min(82vh, 600px);
-    overflow: auto; margin: 0; padding: 14px;
+    position: fixed; z-index: 1500; inset: 0; margin: auto;
+    width: min(440px, calc(100vw - 24px)); height: max-content; max-height: min(82vh, 600px);
+    overflow: auto; padding: 14px;
     border: 1px solid var(--pt-line, #eae8f2); border-radius: 16px;
     background: #fff; box-shadow: 0 24px 60px -20px rgba(15, 23, 42, .5);
 }
@@ -2156,7 +2161,7 @@
 #plTodayHost .pl-today-form:not([hidden]) .pl-today-form-foot button { min-height: 38px; }
 @media (max-width: 640px) {
     #plTodayHost .pl-today-form:not([hidden]) {
-        top: auto; bottom: 0; left: 0; right: 0; transform: none;
+        top: auto; bottom: 0; left: 0; right: 0; margin: 0; height: auto;
         width: 100%; max-width: 100%; max-height: 86vh;
         border-radius: 16px 16px 0 0;
         padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));

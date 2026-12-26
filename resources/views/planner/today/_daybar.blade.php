@@ -6,7 +6,6 @@
         $dayPlanActs[] = ['act' => 'task-postpone', 'mode' => 'clear', 'url' => route('planner.tasks.postpone', $taskId), 'icon' => 'bi-box-arrow-up', 'label' => __('Remove from today')];
         $dayPlanActs[] = ['act' => 'task-fail', 'url' => route('planner.tasks.fail', $taskId), 'icon' => 'bi-x-octagon', 'label' => __('Not done'), 'danger' => true];
         $dayPlanActs[] = ['act' => 'task-postpone', 'mode' => 'tomorrow', 'url' => route('planner.tasks.postpone', $taskId), 'icon' => 'bi-arrow-right', 'label' => __('Tomorrow')];
-        $dayPlanActs[] = ['act' => 'task-destroy', 'url' => route('tasks.destroy', $taskId), 'icon' => 'bi-trash3', 'label' => __('Delete task'), 'danger' => true, 'title' => $row['title']];
     } elseif ($itemId && in_array($kind, ['plan', 'bundle', 'standalone'], true)) {
         $dayPlanActs[] = ['act' => 'plan-remove', 'url' => route('plans.items.destroy', $itemId), 'icon' => 'bi-box-arrow-up', 'label' => __('Remove from today')];
         $dayPlanActs[] = ['act' => 'plan-cancel', 'url' => route('plans.items.cancel', $itemId), 'icon' => 'bi-x-octagon', 'label' => __('Not done'), 'danger' => true];

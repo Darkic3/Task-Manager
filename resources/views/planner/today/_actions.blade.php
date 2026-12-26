@@ -142,11 +142,6 @@
                             <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {{ __('Remove from today') }}
                         </button>
                     @endif
-                    @if($taskId && in_array('destroy', $menu, true))
-                        <button type="button" class="danger" data-plt-action="task-destroy" data-plt-url="{{ route('tasks.destroy', $taskId) }}" data-plt-title="{{ $row['title'] }}">
-                            <i class="bi bi-trash3" aria-hidden="true"></i> {{ __('Delete task') }}
-                        </button>
-                    @endif
                 @else
                 @if($isDaylog)
                     <span class="pl-today-menu-cap">{{ __('This log') }}</span>

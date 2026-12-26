@@ -145,10 +145,27 @@
     modalBackdrop.hidden = !anyOpenForm();
   }
 
+  /* Move an open modal to the host root: it leaves transformed or clipped
+     row/zone ancestors, so the fixed layer sits above the backdrop. */
+  function parkForm(box) {
+    if (!box || box.parentElement === host) return;
+    box._plHome = box.parentElement;
+    host.appendChild(box);
+  }
+
+  function unparkForm(box) {
+    if (!box) return;
+    var home = box._plHome;
+    box._plHome = null;
+    if (home && home.isConnected) home.appendChild(box);
+    else if (box.parentElement === host) box.remove();
+  }
+
   function closeOpenForms(except) {
     host.querySelectorAll('.pl-today-form').forEach(function (box) {
       if (box === except || box.hidden) return;
       box.hidden = true;
+      unparkForm(box);
       if (box.id) {
         host.querySelectorAll('[data-plt-form-toggle="' + box.id + '"]').forEach(function (b) {
           b.setAttribute('aria-expanded', 'false');
@@ -800,7 +817,9 @@
       if (formBox) {
         var willOpen = formBox.hidden;
         closeOpenForms(formBox);
+        if (willOpen) parkForm(formBox);
         formBox.hidden = !willOpen;
+        if (!willOpen) unparkForm(formBox);
         if (formId) {
           host.querySelectorAll('[data-plt-form-toggle="' + formId + '"]').forEach(function (b) {
             b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -823,6 +842,7 @@
       var boxToClose = formClose.closest('.pl-today-form');
       if (boxToClose) {
         boxToClose.hidden = true;
+        unparkForm(boxToClose);
         if (boxToClose.id) {
           host.querySelectorAll('[data-plt-form-toggle="' + boxToClose.id + '"]').forEach(function (b) {
             b.setAttribute('aria-expanded', 'false');
@@ -931,7 +951,7 @@
       schedReq
         .then(function (json) {
           var sFormBox = form.closest('.pl-today-form');
-          if (sFormBox) sFormBox.hidden = true;
+          if (sFormBox) { sFormBox.hidden = true; unparkForm(sFormBox); }
           syncModalBackdrop();
           return after(json || {}, null);
         })
@@ -966,7 +986,7 @@
         })
         .then(function (json) {
           var box = form.closest('.pl-today-form');
-          if (box) box.hidden = true;
+          if (box) { box.hidden = true; unparkForm(box); }
           syncModalBackdrop();
           var rowEl = form.closest('[data-row-key]');
           return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
@@ -1009,7 +1029,7 @@
     send(form.action, method, data)
       .then(function (json) {
         var formBox = form.closest('.pl-today-form');
-        if (formBox) formBox.hidden = true;
+        if (formBox) { formBox.hidden = true; unparkForm(formBox); }
         syncModalBackdrop();
         var rowEl = form.closest('[data-row-key]');
         return after(json, rowEl ? rowEl.getAttribute('data-row-key') : null);
