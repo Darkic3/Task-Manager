@@ -21,6 +21,15 @@
             <span class="pl-today-head-title">{{ __('Today') }}</span>
             <span class="pl-today-head-sub">{{ __('Timeline') }}</span>
             <span class="pl-today-count" id="plTodayCount" aria-live="polite"></span>
+            <button type="button" class="pl-today-routines-toggle" id="plTodayRoutinesToggle"
+                    data-plt-routines-toggle aria-pressed="true"
+                    title="{{ __('Hide routines') }}"
+                    data-label-show="{{ __('Show routines') }}"
+                    data-label-hide="{{ __('Hide routines') }}">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <span class="pl-today-routines-toggle-text">{{ __('Routines') }}</span>
+                <span class="pl-today-routines-toggle-switch" aria-hidden="true"><span class="pl-today-routines-toggle-knob"></span></span>
+            </button>
             <button type="button" class="pl-today-add" data-plt-open-review
                     aria-label="{{ __('Day review') }}" title="{{ __('Day review') }}">
                 <i class="bi bi-moon-stars" aria-hidden="true"></i>

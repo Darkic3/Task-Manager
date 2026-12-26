@@ -889,5 +889,7 @@
     "Each task gets its own row on today with the same time box.": "Each task gets its own row on today with the same time box.",
     "Time & day": "Time & day",
     "Approximate time": "Approximate time",
-    "Pick a zone, a day, or an approximate time. A different day moves the task.": "Pick a zone, a day, or an approximate time. A different day moves the task."
+    "Pick a zone, a day, or an approximate time. A different day moves the task.": "Pick a zone, a day, or an approximate time. A different day moves the task.",
+    "Show routines": "Show routines",
+    "Hide routines": "Hide routines"
 }

@@ -46,6 +46,34 @@
   }
   var lastPayload = null;
 
+  /* Routines visibility: a persisted switch in the board header. The Vue rail
+     filters its rows from the same key; a CSS class covers the simple view. */
+  var routinesToggle = document.getElementById('plTodayRoutinesToggle');
+  var routinesHidden = false;
+  try { routinesHidden = window.localStorage.getItem('pltoday.routines') === '0'; } catch (_) {}
+  function applyRoutinesVisibility(announce) {
+    host.classList.toggle('pl-routines-hidden', routinesHidden);
+    if (routinesToggle) {
+      routinesToggle.classList.toggle('is-off', routinesHidden);
+      routinesToggle.setAttribute('aria-pressed', routinesHidden ? 'false' : 'true');
+      var label = routinesHidden
+        ? routinesToggle.getAttribute('data-label-show')
+        : routinesToggle.getAttribute('data-label-hide');
+      if (label) routinesToggle.setAttribute('title', label);
+    }
+    if (announce) {
+      document.dispatchEvent(new CustomEvent('pltoday:routines', { detail: { visible: !routinesHidden } }));
+    }
+  }
+  applyRoutinesVisibility(false);
+  if (routinesToggle) {
+    routinesToggle.addEventListener('click', function () {
+      routinesHidden = !routinesHidden;
+      try { window.localStorage.setItem('pltoday.routines', routinesHidden ? '0' : '1'); } catch (_) {}
+      applyRoutinesVisibility(true);
+    });
+  }
+
   /* When the Vue rail island is active it owns #plTodayBody. This script keeps
      the heavy sheets/forms and delegates its refresh to the island. */
   function vueActive() {

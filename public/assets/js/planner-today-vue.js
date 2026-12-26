@@ -64,6 +64,9 @@
   function readStored(key) { try { return localStorage.getItem(zoneKey(key)); } catch (_) { return null; } }
   function writeStored(key, val) { try { localStorage.setItem(zoneKey(key), val ? '1' : '0'); } catch (_) {} }
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function routinesHiddenStored() {
+    try { return window.localStorage.getItem('pltoday.routines') === '0'; } catch (_) { return false; }
+  }
 
   /* True while the person is filling a form or typing in the board. A
      background reload would replace that DOM and throw the input away. */
@@ -143,6 +146,7 @@
     panel: null,
     collapsed: {},
     loading: false,
+    showRoutines: !routinesHiddenStored(),
     nowMin: 0,
     clock: '',
     mountedAt: Date.now(),
@@ -408,11 +412,19 @@
         if (!this.zone.has_clock) return '';
         return num(shortClock(this.zone.start_time)) + '–' + num(shortClock(this.zone.end_time));
       },
-      zoneDone: function () {
-        return (this.zone.rows || []).filter(function (r) { return r.state === 'completed'; }).length;
+      visibleRows: function () {
+        var rows = this.zone.rows || [];
+        return state.showRoutines ? rows : rows.filter(function (r) { return r.kind !== 'routine'; });
       },
-      untimedRoutines: function () { return (this.zone.rows || []).filter(isUntimedRoutine); },
-      otherRows: function () { return (this.zone.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
+      isEmpty: function () { return this.visibleRows.length === 0; },
+      zoneDone: function () {
+        return this.visibleRows.filter(function (r) { return r.state === 'completed'; }).length;
+      },
+      untimedRoutines: function () {
+        if (!state.showRoutines) return [];
+        return this.visibleRows.filter(isUntimedRoutine);
+      },
+      otherRows: function () { return this.visibleRows.filter(function (r) { return !isUntimedRoutine(r); }); },
       freeLabel: function () {
         if (!this.zone.has_clock || this.startMin === null || this.endMin === null || this.endMin <= this.startMin) return '';
         return (this.labels.free || '') + ' · ' + hmLabel(this.endMin - this.startMin);
@@ -428,22 +440,22 @@
     },
     methods: { num: num },
     template:
-      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': zone.is_empty, \'is-now\': isNow }"' +
+      '<section class="pl-today-group is-zone" :class="{ \'is-empty\': isEmpty, \'is-now\': isNow }"' +
       ' :data-group-key="zone.group_key" :data-zone-id="zone.id || \'\'" :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
       '<header class="pl-today-group-head">' +
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ zone.label }}</span>' +
             '<span v-if="zone.has_clock" class="pl-today-group-range"><bdi dir="ltr">{{ rangeLabel }}</bdi></span>' +
-            '<span v-if="zone.is_empty && freeLabel" class="pl-today-group-free">{{ freeLabel }}</span>' +
-            '<span v-if="!zone.is_empty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(zone.rows.length) }} {{ labels.done }}</span>' +
+            '<span v-if="isEmpty && freeLabel" class="pl-today-group-free">{{ freeLabel }}</span>' +
+            '<span v-if="!isEmpty" class="pl-today-group-done">{{ num(zoneDone) }}/{{ num(visibleRows.length) }} {{ labels.done }}</span>' +
           '</span>' +
         '</button>' +
-        '<span v-if="zone.has_clock && !zone.is_empty && zone.pct !== null && zone.pct !== undefined" class="pl-today-group-meter" aria-hidden="true">' +
+        '<span v-if="zone.has_clock && !isEmpty && zone.pct !== null && zone.pct !== undefined" class="pl-today-group-meter" aria-hidden="true">' +
           '<span class="pl-today-group-bar"><i :style="{ width: Math.max(3, Math.min(100, zone.pct)) + \'%\' }"></i></span>' +
         '</span>' +
       '</header>' +
-      '<div v-if="!zone.is_empty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }"' +
+      '<div v-if="!isEmpty" :id="bodyId" class="pl-today-group-body" :class="{ \'has-clock\': zone.has_clock }"' +
         ' :data-start="zone.start_time || \'\'" :data-end="zone.end_time || \'\'">' +
         '<div v-if="untimedRoutines.length" class="pl-today-routine-strip">' +
           '<row-boundary v-for="row in untimedRoutines" :key="row.key" :row="row" :date="date" :labels="labels"></row-boundary>' +
@@ -469,8 +481,15 @@
     components: { RowBoundary: RowBoundary },
     computed: {
       bodyId: function () { return 'plTodayGroupBody-' + slug(this.groupKey); },
-      untimedRoutines: function () { return (this.rows || []).filter(isUntimedRoutine); },
-      otherRows: function () { return (this.rows || []).filter(function (r) { return !isUntimedRoutine(r); }); },
+      visibleRows: function () {
+        var rows = this.rows || [];
+        return state.showRoutines ? rows : rows.filter(function (r) { return r.kind !== 'routine'; });
+      },
+      untimedRoutines: function () {
+        if (!state.showRoutines) return [];
+        return this.visibleRows.filter(isUntimedRoutine);
+      },
+      otherRows: function () { return this.visibleRows.filter(function (r) { return !isUntimedRoutine(r); }); },
     },
     methods: { num: num },
     template:
@@ -479,7 +498,7 @@
         '<button type="button" class="pl-today-group-toggle" data-today-zone-toggle tabindex="-1">' +
           '<span class="pl-today-group-names">' +
             '<span class="pl-today-group-name">{{ label }}</span>' +
-            '<span class="pl-today-group-done">{{ num(rows.length) }}</span>' +
+            '<span class="pl-today-group-done">{{ num(visibleRows.length) }}</span>' +
           '</span>' +
         '</button>' +
       '</header>' +
@@ -530,12 +549,25 @@
     data: function () { return { state: state, date: date }; },
     computed: {
       hasRows: function () {
-        return state.unzoned.length > 0 || state.routines.length > 0
-          || state.zones.some(function (z) { return (z.item_count || 0) > 0; });
+        var visible = function (r) { return state.showRoutines || r.kind !== 'routine'; };
+        if ((state.unzoned || []).some(visible) || (state.routines || []).some(visible)) return true;
+        return (state.zones || []).some(function (z) { return (z.rows || []).some(visible); });
       },
       labels: function () { return state.labels || {}; },
-      untimedRows: function () { return (state.unzoned || []).concat(state.routines || []); },
-      openCount: function () { return (state.counts && state.counts.open) || 0; },
+      untimedRows: function () {
+        var rows = (state.unzoned || []).concat(state.routines || []);
+        return state.showRoutines ? rows : rows.filter(function (r) { return r.kind !== 'routine'; });
+      },
+      openCount: function () {
+        if (state.showRoutines) return (state.counts && state.counts.open) || 0;
+        var all = [];
+        (state.unzoned || []).forEach(function (r) { all.push(r); });
+        (state.routines || []).forEach(function (r) { all.push(r); });
+        (state.zones || []).forEach(function (z) { (z.rows || []).forEach(function (r) { all.push(r); }); });
+        return all.filter(function (r) {
+          return r.kind !== 'routine' && ['completed', 'skipped', 'cancelled', 'violated'].indexOf(r.state) === -1;
+        }).length;
+      },
       queueTotal: function () { return (state.decision_queue && state.decision_queue.total) || 0; },
       dayPct: function () {
         var planned = Number((state.summary && state.summary.planned_minutes) || 0);
@@ -1001,6 +1033,10 @@
   }, 1000);
 
   window.addEventListener('scroll', function () { paintRail(); }, { passive: true });
+  document.addEventListener('pltoday:routines', function (e) {
+    var visible = !(e.detail && e.detail.visible === false);
+    if (state.showRoutines !== visible) state.showRoutines = visible;
+  });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
     paintClock();
