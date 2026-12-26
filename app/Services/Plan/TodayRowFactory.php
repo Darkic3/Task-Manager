@@ -33,6 +33,9 @@ class TodayRowFactory
         $origin = (string) ($raw['origin'] ?? 'planned');
         $moves = (int) ($raw['moves_count'] ?? 0);
         $goal = $raw['goal_class'] ?? null;
+        $project = is_array($raw['project'] ?? null) ? $raw['project'] : null;
+        $projectName = isset($project['name']) && trim((string) $project['name']) !== '' ? trim((string) $project['name']) : null;
+        $projectColor = $projectName ? $this->projectColor($projectName) : null;
 
         $chips = [];
         if ($start && $end) {
@@ -121,6 +124,9 @@ class TodayRowFactory
                 : ((int) ($raw['planned_minutes'] ?? 0) > 0 ? (int) $raw['planned_minutes'] : null),
             'expected_quantity' => $raw['expected_quantity'] ?? null,
             'quantity_unit' => $raw['quantity_unit'] ?? null,
+            'project_id' => ! empty($project['id']) ? (int) $project['id'] : null,
+            'project_name' => $projectName,
+            'project_color' => $projectColor,
             'is_bundle' => $isBundle,
             'members' => $raw['members'] ?? [],
             'members_done' => (int) ($raw['members_done'] ?? 0),
@@ -345,6 +351,13 @@ class TodayRowFactory
         }
 
         return $actions;
+    }
+
+    private function projectColor(string $name): string
+    {
+        $colors = ['#6366f1', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#ec4899'];
+
+        return $colors[strlen($name) % count($colors)];
     }
 
     private function chip(string $text, string $tone = 'muted', bool $numeric = false, ?string $icon = null, ?string $color = null): array

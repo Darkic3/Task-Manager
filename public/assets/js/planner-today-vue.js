@@ -197,7 +197,8 @@
      … [⋯]. The tick itself comes from the server-rendered actions HTML so
      every data-* action attribute stays untouched. */
   function simpleRowTemplate(withRoutine) {
-    return '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state]"' +
+    return '<div class="pl-today-row" :class="[\'is-\' + row.kind, \'is-\' + row.state, (row.meta && row.meta.project_color) ? \'has-project\' : \'\']"' +
+      ' :style="(row.meta && row.meta.project_color) ? { \'--pj-c\': row.meta.project_color } : null"' +
       ' :data-row-key="row.key" :data-row-kind="row.kind" :data-time="row.start || \'\'" :data-end="row.end || \'\'"' +
       ' :data-plt-task="row.payload.task_id || \'\'" :data-plt-item="row.payload.plan_item_id || \'\'"' +
       ' :data-actions="(row.actions || []).join(\',\')" :draggable="row.can_drag ? \'true\' : null">' +
@@ -212,8 +213,9 @@
           '<a v-if="row.open_href && row.kind !== \'routine\'" class="pl-today-title pl-today-open" :href="row.open_href" :title="row.title">{{ row.title }}</a>' +
           '<span v-else class="pl-today-title" :title="row.title">{{ row.title }}</span>' +
         '</div>' +
-        '<div v-if="row.subtitle || visibleChips.length" class="pl-today-subline">' +
-          '<span v-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
+        '<div v-if="(row.meta && row.meta.project_name) || row.subtitle || visibleChips.length" class="pl-today-subline">' +
+          '<span v-if="row.meta && row.meta.project_name" class="pl-today-proj"><i class="bi bi-folder2-open" aria-hidden="true"></i>{{ row.meta.project_name }}</span>' +
+          '<span v-else-if="row.subtitle" class="pl-today-sub">{{ row.subtitle }}</span>' +
           '<span v-if="visibleChips.length" class="pl-today-chips">' +
             '<span v-for="(chip, i) in visibleChips" :key="i" class="pl-today-chip" :class="\'is-\' + (chip.tone || \'muted\')"' +
             ' :dir="chip.numeric ? \'ltr\' : null">' +
@@ -917,6 +919,7 @@
     var method = action === 'plan-remove' ? 'DELETE' : 'POST';
     var payload = {};
     if (action === 'task-postpone') payload = { mode: el.getAttribute('data-plt-mode') || 'clear' };
+    if (action === 'plan-complete') payload = { execution_status: 'completed' };
     if (action === 'bundle-member') payload = { status: el.getAttribute('data-plt-status') || 'done' };
     if (action === 'routine-skip' || action === 'routine-postpone' || action === 'routine-step' || action === 'routine-step-skip' || action === 'routine-toggle') {
       payload = { date: el.getAttribute('data-plt-date') || date };

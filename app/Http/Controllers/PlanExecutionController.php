@@ -59,6 +59,22 @@ class PlanExecutionController extends Controller
                 $item->save();
             }
 
+            /* A task-linked item derives its state from the task. When the
+               Today tick sends execution_status=completed, complete the
+               linked task here so the row really turns checked. */
+            if ($item->task_id !== null && ($data['execution_status'] ?? null) === PlanItem::EXEC_COMPLETED) {
+                $task = $item->task;
+                if ($task && $task->status !== 'completed') {
+                    abort_if($task->hasIncompleteDescendants(), 422, __('Complete all subtasks before completing this task.'));
+                    $task->status = 'completed';
+                    $task->completed_at = now();
+                    $task->failed_at = null;
+                    $task->fail_note = null;
+                    $task->save();
+                    app(\App\Services\LawEventService::class)->syncTaskTree($task);
+                }
+            }
+
             if (! empty($data['actual_minutes'])) {
                 $seconds = (int) $data['actual_minutes'] * 60;
                 $entry = $this->recordActualMinutes($item, $seconds);

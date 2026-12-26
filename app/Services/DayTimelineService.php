@@ -127,9 +127,14 @@ class DayTimelineService
 
         // H2: due tasks without a PlanItem join the day list (unzoned or by
         // their due_time clock) so today has exactly one list.
+        // Keep a task that was completed for this range on the day list, so
+        // the tick can show its checked state and can be undone.
         $dueTasks = Task::where('user_id', $user->id)
             ->whereBetween('due_date', [$fromKey, $toKey])
-            ->where('status', '!=', 'completed')
+            ->where(function ($q) use ($from, $to) {
+                $q->where('status', '!=', 'completed')
+                    ->orWhereBetween('completed_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]);
+            })
             ->where(fn ($w) => $w->whereNull('project_id')->orWhereIn('project_id', \App\Models\Project::activeIdsForUser($user->id)))
             ->with(['project:id,name', 'parent:id,title'])
             ->get(['id', 'user_id', 'project_id', 'title', 'status', 'due_date', 'due_time', 'estimated_hours', 'volume', 'planned_pages', 'weight', 'parent_id', 'failed_at', 'fail_note']);
@@ -310,10 +315,11 @@ class DayTimelineService
                     'done_quantity' => $m->done_quantity !== null ? (float) $m->done_quantity : null,
                 ];
                 if ($m->task?->project?->name) {
-                    $projNames[$m->task->project->name] = true;
+                    $projNames[(int) $m->task->project->id] = (string) $m->task->project->name;
                 }
             }
-            $topProject = count($projNames) === 1 ? array_key_first($projNames) : null;
+            $topProjectId = count($projNames) === 1 ? array_key_first($projNames) : null;
+            $topProject = $topProjectId ? $projNames[$topProjectId] : null;
         }
 
         /* Recorded session of a bundle: what the person actually logged, so
@@ -348,6 +354,9 @@ class DayTimelineService
             'subtitle' => $isBundle
                 ? (count($members).' '.__('topics').(isset($topProject) && $topProject ? ' · '.$topProject : ''))
                 : $item->task?->project?->name,
+            'project' => $isBundle
+                ? (! empty($topProjectId) ? ['id' => (int) $topProjectId, 'name' => (string) $topProject] : null)
+                : ($item->task?->project ? ['id' => (int) $item->task->project->id, 'name' => (string) $item->task->project->name] : null),
             'parent_id' => $item->task?->parent_id ? (int) $item->task->parent_id : null,
             'parent_title' => $item->task?->parent?->title,
             'is_bundle' => $isBundle,
@@ -425,9 +434,12 @@ class DayTimelineService
             'key' => "task:{$task->id}",
             'source' => 'task',
             'origin' => 'planned',
-            'state' => in_array($task->status, ['in_progress', 'in_review'], true) ? 'in_progress' : 'pending',
+            'state' => $task->status === 'completed'
+                ? 'completed'
+                : (in_array($task->status, ['in_progress', 'in_review'], true) ? 'in_progress' : 'pending'),
             'title' => $task->title,
             'subtitle' => $task->project?->name,
+            'project' => $task->project ? ['id' => (int) $task->project->id, 'name' => (string) $task->project->name] : null,
             'parent_id' => $task->parent_id ? (int) $task->parent_id : null,
             'parent_title' => $task->parent?->title,
             'is_bundle' => false,
@@ -475,6 +487,7 @@ class DayTimelineService
             'state' => $entry->status === TimeEntry::STATUS_STOPPED ? 'completed' : 'in_progress',
             'title' => $entry->description ?: ($entry->task?->title ?? __('Time entry')),
             'subtitle' => $entry->task?->project?->name,
+            'project' => $entry->task?->project ? ['id' => (int) $entry->task->project->id, 'name' => (string) $entry->task->project->name] : null,
             'start' => $s->format('H:i'),
             'end' => $e?->format('H:i'),
             'planned_minutes' => 0,

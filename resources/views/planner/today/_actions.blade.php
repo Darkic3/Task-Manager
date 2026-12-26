@@ -108,12 +108,12 @@
             <div class="pl-today-menu-list">
                 @if($isSimpleTask)
                     @if(! $isDone)
-                        @if($itemId)
-                            <button type="button" data-plt-action="plan-complete" data-plt-url="{{ route('plans.items.execution', $itemId) }}">
+                        @if($taskId)
+                            <button type="button" data-plt-action="task-toggle" data-plt-url="{{ route('planner.tasks.toggle', $taskId) }}">
                                 <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
                             </button>
-                        @elseif($taskId)
-                            <button type="button" data-plt-action="task-toggle" data-plt-url="{{ route('planner.tasks.toggle', $taskId) }}">
+                        @elseif($itemId)
+                            <button type="button" data-plt-action="plan-complete" data-plt-url="{{ route('plans.items.execution', $itemId) }}">
                                 <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
                             </button>
                         @endif

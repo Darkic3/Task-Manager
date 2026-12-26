@@ -2163,4 +2163,34 @@
     }
 }
 
+/* ═══ V7: project identity on task rows ═════════════════════════ */
+#plTodayHost .pl-today-proj {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+    padding: 1px 8px 1px 7px; border-radius: 999px;
+    font-size: 10.8px; font-weight: 700; line-height: 1.75;
+    color: #3d4256;
+    color: color-mix(in srgb, var(--pj-c, #6366f1) 62%, #1f2937);
+    background: #f4f5fb;
+    background: color-mix(in srgb, var(--pj-c, #6366f1) 10%, #fff);
+    border: 1px solid #e6e8f2;
+    border-color: color-mix(in srgb, var(--pj-c, #6366f1) 24%, #fff);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#plTodayHost .pl-today-proj i { font-size: 10px; line-height: 1; opacity: .82; }
+#plTodayHost .pl-today-row.has-project {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--pj-c, #6366f1) 5%, #fff), transparent 48%);
+}
+#plTodayHost .pl-today-row.has-project:hover {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--pj-c, #6366f1) 9%, #fff), #fbfbfe 62%);
+}
+#plTodayHost .pl-today-row.has-project.is-settled {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--pj-c, #6366f1) 3%, #fff), transparent 48%);
+}
+#plTodayHost .pl-today-row.has-project .pl-today-open:hover { color: var(--pj-c, #6366f1); }
+#plTodayHost .pl-today-row.has-project .pl-today-act.is-box:hover { border-color: var(--pj-c, #6366f1); }
+#plTodayHost .pl-today-row.has-project .pl-today-act.is-box.is-on { border-color: var(--pt-ok); }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.has-project::after { background: var(--pj-c, #6366f1); }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.has-project.is-completed::after { background: var(--pt-ok); }
+#plTodayHost .pl-today-group-body.has-clock > .pl-today-row.has-project.is-in_progress::after { background: var(--pt-accent); }
+
 </style>

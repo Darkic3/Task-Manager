@@ -6,6 +6,8 @@
     $meta = $row['meta'] ?? [];
     $taskId = $payload['task_id'] ?? null;
     $itemId = $payload['plan_item_id'] ?? null;
+    $projectName = $meta['project_name'] ?? null;
+    $projectColor = $meta['project_color'] ?? null;
     $actions = $row['actions'] ?? [];
     $formId = fn (string $name) => 'plt-'.$name.'-'.preg_replace('/[^a-z0-9]+/i', '-', (string) $row['key']);
     $workoutHref = null;
@@ -70,7 +72,7 @@
         @include('planner._routine-row', ['routine' => $routineModel, 'routineDate' => \Carbon\Carbon::parse($date), 'count' => true])
     </div>
 @else
-<div class="pl-today-row is-{{ $kind }} is-{{ $state }} {{ $isSettled ? 'is-settled' : '' }}"
+<div class="pl-today-row is-{{ $kind }} is-{{ $state }} {{ $isSettled ? 'is-settled' : '' }} {{ $projectColor ? 'has-project' : '' }}"
      data-row-key="{{ $row['key'] }}"
      data-row-kind="{{ $kind }}"
      data-time="{{ $row['start'] ?? '' }}"
@@ -78,6 +80,7 @@
      data-plt-task="{{ $taskId ?? '' }}"
      data-plt-item="{{ $itemId ?? '' }}"
      data-actions="{{ implode(',', $actions) }}"
+     @if($projectColor) style="--pj-c: {{ $projectColor }}" @endif
      @if($canDrag) draggable="true" @endif>
     @if(!empty($row['start']))
         <span class="pl-today-clock" aria-hidden="true">{{ app_num($row['start']) }}</span>
@@ -200,7 +203,9 @@
             </div>
             @if(!empty($row['subtitle']) || $shownChips)
                 <div class="pl-today-subline">
-                    @if(!empty($row['subtitle']))
+                    @if($projectName && $projectColor && $kind !== 'bundle')
+                        <span class="pl-today-proj"><i class="bi bi-folder2-open" aria-hidden="true"></i>{{ $projectName }}</span>
+                    @elseif(!empty($row['subtitle']))
                         <span class="pl-today-sub">{{ $row['subtitle'] }}</span>
                     @endif
                     @if($shownChips)
