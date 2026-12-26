@@ -111,7 +111,10 @@
          data-expected-quantity="{{ $meta['expected_quantity'] ?? '' }}"
          data-unit="{{ $meta['quantity_unit'] ?? '' }}">
         <div class="pl-today-form-head">
-            <span class="pl-today-form-title">{{ __('Time & day') }}</span>
+            <div class="pl-today-form-heading">
+                <span class="pl-today-form-title">{{ __('Time & day') }}</span>
+                <span class="pl-today-form-sub">{{ $row['title'] ?? '' }}</span>
+            </div>
             <button type="button" data-plt-form-close aria-label="{{ __('Close') }}">✕</button>
         </div>
         <form data-plt-form data-plt-schedule-form
@@ -119,35 +122,125 @@
               data-add-url="{{ route('plans.add') }}"
               data-schedule-url="{{ $taskId ? route('planner.tasks.schedule', $taskId) : '' }}">
             <div class="pl-today-form-grid">
-                <label>{{ __('Date') }}<input type="date" name="date" value="{{ $date }}" required></label>
-                <label>{{ __('Day zone') }}
-                    <select name="day_zone_id">
-                        <option value="" data-start="" data-end="" data-period="">{{ __('No time slot') }}</option>
-                        @foreach(($zones ?? []) as $zoneOption)
-                            @php
-                                $zoId = (int) ($zoneOption['id'] ?? 0);
-                                $zoStart = !empty($zoneOption['start_time']) ? substr((string) $zoneOption['start_time'], 0, 5) : '';
-                                $zoEnd = !empty($zoneOption['end_time']) ? substr((string) $zoneOption['end_time'], 0, 5) : '';
-                            @endphp
-                            @if($zoId)
-                                <option value="{{ $zoId }}"
-                                        data-start="{{ $zoStart }}" data-end="{{ $zoEnd }}"
-                                        data-period="{{ $zoneOption['legacy_period'] ?? '' }}"
-                                        @if($zoneIdNow === $zoId) selected @endif>
-                                    {{ __($zoneOption['name'] ?? '') }}@if($zoStart) ({{ app_num($zoStart) }}–{{ app_num($zoEnd) }})@endif
-                                </option>
-                            @endif
+                <div class="pl-today-form-pair">
+                    <label class="pl-today-field">
+                        <span class="pl-today-field-label">{{ __('Date') }}</span>
+                        <x-jalali-date name="date" :value="$date" :id="$formId('schedule-date')" class="pl-today-input" required />
+                    </label>
+                    <label class="pl-today-field">
+                        <span class="pl-today-field-label">{{ __('Day zone') }}</span>
+                        <select name="day_zone_id">
+                            <option value="" data-start="" data-end="" data-period="">{{ __('No time slot') }}</option>
+                            @foreach(($zones ?? []) as $zoneOption)
+                                @php
+                                    $zoId = (int) ($zoneOption['id'] ?? 0);
+                                    $zoStart = !empty($zoneOption['start_time']) ? substr((string) $zoneOption['start_time'], 0, 5) : '';
+                                    $zoEnd = !empty($zoneOption['end_time']) ? substr((string) $zoneOption['end_time'], 0, 5) : '';
+                                @endphp
+                                @if($zoId)
+                                    <option value="{{ $zoId }}"
+                                            data-start="{{ $zoStart }}" data-end="{{ $zoEnd }}"
+                                            data-period="{{ $zoneOption['legacy_period'] ?? '' }}"
+                                            @if($zoneIdNow === $zoId) selected @endif>
+                                        {{ __($zoneOption['name'] ?? '') }}@if($zoStart) ({{ app_num($zoStart) }}–{{ app_num($zoEnd) }})@endif
+                                    </option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </label>
+                </div>
+                <div class="pl-today-field">
+                    <span class="pl-today-field-label">{{ __('Approximate time') }}</span>
+                    <x-time-picker :id="$formId('schedule-time')" name="start_time" :value="$row['start'] ?? null"
+                                   :presets="['06:00', '09:00', '12:00', '15:00', '18:00', '21:00']"
+                                   :allow-empty="true" :show-adjust="true" />
+                </div>
+                <div class="pl-today-field">
+                    <label class="pl-today-field-label" for="{{ $formId('schedule-minutes') }}">{{ __('Estimated duration (optional)') }}</label>
+                    <div class="pl-today-duration">
+                        <input type="number" name="expected_minutes" id="{{ $formId('schedule-minutes') }}"
+                               min="1" max="10080" step="1" inputmode="numeric"
+                               value="{{ $meta['expected_minutes'] ?? '' }}"
+                               placeholder="{{ __('Minutes') }}">
+                        <span class="pl-today-duration-unit">{{ __('min') }}</span>
+                    </div>
+                    <div class="pl-today-duration-presets" role="group" aria-label="{{ __('Estimated duration (optional)') }}">
+                        @foreach([15, 30, 45, 60, 90] as $dm)
+                            <button type="button" data-plt-duration="{{ $dm }}">{{ app_num($dm) }} {{ __('min') }}</button>
                         @endforeach
-                    </select>
-                </label>
-                <label>{{ __('Approximate time') }}
-                    <input type="time" name="start_time" value="{{ $row['start'] ?? '' }}" step="900">
-                </label>
+                    </div>
+                </div>
             </div>
-            <p class="pl-today-form-hint">{{ __('Pick a zone, a day, or an approximate time. A different day moves the task.') }}</p>
+            <p class="pl-today-form-hint"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ __('Pick a zone, a day, or an approximate time. A different day moves the task.') }}</p>
             <div class="pl-today-form-foot">
                 <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
                 <button type="submit">{{ __('Save') }}</button>
+            </div>
+        </form>
+    </div>
+    <div class="pl-today-form pl-today-move" id="{{ $formId('move') }}" hidden
+         data-plt-move
+         data-item-id="{{ $itemId ?? '' }}"
+         data-task-id="{{ $taskId ?? '' }}"
+         data-title="{{ $row['title'] ?? '' }}"
+         data-current-date="{{ $date }}"
+         data-current-zone="{{ $zoneIdNow }}"
+         data-expected-minutes="{{ $meta['expected_minutes'] ?? '' }}"
+         data-expected-quantity="{{ $meta['expected_quantity'] ?? '' }}"
+         data-unit="{{ $meta['quantity_unit'] ?? '' }}">
+        <div class="pl-today-form-head">
+            <div class="pl-today-form-heading">
+                <span class="pl-today-form-title">{{ __('Move to another day') }}</span>
+                <span class="pl-today-form-sub">{{ $row['title'] ?? '' }}</span>
+            </div>
+            <button type="button" data-plt-form-close aria-label="{{ __('Close') }}">✕</button>
+        </div>
+        <form data-plt-form data-plt-move-form
+              data-update-url="{{ $itemId ? route('plans.items.update', $itemId) : '' }}"
+              data-add-url="{{ route('plans.add') }}"
+              data-schedule-url="{{ $taskId ? route('planner.tasks.schedule', $taskId) : '' }}">
+            <div class="pl-today-form-grid">
+                <label class="pl-today-field">
+                    <span class="pl-today-field-label">{{ __('New day') }}</span>
+                    <x-jalali-date name="date" :value="$date" :id="$formId('move-date')" class="pl-today-input" required />
+                </label>
+                <div class="pl-today-move-quick" role="group" aria-label="{{ __('Quick pick') }}">
+                    <button type="button" data-plt-move-quick="1"><i class="bi bi-arrow-right-short" aria-hidden="true"></i> {{ __('Tomorrow') }}</button>
+                    <button type="button" data-plt-move-quick="7"><i class="bi bi-calendar3" aria-hidden="true"></i> {{ __('Next week') }}</button>
+                </div>
+                <div class="pl-today-form-pair">
+                    <label class="pl-today-field">
+                        <span class="pl-today-field-label">{{ __('Day zone') }}</span>
+                        <select name="day_zone_id">
+                            <option value="" data-start="" data-end="" data-period="">{{ __('No time slot') }}</option>
+                            @foreach(($zones ?? []) as $zoneOption)
+                                @php
+                                    $zoId = (int) ($zoneOption['id'] ?? 0);
+                                    $zoStart = !empty($zoneOption['start_time']) ? substr((string) $zoneOption['start_time'], 0, 5) : '';
+                                    $zoEnd = !empty($zoneOption['end_time']) ? substr((string) $zoneOption['end_time'], 0, 5) : '';
+                                @endphp
+                                @if($zoId)
+                                    <option value="{{ $zoId }}"
+                                            data-start="{{ $zoStart }}" data-end="{{ $zoEnd }}"
+                                            data-period="{{ $zoneOption['legacy_period'] ?? '' }}"
+                                            @if($zoneIdNow === $zoId) selected @endif>
+                                        {{ __($zoneOption['name'] ?? '') }}@if($zoStart) ({{ app_num($zoStart) }}–{{ app_num($zoEnd) }})@endif
+                                    </option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </label>
+                    <div class="pl-today-field">
+                        <span class="pl-today-field-label">{{ __('Time (optional)') }}</span>
+                        <x-time-picker :id="$formId('move-time')" name="start_time" :value="$row['start'] ?? null"
+                                       :compact="true" :allow-empty="true" :show-now="true" />
+                    </div>
+                </div>
+            </div>
+            <p class="pl-today-form-hint"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ __('Move this task to another day. It leaves today.') }}</p>
+            <div class="pl-today-form-foot">
+                <button type="button" data-plt-form-close>{{ __('Cancel') }}</button>
+                <button type="submit">{{ __('Move task') }}</button>
             </div>
         </form>
     </div>

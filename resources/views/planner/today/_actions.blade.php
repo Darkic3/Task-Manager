@@ -106,40 +106,55 @@
                 <i class="bi bi-three-dots" aria-hidden="true"></i>
             </summary>
             <div class="pl-today-menu-list">
+                <div class="pl-today-menu-head">
+                    <span class="pl-today-menu-head-title">{{ $row['title'] ?? '' }}</span>
+                    <span class="pl-today-menu-head-sub">{{ __('Actions') }}</span>
+                </div>
                 @if($isSimpleTask)
                     @if(! $isDone)
                         @if($taskId)
                             <button type="button" data-plt-action="task-toggle" data-plt-url="{{ route('planner.tasks.toggle', $taskId) }}">
-                                <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                <span class="pl-today-menu-label">{{ __('Done') }}</span>
                             </button>
                         @elseif($itemId)
                             <button type="button" data-plt-action="plan-complete" data-plt-url="{{ route('plans.items.execution', $itemId) }}">
-                                <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ __('Done') }}
+                                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                                <span class="pl-today-menu-label">{{ __('Done') }}</span>
                             </button>
                         @endif
                     @endif
                     @if($hasTimer)
                         @if($itemId)
                             <button type="button" data-plt-action="plan-timer" data-plt-item="{{ $itemId }}" data-plt-task="{{ $taskId ?? '' }}">
-                                <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start timer') }}
+                                <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                <span class="pl-today-menu-label">{{ __('Start timer') }}</span>
                             </button>
                         @elseif($taskId)
                             <button type="button" data-plt-action="task-timer" data-plt-task="{{ $taskId }}"
                                     data-plt-title="{{ $row['title'] }}" data-plt-project="{{ $row['subtitle'] ?? '' }}">
-                                <i class="bi bi-play-fill" aria-hidden="true"></i> {{ __('Start Timer') }}
+                                <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                <span class="pl-today-menu-label">{{ __('Start Timer') }}</span>
                             </button>
                         @endif
                     @endif
-                    <button type="button" data-plt-form-toggle="{{ $formId('schedule') }}">
-                        <i class="bi bi-clock-history" aria-hidden="true"></i> {{ __('Time & day') }}
+                    <button type="button" class="is-featured" data-plt-form-toggle="{{ $formId('schedule') }}">
+                        <i class="bi bi-clock-history" aria-hidden="true"></i>
+                        <span class="pl-today-menu-label">{{ __('Time & day') }}</span>
+                    </button>
+                    <button type="button" data-plt-form-toggle="{{ $formId('move') }}">
+                        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                        <span class="pl-today-menu-label">{{ __('Move to another day') }}</span>
                     </button>
                     @if($itemId)
                         <button type="button" data-plt-action="plan-remove" data-plt-url="{{ route('plans.items.destroy', $itemId) }}">
-                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {{ __('Remove from today') }}
+                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
+                            <span class="pl-today-menu-label">{{ __('Remove from today') }}</span>
                         </button>
                     @elseif($taskId)
                         <button type="button" data-plt-action="task-postpone" data-plt-mode="clear" data-plt-url="{{ route('planner.tasks.postpone', $taskId) }}">
-                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {{ __('Remove from today') }}
+                            <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
+                            <span class="pl-today-menu-label">{{ __('Remove from today') }}</span>
                         </button>
                     @endif
                 @else

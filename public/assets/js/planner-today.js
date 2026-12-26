@@ -204,7 +204,7 @@
   }
 
   function syncScheduleZone(timeInput) {
-    var rowBox = timeInput.closest ? timeInput.closest('[data-plt-schedule]') : null;
+    var rowBox = timeInput.closest ? timeInput.closest('[data-plt-schedule],[data-plt-move]') : null;
     if (!rowBox) return;
     var select = rowBox.querySelector('select[name="day_zone_id"]');
     if (!select) return;
@@ -219,6 +219,29 @@
       if (value >= s && value < e) match = opt;
     });
     if (match) select.value = match.value;
+  }
+
+  /* Keep dynamically rendered Jalali pickers in sync with their hidden
+     Gregorian input (the layout's DOMContentLoaded binding only covers
+     inputs that exist on first load; Today rows arrive by fetch). */
+  function syncJalaliInput(vis) {
+    if (!vis || typeof window.jalaliToGregorian !== 'function') return;
+    var hidden = document.getElementById(vis.getAttribute('data-target'));
+    if (!hidden) return;
+    var withTime = !vis.hasAttribute('data-jdp-only-date');
+    var next = window.jalaliToGregorian(vis.value, withTime);
+    if (hidden.value !== next) {
+      hidden.value = next;
+      hidden.dispatchEvent(new Event('input', { bubbles: true }));
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  function syncJalaliFor(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-jdp][data-target]').forEach(function (vis) {
+      syncJalaliInput(vis);
+    });
   }
 
   function showToast(message, entry) {
@@ -855,8 +878,11 @@
         }
         syncModalBackdrop();
         if (willOpen) {
+          if (window.TimePicker && typeof window.TimePicker.init === 'function') {
+            window.TimePicker.init(formBox);
+          }
           loadBoxCandidates(formBox);
-          var first = formBox.querySelector('input,select,textarea');
+          var first = formBox.querySelector('input:not([type="hidden"]):not([data-jdp]),select,textarea');
           if (first) first.focus();
         }
       }
@@ -887,6 +913,50 @@
       return;
     }
 
+    /* Optional duration quick chips in the schedule modal. */
+    var durBtn = e.target.closest('[data-plt-duration]');
+    if (durBtn) {
+      var durForm = durBtn.closest('form');
+      var durInput = durForm ? durForm.querySelector('input[name="expected_minutes"]') : null;
+      if (durInput) {
+        durInput.value = durBtn.getAttribute('data-plt-duration') || '';
+        durInput.dispatchEvent(new Event('input', { bubbles: true }));
+        var durWrap = durBtn.closest('.pl-today-duration-presets');
+        if (durWrap) {
+          durWrap.querySelectorAll('[data-plt-duration]').forEach(function (b) {
+            b.classList.toggle('is-on', b === durBtn);
+          });
+        }
+      }
+      return;
+    }
+
+    /* Quick "tomorrow / next week" chips in the move modal. */
+    var moveQuick = e.target.closest('[data-plt-move-quick]');
+    if (moveQuick) {
+      var moveBox = moveQuick.closest('[data-plt-move]');
+      var moveFormEl = moveBox ? moveBox.querySelector('form') : null;
+      if (moveFormEl) {
+        var jump = parseInt(moveQuick.getAttribute('data-plt-move-quick'), 10) || 1;
+        var baseStr = moveBox.getAttribute('data-current-date') || '';
+        var baseDate = /^\d{4}-\d{2}-\d{2}$/.test(baseStr) ? new Date(baseStr + 'T00:00:00') : new Date();
+        baseDate.setDate(baseDate.getDate() + jump);
+        var iso = baseDate.getFullYear() + '-' + String(baseDate.getMonth() + 1).padStart(2, '0') + '-' + String(baseDate.getDate()).padStart(2, '0');
+        var dateInput = moveFormEl.querySelector('input[name="date"]');
+        if (dateInput) {
+          dateInput.value = iso;
+          if (dateInput.type === 'hidden' && dateInput.id && typeof window.jalaliSyncVisible === 'function') {
+            window.jalaliSyncVisible(dateInput.id);
+          }
+          dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        moveBox.querySelectorAll('[data-plt-move-quick]').forEach(function (b) {
+          b.classList.toggle('is-on', b === moveQuick);
+        });
+      }
+      return;
+    }
+
     /* T3: zone headers are not toggles. */
     var head = e.target.closest('[data-today-zone-toggle]');
     if (head && host.contains(head)) return;
@@ -907,8 +977,15 @@
     if (dateInput) dateInput.hidden = select.value !== 'date';
   });
 
+  ['input', 'change'].forEach(function (evt) {
+    host.addEventListener(evt, function (e) {
+      var vis = e.target && e.target.closest ? e.target.closest('[data-jdp][data-target]') : null;
+      if (vis) syncJalaliInput(vis);
+    }, true);
+  });
+
   host.addEventListener('input', function (e) {
-    var timeInput = e.target.closest ? e.target.closest('[data-plt-schedule] input[name="start_time"]') : null;
+    var timeInput = e.target.closest ? e.target.closest('[data-plt-schedule] input[name="start_time"], [data-plt-move] input[name="start_time"]') : null;
     if (timeInput) syncScheduleZone(timeInput);
   });
 
@@ -928,8 +1005,9 @@
     var form = e.target.closest ? e.target.closest('form[data-plt-form]') : null;
     if (!form) return;
     e.preventDefault();
+    syncJalaliFor(form);
 
-    /* Time & day modal: zone, date and approximate time for one task row. */
+    /* Time & day modal: zone, date, approximate time and optional duration. */
     if (form.hasAttribute('data-plt-schedule-form')) {
       var schedBox = form.closest('[data-plt-schedule]');
       if (!schedBox) return;
@@ -943,11 +1021,16 @@
       var zoneSelect = form.querySelector('[name="day_zone_id"]');
       var zoneOpt = zoneSelect && zoneSelect.options ? zoneSelect.options[zoneSelect.selectedIndex] : null;
       var schedPeriod = zoneOpt ? (zoneOpt.getAttribute('data-period') || null) : null;
+      var schedMinutesRaw = sf.get('expected_minutes');
+      var schedMinutes = schedMinutesRaw !== null && String(schedMinutesRaw).trim() !== '' ? Number(schedMinutesRaw) : null;
+      if (schedMinutes !== null && (!isFinite(schedMinutes) || schedMinutes < 1 || schedMinutes > 10080)) {
+        showToast(i18n.generic);
+        return;
+      }
       var schedBtn = form.querySelector('[type="submit"]');
       if (schedBtn) schedBtn.disabled = true;
       var schedReq;
       if (schedItem && form.getAttribute('data-update-url')) {
-        var em = schedBox.getAttribute('data-expected-minutes');
         var eq = schedBox.getAttribute('data-expected-quantity');
         var qUnit = schedBox.getAttribute('data-unit');
         schedReq = send(form.getAttribute('data-update-url'), 'PUT', {
@@ -958,18 +1041,19 @@
           period: schedPeriod,
           start_time: schedTime || null,
           end_time: null,
-          expected_minutes: em ? Number(em) : null,
+          expected_minutes: schedMinutes,
           expected_quantity: eq ? Number(eq) : null,
           quantity_unit: qUnit || null,
           workout_day_id: null,
         });
       } else if (schedTask) {
-        if (schedZone || schedTime) {
+        if (schedZone || schedTime || schedMinutes !== null) {
           schedReq = send(addUrl || form.getAttribute('data-add-url'), 'POST', {
             task_ids: [schedTask],
             date: schedDate,
             day_zone_id: schedZone,
             start_time: schedTime || null,
+            expected_minutes: schedMinutes,
           });
         } else {
           schedReq = send(form.getAttribute('data-schedule-url'), 'POST', { due_date: schedDate });
@@ -985,6 +1069,69 @@
         })
         .catch(function (err) { showToast(err.message || i18n.generic); })
         .finally(function () { if (schedBtn) schedBtn.disabled = false; });
+      return;
+    }
+
+    /* Move modal: move the task to another day (and optional time/zone). */
+    if (form.hasAttribute('data-plt-move-form')) {
+      var moveBox = form.closest('[data-plt-move]');
+      if (!moveBox) return;
+      var mf = new FormData(form);
+      var moveDate = String(mf.get('date') || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(moveDate)) {
+        showToast(i18n.generic);
+        return;
+      }
+      var moveZoneRaw = mf.get('day_zone_id');
+      var moveZone = moveZoneRaw ? Number(moveZoneRaw) : null;
+      var moveTime = mf.get('start_time') || null;
+      var moveItem = Number(moveBox.getAttribute('data-item-id') || 0);
+      var moveTask = Number(moveBox.getAttribute('data-task-id') || 0);
+      var moveSelect = form.querySelector('[name="day_zone_id"]');
+      var moveOpt = moveSelect && moveSelect.options ? moveSelect.options[moveSelect.selectedIndex] : null;
+      var movePeriod = moveOpt ? (moveOpt.getAttribute('data-period') || null) : null;
+      var moveBtn = form.querySelector('[type="submit"]');
+      if (moveBtn) moveBtn.disabled = true;
+      var moveReq;
+      if (moveItem && form.getAttribute('data-update-url')) {
+        var mEm = moveBox.getAttribute('data-expected-minutes');
+        var mEq = moveBox.getAttribute('data-expected-quantity');
+        var mUnit = moveBox.getAttribute('data-unit');
+        moveReq = send(form.getAttribute('data-update-url'), 'PUT', {
+          task_id: moveTask || null,
+          title: moveTask ? null : (moveBox.getAttribute('data-title') || null),
+          date: moveDate,
+          day_zone_id: moveZone,
+          period: movePeriod,
+          start_time: moveTime,
+          end_time: null,
+          expected_minutes: mEm ? Number(mEm) : null,
+          expected_quantity: mEq ? Number(mEq) : null,
+          quantity_unit: mUnit || null,
+          workout_day_id: null,
+        });
+      } else if (moveTask) {
+        if (moveZone || moveTime) {
+          moveReq = send(addUrl || form.getAttribute('data-add-url'), 'POST', {
+            task_ids: [moveTask],
+            date: moveDate,
+            day_zone_id: moveZone,
+            start_time: moveTime,
+          });
+        } else {
+          moveReq = send(form.getAttribute('data-schedule-url'), 'POST', { due_date: moveDate });
+        }
+      }
+      if (!moveReq) { if (moveBtn) moveBtn.disabled = false; return; }
+      moveReq
+        .then(function (json) {
+          var mFormBox = form.closest('.pl-today-form');
+          if (mFormBox) { mFormBox.hidden = true; unparkForm(mFormBox); }
+          syncModalBackdrop();
+          return after(json || {}, null);
+        })
+        .catch(function (err) { showToast(err.message || i18n.generic); })
+        .finally(function () { if (moveBtn) moveBtn.disabled = false; });
       return;
     }
 

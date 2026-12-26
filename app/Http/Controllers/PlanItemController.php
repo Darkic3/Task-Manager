@@ -437,6 +437,7 @@ class PlanItemController extends Controller
             'end_time' => ['nullable', 'date_format:H:i', 'after:start_time'],
             'period' => ['nullable', \Illuminate\Validation\Rule::in(StorePlanItemRequest::periodKeys())],
             'mode' => ['nullable', \Illuminate\Validation\Rule::in(['auto', 'single', 'bundle'])],
+            'expected_minutes' => 'nullable|integer|min:1|max:10080',
         ]);
 
         $items = \App\Services\Plan\AddToPlanService::add(
@@ -447,7 +448,8 @@ class PlanItemController extends Controller
             $data['start_time'] ?? null,
             $data['end_time'] ?? null,
             $data['mode'] ?? 'auto',
-            $data['period'] ?? null
+            $data['period'] ?? null,
+            $data['expected_minutes'] ?? null
         );
 
         $this->forgetGoalWeekCard($user, $data['date']);

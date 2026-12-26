@@ -229,17 +229,27 @@
             chip.classList.toggle('is-active', p !== 'now' && p === cur);
         });
     }
+    function notify(box) {
+        var inp = box.querySelector('[data-tp-value]');
+        if (!inp) return;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     function write(box, h, m) {
         h = ((h % 24) + 24) % 24;
         m = ((m % 60) + 60) % 60;
         box.querySelector('[data-tp-value]').value = pad(h) + ':' + pad(m);
         render(box);
+        notify(box);
     }
     function current(box) {
         return parseHM(box.querySelector('[data-tp-value]').value) || nowHM();
     }
     function api() {
         return {
+            init: function (root) {
+                (root || document).querySelectorAll('[data-tp]').forEach(render);
+            },
             getValue: function (id) {
                 var box = document.getElementById(id);
                 if (!box) return null;
@@ -290,6 +300,7 @@
         if (btn.hasAttribute('data-tp-clear')) {
             box.querySelector('[data-tp-value]').value = '';
             render(box);
+            notify(box);
             return;
         }
         if (btn.hasAttribute('data-tp-step')) {

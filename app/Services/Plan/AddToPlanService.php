@@ -41,7 +41,7 @@ final class AddToPlanService
      * @param  int[]  $taskIds
      * @return PlanItem[] created items (singles and/or bundles), in group order
      */
-    public static function add(User $user, array $taskIds, string $date, ?int $zoneId = null, ?string $start = null, ?string $end = null, string $mode = 'auto', ?string $period = null): array
+    public static function add(User $user, array $taskIds, string $date, ?int $zoneId = null, ?string $start = null, ?string $end = null, string $mode = 'auto', ?string $period = null, ?int $minutes = null): array
     {
         self::ensureEstimatorLoaded();
         $taskIds = array_values(array_unique(array_filter(array_map('intval', $taskIds), fn ($v) => $v > 0)));
@@ -192,7 +192,7 @@ final class AddToPlanService
         $leafTasks = collect($allLeafIds)->map(fn ($id) => $byId->get($id))->filter()->values();
         $estimates = $leafTasks->isEmpty() ? [] : TaskEstimatorMany::estimateMany($user, $leafTasks);
 
-        $makeSingle = function (int $taskId) use ($user, $byId, $dateKey, $zoneId, $start, $end, $period, $estimates): PlanItem {
+        $makeSingle = function (int $taskId) use ($user, $byId, $dateKey, $zoneId, $start, $end, $period, $estimates, $minutes): PlanItem {
             $task = $byId->get($taskId);
             $est = $estimates[$taskId] ?? [];
             $opts = ['source' => 'plans.add'];
@@ -208,7 +208,9 @@ final class AddToPlanService
             if ($end !== null) {
                 $opts['end'] = $end;
             }
-            if (($est['minutes'] ?? null) !== null) {
+            if ($minutes !== null) {
+                $opts['minutes'] = $minutes;
+            } elseif (($est['minutes'] ?? null) !== null) {
                 $opts['minutes'] = $est['minutes'];
             }
             if (($est['quantity'] ?? null) !== null) {

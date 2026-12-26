@@ -3154,5 +3154,11 @@
     "Approximate time": "ساعت تقریبی",
     "Pick a zone, a day, or an approximate time. A different day moves the task.": "یک زون، روز یا ساعت تقریبی انتخاب کن. اگر روز را عوض کنی، تسک از امروز حذف می‌شود.",
     "Show routines": "نمایش روتین‌ها",
-    "Hide routines": "پنهان کردن روتین‌ها"
+    "Hide routines": "پنهان کردن روتین‌ها",
+    "Estimated duration (optional)": "زمان تقریبی انجام (اختیاری)",
+    "New day": "روز جدید",
+    "Quick pick": "انتخاب سریع",
+    "Time (optional)": "ساعت (اختیاری)",
+    "Move this task to another day. It leaves today.": "این تسک را به روز دیگری منتقل کن؛ از امروز حذف می‌شود.",
+    "Move task": "انتقال تسک"
 }

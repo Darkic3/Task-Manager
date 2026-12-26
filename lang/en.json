@@ -891,5 +891,15 @@
     "Approximate time": "Approximate time",
     "Pick a zone, a day, or an approximate time. A different day moves the task.": "Pick a zone, a day, or an approximate time. A different day moves the task.",
     "Show routines": "Show routines",
-    "Hide routines": "Hide routines"
+    "Hide routines": "Hide routines",
+    "Actions": "Actions",
+    "Day zone": "Day zone",
+    "No time slot": "No time slot",
+    "Move to another day": "Move to another day",
+    "Estimated duration (optional)": "Estimated duration (optional)",
+    "New day": "New day",
+    "Quick pick": "Quick pick",
+    "Time (optional)": "Time (optional)",
+    "Move this task to another day. It leaves today.": "Move this task to another day. It leaves today.",
+    "Move task": "Move task"
 }
